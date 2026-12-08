@@ -1,6 +1,6 @@
 // Preview tab : one animation in an iframe on the preview origin (page port
 // + 1), with its background, format, replay, fullscreen and current time.
-// It also talks the anim-runtime protocol, for the export.
+// It also talks the anim-runtime protocol, for the export and the Réglages tab.
 
 const $ = id => document.getElementById(id)
 export const PREVIEW = `${location.protocol}//${location.hostname}:${(Number(location.port) || 80) + 1}`
@@ -61,10 +61,14 @@ window.addEventListener('message', e => {
     const fresh = !info
     info = { duration: m.duration, fps: m.fps, width: m.width, height: m.height, background: m.background }
     if (fresh) setAspect(naturalAspect(info.width, info.height))
-    showTime(0)
+    if (m.type === 'anim:ready') showTime(0)
     document.dispatchEvent(new Event('preview-ready'))
+    // The Réglages tab (params.js) : the definitions and the saved values the animation loaded with.
+    if (m.type === 'anim:ready') document.dispatchEvent(new CustomEvent('preview-params', { detail: { params: m.params || {}, values: m.values || {} } }))
   } else if (m.type === 'anim:time') {
     showTime(m.t)
+  } else if (m.type === 'anim:error' && m.id === undefined) {
+    document.dispatchEvent(new CustomEvent('preview-params-error', { detail: m.message }))
   } else if (m.type === 'anim:frame' || m.type === 'anim:error') {
     const w = waiting[m.id]
     delete waiting[m.id]
@@ -82,6 +86,11 @@ export function open(name) {
   frame.src = animationUrl(name)
   $('preview-empty').hidden = true
   document.dispatchEvent(new Event('preview-open'))
+}
+
+/** Sends `msg` to the animation on screen (the Réglages tab's anim:params). */
+export function post(msg) {
+  if (current) frame.contentWindow.postMessage(msg, PREVIEW)
 }
 
 /** The canvas at time t, as an ImageBitmap (the runtime pauses the animation). */

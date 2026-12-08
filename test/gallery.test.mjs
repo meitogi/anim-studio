@@ -63,8 +63,8 @@ test('runtime : seek pauses, seeks (clamped), waits two frames, then returns the
 
 test('runtime : info, play from t, pause, capture failure, unknown messages', async () => {
 	const timeline = fakeTimeline()
-	const ctx = { timeline, info: describe({ duration: 2, fps: 25 }), nextFrame: async () => {}, capture: async () => { throw new Error('tainted') } }
-	assert.deepEqual(await handleMessage({ type: 'anim:info' }, ctx), { type: 'anim:info', duration: 2, fps: 25, width: 1920, height: 1080, background: 'transparent' })
+	const ctx = { timeline, info: describe({ duration: 2, fps: 25 }), params: {}, values: {}, nextFrame: async () => {}, capture: async () => { throw new Error('tainted') } }
+	assert.deepEqual(await handleMessage({ type: 'anim:info' }, ctx), { type: 'anim:info', duration: 2, fps: 25, width: 1920, height: 1080, background: 'transparent', params: {}, values: {} })
 	assert.equal(await handleMessage({ type: 'anim:play', t: 0 }, ctx), null)
 	assert.equal(await handleMessage({ type: 'anim:pause' }, ctx), null)
 	assert.deepEqual(timeline.calls, [['seek', 0], ['play'], ['pause']])

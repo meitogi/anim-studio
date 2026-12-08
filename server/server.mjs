@@ -16,6 +16,7 @@ import { listPlans } from './plans.mjs'
 import { createFiles } from './files.mjs'
 import { createTerminal } from './terminal.mjs'
 import { bootstrapGallery, handleGallery, pageCsp, startPreview } from './gallery.mjs'
+import { handleParams } from './params.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -158,6 +159,7 @@ export function createServer({ tokens, chat, sessions, files = createFiles({ wor
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
 		if (handleGallery(req, res, path)) return
+		if (handleParams(req, res, path)) return
 		if (path.startsWith('/api/')) {
 			const unsafe = req.method !== 'GET' && req.method !== 'HEAD'
 			if (!originAllowed(req, { unsafe })) return json(res, 403, { error: 'origin refused' })
