@@ -1,11 +1,12 @@
 // Layout « chat first » : the side panel (Aperçu | Galerie, and the Fichiers,
-// Vidéos, Terminal views opened from the header menu), its splitter, the
-// sessions rail, the narrow-window menu, and the cards that Claude's
-// « Animation prête » / « Plan prêt » lines become in the chat.
+// Vidéos, Terminal, Pages views opened from the header menu), its splitter,
+// the sessions rail, the narrow-window menu, and the cards that Claude's
+// « Animation prête » / « Plan prêt » / « Page prête » lines become in the chat.
 // The views themselves stay in their own modules ; this file only moves them.
 
 import * as preview from './preview.js'
 import { formatLabel } from './gallery.js'
+import * as pages from './pages.js'
 
 const $ = id => document.getElementById(id)
 const app = $('app')
@@ -42,7 +43,7 @@ const store = {
 const tab = view => document.querySelector(`.tabs [data-tab="${view}"]`)
 const currentView = () => document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab || null
 
-/** Opens the panel on `view` : preview, gallery, files, videos or terminal. */
+/** Opens the panel on `view` : preview, gallery, files, videos, terminal or pages. */
 export function openPanel(view) {
   for (const t of document.querySelectorAll('.tabs .extra')) t.hidden = t.dataset.tab !== view
   // The chat keeps its room : the rail folds to icons while the panel is open.
@@ -67,6 +68,12 @@ export function openAnimation(name) {
   if (preview.state().name !== name) preview.open(name)
 }
 
+/** Opens the page `name` (a mini-app in /work/pages/) beside the chat. */
+export function openPage(name) {
+  openPanel('pages')
+  if (pages.currentPage() !== name) pages.openPage(name)
+}
+
 function changed() {
   const open = !panel.hidden
   const view = open ? currentView() : null
@@ -74,6 +81,12 @@ function changed() {
   const shown = open && view === 'preview' ? preview.state().name : null
   for (const button of document.querySelectorAll('.result-card button[data-anim]')) {
     const on = button.dataset.anim === shown
+    button.dataset.state = on ? 'open' : 'closed'
+    button.textContent = on ? 'Ouvert à côté' : 'Ouvrir à côté ›'
+  }
+  const page = open && view === 'pages' ? pages.currentPage() : null
+  for (const button of document.querySelectorAll('.result-card button[data-page]')) {
+    const on = button.dataset.page === page
     button.dataset.state = on ? 'open' : 'closed'
     button.textContent = on ? 'Ouvert à côté' : 'Ouvrir à côté ›'
   }
@@ -86,6 +99,7 @@ function changed() {
 
 for (const t of document.querySelectorAll('.tabs [data-tab]')) t.addEventListener('click', () => queueMicrotask(changed))
 document.addEventListener('preview-open', changed)
+document.addEventListener('pages-open', changed)
 $('panel-close').addEventListener('click', closePanel)
 // Text put in the composer from the panel : on a narrow window the sheet goes, so it is seen.
 for (const type of ['anim:compose', 'anim:mention']) document.addEventListener(type, () => narrow.matches && !panel.hidden && closePanel())
@@ -173,7 +187,7 @@ $('menu').addEventListener('click', e => {
 
 let thumbs = []
 
-/** The card for a parsed { type: 'animation' | 'plan' } part (messages.js). */
+/** The card for a parsed { type: 'animation' | 'plan' | 'page' } part (messages.js). */
 export function resultCard(part) {
   const card = el('div', 'result-card')
   const meta = el('div', 'meta')
@@ -195,6 +209,12 @@ export function resultCard(part) {
     button.dataset.anim = part.name
     button.addEventListener('click', () => openAnimation(part.name))
     card.append(thumb)
+  } else if (part.type === 'page') {
+    // No live thumbnail : a page is an app, its script may write in its folder.
+    card.append(el('div', 'thumb plan-icon', 'PAGE'))
+    info.textContent = `pages/${part.name}/`
+    button.dataset.page = part.name
+    button.addEventListener('click', () => openPage(part.name))
   } else {
     card.append(el('div', 'thumb plan-icon', 'PLAN'))
     info.textContent = `videos/${part.topic}/PLAN.md`
@@ -215,6 +235,17 @@ window.addEventListener('message', e => {
     const { width: w, height: h, duration } = e.data
     t.info.textContent = [formatLabel(w, h), duration ? `${String(duration).replace('.', ',')} s` : ''].filter(Boolean).join(' · ')
   }
+})
+
+// The open page's two requests to the studio (pages-runtime.js). Accepted
+// from that frame only, on the preview origin ; the text is put in the
+// composer, never sent : the person reads it and sends it.
+const PAGE_TEXT_MAX = 20000
+window.addEventListener('message', e => {
+  if (e.origin !== preview.PREVIEW || e.source !== pages.frame.contentWindow) return
+  const m = e.data || {}
+  if (m.type === 'pages:open-animation' && typeof m.name === 'string' && m.name && m.name.length <= 255 && !/[/\\\0]/.test(m.name) && m.name !== '.' && m.name !== '..') openAnimation(m.name)
+  else if (m.type === 'pages:insert' && typeof m.text === 'string' && m.text.length <= PAGE_TEXT_MAX) document.dispatchEvent(new CustomEvent('anim:compose', { detail: { text: m.text } }))
 })
 
 changed()

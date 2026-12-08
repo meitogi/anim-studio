@@ -17,6 +17,7 @@ import { createFiles } from './files.mjs'
 import { createTerminal } from './terminal.mjs'
 import { bootstrapGallery, handleGallery, pageCsp, startPreview } from './gallery.mjs'
 import { handleParams } from './params.mjs'
+import { bootstrapPages, handlePagesList } from './pages.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -44,8 +45,9 @@ FILES['/'] = 'index.html'
 const TOOLKIT = process.env.TOOLKIT_DIR || join(ROOT, 'toolkit')
 // Top-level template entries not copied file by file : the toolkit (below),
 // the examples (copied by hand), and the runtime + sample animation, which
-// gallery.mjs copies with their own rule (runtime version, sample once).
-const NOT_COPIED = { toolkit: true, examples: true, 'anim-runtime.js': true, animations: true }
+// gallery.mjs copies with their own rule (runtime version, sample once), and
+// pages-runtime.js, copied by version too (pages.mjs).
+const NOT_COPIED = { toolkit: true, examples: true, 'anim-runtime.js': true, animations: true, 'pages-runtime.js': true }
 
 const sha256 = buf => createHash('sha256').update(buf).digest('hex')
 
@@ -115,6 +117,7 @@ export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), 
 		log(`bootstrap : ${files.length} file(s) written in ${work} (${files.join(', ')})`)
 	}
 	bootstrapGallery(work, dirname(template))
+	bootstrapPages(work, template)
 	if (!hasToolkit) return Promise.resolve({ files, toolkit: false })
 	return copyToolkit(work, toolkit, log).then(copied => ({ files, toolkit: copied }))
 }
@@ -160,6 +163,7 @@ export function createServer({ tokens, chat, sessions, files = createFiles({ wor
 		const path = (req.url || '/').split('?')[0]
 		if (handleGallery(req, res, path)) return
 		if (handleParams(req, res, path)) return
+		if (handlePagesList(req, res, path)) return
 		if (path.startsWith('/api/')) {
 			const unsafe = req.method !== 'GET' && req.method !== 'HEAD'
 			if (!originAllowed(req, { unsafe })) return json(res, 403, { error: 'origin refused' })
