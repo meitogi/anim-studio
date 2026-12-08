@@ -24,6 +24,8 @@ export async function unsupported(format, info) {
 /**
  * Encodes the whole animation. `frame(t)` resolves to an ImageBitmap ;
  * `fill` is the colour under transparent pixels (null keeps the alpha).
+ * Resolves to { blob, check } : check.still when every frame came out the
+ * same, check.empty / check.firstEmpty for fully transparent frames.
  */
 export async function encode({ format, info, frame, fill, onProgress, signal }) {
   const f = FORMATS[format]
@@ -36,10 +38,19 @@ export async function encode({ format, info, frame, fill, onProgress, signal }) 
   const canvas = new OffscreenCanvas(width, height)
   const g = canvas.getContext('2d')
   const step = 1_000_000 / fps
+  const check = { still: count > 1, empty: 0, firstEmpty: null }
+  let first = null
   try {
     for (let i = 0; i < count; i++) {
       if (signal.aborted) throw new DOMException('annulé', 'AbortError')
       const bitmap = await frame(i / fps)
+      const sig = signature(bitmap)
+      if (first === null) first = sig
+      else if (sig !== first) check.still = false
+      if (sig === EMPTY) {
+        if (!check.empty) check.firstEmpty = i / fps
+        check.empty++
+      }
       if (fill) {
         g.fillStyle = fill
         g.fillRect(0, 0, width, height)
@@ -56,33 +67,79 @@ export async function encode({ format, info, frame, fill, onProgress, signal }) 
     await output.cancel().catch(() => {})
     throw e
   }
-  return new Blob([output.target.buffer], { type: f.type })
+  return { blob: new Blob([output.target.buffer], { type: f.type }), check }
+}
+
+// A 32×18 thumbnail of each captured frame, hashed : tells a frame that never
+// changes (the animation does not redraw when it is seeked) or an empty canvas
+// from a real export, in the page, without opening the file.
+const EMPTY = -1
+let thumb = null
+function signature(bitmap) {
+  thumb ||= new OffscreenCanvas(32, 18).getContext('2d', { willReadFrequently: true })
+  thumb.clearRect(0, 0, 32, 18)
+  thumb.drawImage(bitmap, 0, 0, 32, 18)
+  const d = thumb.getImageData(0, 0, 32, 18).data
+  let h = 0
+  let alpha = 0
+  for (let i = 0; i < d.length; i += 4) {
+    h = (h * 31 + d[i] + d[i + 1] * 7 + d[i + 2] * 13 + d[i + 3] * 17) >>> 0
+    alpha += d[i + 3]
+  }
+  return alpha ? h : EMPTY
+}
+
+const seconds = t => `${t.toFixed(1).replace('.', ',')} s`
+
+/** What the frame check found, as a sentence for the status line, or ''. */
+export function warning(check, count) {
+  if (check.empty === count) return 'Attention : toutes les images sont vides (transparentes) — le canvas de l\'animation n\'a rien dessiné.'
+  if (check.still) return 'Attention : toutes les images sont identiques — l\'animation ne se redessine pas quand la page la place à un instant donné.'
+  if (check.empty * 2 > count) return `Attention : ${check.empty} images sur ${count} sont vides (image vide à ${seconds(check.firstEmpty)}).`
+  return ''
 }
 
 // ── the export bar ──────────────────────────────────────────────────────
+// « Exporter » encodes then saves to /work/exports/ (a « Télécharger » link
+// follows) ; its arrow opens a menu with « Exporter et télécharger ».
 
 const $ = id => document.getElementById(id)
 const startBtn = $('export-start')
+const moreBtn = $('export-more')
+const menu = $('export-menu')
+const downloadBtn = $('export-download-now')
 const cancelBtn = $('export-cancel')
 const progress = $('export-progress')
 const status = $('export-status')
 const download = $('export-download')
-const saveBtn = $('export-save')
 let running = null
-let result = null
 
 const fileName = (name, ext) => `${name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '') || 'animation'}.${ext}`
 const size = bytes => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} ko` : `${(bytes / 1e6).toFixed(1).replace('.', ',')} Mo`)
 
 function reset() {
-  if (result) URL.revokeObjectURL(download.href)
-  result = null
-  download.hidden = saveBtn.hidden = true
+  if (download.href) URL.revokeObjectURL(download.href)
+  download.removeAttribute('href')
+  download.hidden = true
   progress.hidden = true
   status.textContent = ''
 }
 
-startBtn.addEventListener('click', async () => {
+function openMenu(open) {
+  menu.hidden = !open
+  moreBtn.setAttribute('aria-expanded', String(open))
+  if (open) downloadBtn.focus()
+}
+
+async function save(file, blob, type) {
+  const res = await fetch(`/api/exports/${encodeURIComponent(file)}`, { method: 'POST', headers: { 'content-type': type }, body: blob })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return (await res.json()).path
+}
+
+/** Encodes the animation on screen, then saves it in /work/exports/, or downloads it when `toDisk`. */
+async function run(toDisk) {
+  openMenu(false)
   const { name, info, background } = preview.state()
   if (!name) return (status.textContent = 'Choisis d\'abord une animation.')
   if (!info) return (status.textContent = 'L\'animation n\'est pas encore prête (elle doit appeler register() de /anim-runtime.js).')
@@ -90,16 +147,19 @@ startBtn.addEventListener('click', async () => {
   reset()
   const why = await unsupported(format, info)
   if (why) return (status.textContent = why)
+  // Where the stage was : the export leaves the animation paused on its last frame.
+  const shownAt = Number.parseFloat($('preview-time').textContent) || 0
   running = new AbortController()
-  startBtn.disabled = true
+  startBtn.disabled = moreBtn.disabled = true
   cancelBtn.hidden = progress.hidden = false
   progress.value = 0
   status.textContent = 'Export en cours…'
   const started = performance.now()
+  let step = 'encode'
   try {
     // MP4 has no transparency : transparent pixels go on black, or on green when that is the preview's background.
     const fill = format === 'mp4' ? (background === 'green' ? preview.CHROMA_GREEN : '#000') : null
-    const blob = await encode({
+    const { blob, check } = await encode({
       format,
       info,
       fill,
@@ -111,39 +171,57 @@ startBtn.addEventListener('click', async () => {
       },
     })
     const file = fileName(name, format)
-    result = { blob, file, type: FORMATS[format].type }
+    const facts = `${info.duration.toFixed(1).replace('.', ',')} s · ${size(blob.size)} · en ${((performance.now() - started) / 1000).toFixed(1).replace('.', ',')} s`
+    const warn = warning(check, Math.max(1, Math.round(info.duration * info.fps)))
+    progress.hidden = true
     download.href = URL.createObjectURL(blob)
     download.download = file
-    download.hidden = saveBtn.hidden = saveBtn.disabled = false
-    status.textContent = `${file} prêt · ${info.duration.toFixed(1).replace('.', ',')} s · ${size(blob.size)} · en ${((performance.now() - started) / 1000).toFixed(1).replace('.', ',')} s`
+    if (toDisk) {
+      download.click()
+      download.textContent = 'Télécharger à nouveau'
+      status.textContent = `${file} téléchargé · ${facts}`
+    } else {
+      step = 'save'
+      status.textContent = 'Enregistrement dans /work…'
+      status.textContent = `Enregistré dans /work/${await save(file, blob, FORMATS[format].type)} · ${facts}`
+      download.textContent = 'Télécharger'
+    }
+    download.hidden = false
+    if (warn) status.textContent += ` — ${warn}`
   } catch (e) {
     progress.hidden = true
+    // Encoded but not saved : the video is still offered.
+    download.hidden = step !== 'save'
     status.textContent = e.name === 'AbortError'
       ? 'Export annulé.'
-      : format === 'mp4'
-        ? `L'export MP4 a échoué (${e.message}) : ce navigateur n'encode sans doute pas le H.264. Essaie WebM, ou l'export MP4 dans Chrome ou Edge.`
-        : `L'export a échoué : ${e.message}`
+      : step === 'save'
+        ? `L'enregistrement dans /work a échoué (${e.message}) : la vidéo reste téléchargeable.`
+        : format === 'mp4'
+          ? `L'export MP4 a échoué (${e.message}) : ce navigateur n'encode sans doute pas le H.264. Essaie WebM, ou l'export MP4 dans Chrome ou Edge.`
+          : `L'export a échoué : ${e.message}`
   } finally {
     running = null
-    startBtn.disabled = false
+    startBtn.disabled = moreBtn.disabled = false
     cancelBtn.hidden = true
+    // Give the stage back as it was : playing from where it was shown.
+    preview.post({ type: 'anim:play', t: shownAt })
   }
+}
+
+// « Ajouter au prompt » : the animation on screen, as an @mention in the composer (files.js).
+$('preview-mention').addEventListener('click', () => {
+  const { name } = preview.state()
+  if (name) document.dispatchEvent(new CustomEvent('anim:mention', { detail: { path: `animations/${name}/` } }))
 })
 
+startBtn.addEventListener('click', () => run(false))
+downloadBtn.addEventListener('click', () => run(true))
+moreBtn.addEventListener('click', () => openMenu(menu.hidden))
 cancelBtn.addEventListener('click', () => running?.abort())
-
-saveBtn.addEventListener('click', async () => {
-  if (!result) return
-  saveBtn.disabled = true
-  try {
-    const res = await fetch(`/api/exports/${encodeURIComponent(result.file)}`, { method: 'POST', headers: { 'content-type': result.type }, body: result.blob })
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    const { path } = await res.json()
-    status.textContent = `Enregistré dans /work/${path}`
-  } catch (e) {
-    status.textContent = `L'enregistrement a échoué : ${e.message}`
-    saveBtn.disabled = false
-  }
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || menu.hidden) return
+  openMenu(false)
+  moreBtn.focus()
 })
-
+document.addEventListener('click', e => !menu.hidden && !e.target.closest('.split') && openMenu(false))
 document.addEventListener('preview-open', reset)

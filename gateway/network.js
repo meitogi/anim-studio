@@ -1,6 +1,9 @@
 // Network page — served by the gateway on its own origin, never framed.
 const $ = id => document.getElementById(id)
 
+// The studio page is on this page's port − 2, same host.
+$('back').href = `${location.protocol}//${location.hostname}:${(Number(location.port) || 80) - 2}/`
+
 const SCOPE = { base: 'de base', always: 'toujours', session: 'cette session' }
 const REASON = {
   'not-allowed': 'pas dans la liste',

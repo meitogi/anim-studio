@@ -11,6 +11,7 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|svg)$/i
 const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)$/i
 const TEXT_EXT = /\.(txt|md|json|csv|html|css|js|mjs|ts|ya?ml|log|srt|vtt)$/i
 const TEXT_MAX = 1024 * 1024
+export const TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>'
 
 function el(tag, cls, text) {
   const e = document.createElement(tag)
@@ -74,6 +75,19 @@ function droppedFiles(dt) {
 
 const hasFiles = e => e.dataTransfer?.types?.includes('Files')
 
+/** A path of /work dragged from the page itself (a gallery card, a Fichiers row) : dropped on the chat, it becomes an @mention, nothing is sent. */
+export const MENTION_TYPE = 'application/x-anim-studio-path'
+const hasMention = e => e.dataTransfer?.types?.includes(MENTION_TYPE)
+
+/** Makes `node` draggable as the /work path `path()` returns (a folder ends with /). */
+export function dragsPath(node, path) {
+  node.draggable = true
+  node.addEventListener('dragstart', e => {
+    e.dataTransfer.setData(MENTION_TYPE, path())
+    e.dataTransfer.effectAllowed = 'copy'
+  })
+}
+
 // A file dropped anywhere else must not replace the page.
 window.addEventListener('dragover', e => hasFiles(e) && e.preventDefault())
 window.addEventListener('drop', e => hasFiles(e) && e.preventDefault())
@@ -127,6 +141,7 @@ async function openDir(dir) {
     names[name] = true
     const path = join(cwd, name)
     const li = el('li', `entry ${kind}`)
+    dragsPath(li, () => (kind === 'dir' ? `${path}/` : path))
     const main = el('button', 'name')
     main.type = 'button'
     main.append(el('span', 'icon', kind === 'dir' ? '▸' : ''), el('span', 'label', name))
@@ -138,10 +153,18 @@ async function openDir(dir) {
       dl.download = name
       li.append(dl)
     } else li.append(el('span'))
+    const at = el('button', 'mention', '@')
+    at.type = 'button'
+    at.title = 'Ajouter au prompt'
+    at.setAttribute('aria-label', `Ajouter ${name} au prompt`)
+    at.addEventListener('click', () => mention(kind === 'dir' ? `${path}/` : path))
+    li.append(at)
     if (entry.deletable) {
-      const del = el('button', 'delete', 'Supprimer')
+      const del = el('button', 'delete')
       del.type = 'button'
       del.title = `Supprimer ${name}`
+      del.setAttribute('aria-label', `Supprimer ${name}`)
+      del.innerHTML = TRASH
       del.addEventListener('click', () => remove(path, kind))
       li.append(del)
     } else li.append(el('span'))
@@ -326,6 +349,15 @@ async function dropInChat(file) {
   tray.hidden = tray.children.length === 0
 }
 
+// « Ajouter au prompt » (gallery cards, Fichiers rows, Aperçu) : the same @mention as a drop.
+document.addEventListener('anim:mention', e => {
+  insertAtCaret(`@${e.detail.path}`)
+  composerText.focus()
+})
+
+/** Asks for the @mention of `path` in the composer (anim:mention). */
+export const mention = path => document.dispatchEvent(new CustomEvent('anim:mention', { detail: { path } }))
+
 $('chat-pick').addEventListener('change', e => {
   composerText.focus()
   for (const file of e.target.files) dropInChat(file)
@@ -333,14 +365,22 @@ $('chat-pick').addEventListener('change', e => {
 })
 
 side.addEventListener('dragover', e => {
-  if (!hasFiles(e)) return
+  if (!hasFiles(e) && !hasMention(e)) return
   e.preventDefault()
+  if (hasMention(e)) e.dataTransfer.dropEffect = 'copy'
   side.classList.add('dragging')
 })
 side.addEventListener('dragleave', e => {
   if (!side.contains(e.relatedTarget)) side.classList.remove('dragging')
 })
 side.addEventListener('drop', e => {
+  if (hasMention(e)) {
+    e.preventDefault()
+    side.classList.remove('dragging')
+    insertAtCaret(`@${e.dataTransfer.getData(MENTION_TYPE)}`)
+    composerText.focus()
+    return
+  }
   if (!hasFiles(e)) return
   e.preventDefault()
   side.classList.remove('dragging')
