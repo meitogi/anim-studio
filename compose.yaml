@@ -9,7 +9,11 @@
 
 services:
   gateway:
-    build: ./gateway
+    build:
+      context: ./gateway
+      # The repo root, for the one file the gateway needs from it : package.json (its version).
+      additional_contexts:
+        repo: .
     restart: unless-stopped
     networks: [internal, external]
     ports:
