@@ -35,6 +35,33 @@ RUN npm ci --omit=dev --ignore-scripts \
 COPY --from=pty-build /build/node_modules/node-pty/build/Release ./node_modules/node-pty/build/Release
 RUN node -e "require('/opt/anim-studio/node_modules/node-pty')"
 
+# ffmpeg / ffprobe : Claude's « replace this in my video » recipes (fixed
+# regions and intervals : overlay, delogo/boxblur, insert a segment, keying).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ffmpeg \
+ && rm -rf /var/lib/apt/lists/* \
+ && ffmpeg -hide_banner -version | head -1
+
+# Animation toolkit (vite, gsap, three, pixi.js, fonts, icons…) : installed
+# once here, copied into /work/node_modules by the server at boot.
+COPY template/toolkit/package.json template/toolkit/package-lock.json ./toolkit/
+RUN cd toolkit && npm ci && npm cache clean --force
+
+# Claude Code settings for every session, at policy level (outside /work,
+# read-only) : npm's cache and logs go to /tmp, since Claude's commands
+# cannot write in ~ (read-only root) — `npm install` in an animation's
+# folder works with them. /work/package.json stays read-only for those
+# commands whatever the settings : the env scrub's sandbox forces it.
+COPY <<'EOF' /etc/claude-code/managed-settings.json
+{
+  "env": {
+    "npm_config_cache": "/tmp/npm-cache",
+    "npm_config_logs_dir": "/tmp/npm-logs",
+    "npm_config_update_notifier": "false"
+  }
+}
+EOF
+
 COPY server ./server
 COPY web ./web
 COPY template ./template

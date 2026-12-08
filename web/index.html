@@ -6,6 +6,8 @@
 <title>anim-studio</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" type="module"></script>
+<link rel="stylesheet" href="/plans.css">
+<script src="/plans.js" type="module"></script>
 <link rel="stylesheet" href="/files.css">
 <script src="/files.js" type="module"></script>
 <link rel="stylesheet" href="/vendor/xterm.css">
@@ -69,6 +71,7 @@
       <button role="tab" aria-selected="false" data-tab="files">Fichiers</button>
       <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
       <button role="tab" aria-selected="false" data-tab="terminal">Terminal</button>
+      <button role="tab" aria-selected="false" data-tab="videos">Vidéos</button>
     </nav>
     <div class="tab-panels">
       <section data-panel="gallery" class="gallery">
@@ -143,6 +146,7 @@
         <p id="term-notoken" class="term-notoken" hidden>Colle ton token d'abord (bouton « Pas de token » en haut à gauche) : le terminal lance <code>claude</code> avec ce token.</p>
         <div id="term" class="term"></div>
       </section>
+      <section data-panel="videos" hidden></section>
     </div>
   </main>
 </div>
