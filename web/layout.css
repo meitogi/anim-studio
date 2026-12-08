@@ -87,7 +87,8 @@ button.link:hover { color: var(--fg); }
   .only-narrow { display: inline-block; }
   .top { gap: .45rem; padding: .45rem .6rem; flex-wrap: nowrap; }
   .top .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
-  .top > button, .top .badge { flex: none; padding-inline: .55rem; }
+  .top > button { flex: none; padding-inline: .55rem; }
+  .top .badge { flex: 0 1 auto; min-width: 0; padding-inline: .55rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .top .brand #version { display: none; }
   .menu { display: none; position: absolute; top: 3rem; left: .5rem; right: .5rem; z-index: 30; flex-direction: column; align-items: stretch; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
   .app[data-menu="open"] .menu { display: flex; }

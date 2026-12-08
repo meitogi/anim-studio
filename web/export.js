@@ -114,11 +114,15 @@ startBtn.addEventListener('click', async () => {
     result = { blob, file, type: FORMATS[format].type }
     download.href = URL.createObjectURL(blob)
     download.download = file
-    download.hidden = saveBtn.hidden = false
+    download.hidden = saveBtn.hidden = saveBtn.disabled = false
     status.textContent = `${file} prêt · ${info.duration.toFixed(1).replace('.', ',')} s · ${size(blob.size)} · en ${((performance.now() - started) / 1000).toFixed(1).replace('.', ',')} s`
   } catch (e) {
     progress.hidden = true
-    status.textContent = e.name === 'AbortError' ? 'Export annulé.' : `L'export a échoué : ${e.message}`
+    status.textContent = e.name === 'AbortError'
+      ? 'Export annulé.'
+      : format === 'mp4'
+        ? `L'export MP4 a échoué (${e.message}) : ce navigateur n'encode sans doute pas le H.264. Essaie WebM, ou l'export MP4 dans Chrome ou Edge.`
+        : `L'export a échoué : ${e.message}`
   } finally {
     running = null
     startBtn.disabled = false
@@ -138,7 +142,6 @@ saveBtn.addEventListener('click', async () => {
     status.textContent = `Enregistré dans /work/${path}`
   } catch (e) {
     status.textContent = `L'enregistrement a échoué : ${e.message}`
-  } finally {
     saveBtn.disabled = false
   }
 })
