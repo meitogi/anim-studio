@@ -2,7 +2,7 @@
 // WebCodecs encodes it (H.264 → MP4, or VP9 with alpha → WebM) and mediabunny
 // muxes the file. Nothing is encoded on the server.
 
-import { BufferTarget, Mp4OutputFormat, Output, QUALITY_HIGH, VideoSample, VideoSampleSource, WebMOutputFormat, canEncodeVideo } from '/vendor/mediabunny.mjs'
+import { BufferTarget, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, canEncodeVideo } from '/vendor/mediabunny.mjs'
 import * as preview from './preview.js'
 
 // mediabunny's timer worker, from this origin (the page's CSP refuses blob: workers).
@@ -32,7 +32,11 @@ export async function encode({ format, info, frame, fill, onProgress, signal }) 
   const { width, height, fps } = info
   const count = Math.max(1, Math.round(info.duration * fps))
   const output = new Output({ format: f.container(), target: new BufferTarget() })
-  const source = new VideoSampleSource({ codec: f.codec, quality: QUALITY_HIGH, alpha: f.alpha, keyFrameInterval: 2 })
+  // An explicit bitrate (≈ 0.12 bit per pixel per frame, 7.5 Mbit/s at
+  // 1080p30) : the qualitative « high » let Chrome's VP9 drop to ~160 kbit/s
+  // and leave ghost outlines of moved shapes on flat backgrounds.
+  const quality = new Quality({ bitrate: Math.round(width * height * fps * 0.12) })
+  const source = new VideoSampleSource({ codec: f.codec, quality, alpha: f.alpha, keyFrameInterval: 2 })
   output.addVideoTrack(source, { frameRate: fps })
   await output.start()
   const canvas = new OffscreenCanvas(width, height)
