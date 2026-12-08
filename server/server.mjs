@@ -215,9 +215,39 @@ export function createServer({ tokens, chat, sessions, files = createFiles({ wor
 	return server
 }
 
+/**
+ * Interactive `claude` (the Terminal tab, or `docker exec … claude` when the
+ * page is broken) stops at first-run screens : the theme picker, then « do you
+ * trust /work ? ». Both are answered once in its config file, keeping
+ * whatever is already there (a theme picked later wins).
+ */
+export function prepareClaudeConfig({ dir = process.env.CLAUDE_CONFIG_DIR, work = WORK, log = console.log } = {}) {
+	if (!dir) return
+	const file = join(dir, '.claude.json')
+	let config = {}
+	if (existsSync(file)) {
+		try {
+			config = JSON.parse(readFileSync(file, 'utf8'))
+		} catch {
+			log(`bootstrap : ${file} is not JSON ; left as is`)
+			return
+		}
+	}
+	const projects = config.projects || (config.projects = {})
+	const project = projects[work] || (projects[work] = {})
+	if (config.hasCompletedOnboarding && config.theme && project.hasTrustDialogAccepted) return
+	config.hasCompletedOnboarding = true
+	if (!config.theme) config.theme = 'dark'
+	project.hasTrustDialogAccepted = true
+	mkdirSync(dir, { recursive: true })
+	writeFileSync(file, JSON.stringify(config, null, 2))
+	log(`bootstrap : first-run screens of interactive claude answered in ${file}`)
+}
+
 // ── main ────────────────────────────────────────────────────────────────
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+	prepareClaudeConfig()
 	bootstrapWork().catch(e => console.error(`bootstrap : the toolkit copy failed (${e.message}) ; it is retried at the next start.`))
 	const tokens = createTokenStore()
 	const chat = createChat({
