@@ -9,7 +9,11 @@
 
 services:
   gateway:
-    build: ./gateway
+    build:
+      context: ./gateway
+      # The repo root, for the one file the gateway needs from it : package.json (its version).
+      additional_contexts:
+        repo: .
     restart: unless-stopped
     networks: [internal, external]
     ports:
@@ -33,14 +37,19 @@ services:
     read_only: true
     # Claude Code runs every command in a bubblewrap sandbox (own PID and user
     # namespaces, fresh /proc) so the token in its env is invisible to them
-    # (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1). Docker's default seccomp profile
-    # forbids creating user namespaces, and its masked /proc paths forbid
-    # mounting a fresh /proc : with either in place, no command runs at all.
-    # Both are lifted for this container only ; it keeps uid 1000, no
+    # (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1). seccomp.json is Docker's default
+    # profile plus only what that sandbox needs (user, PID and mount
+    # namespaces, mount / umount2 / pivot_root) — see docs/SECCOMP.md. The
+    # kernel refuses a fresh /proc while Docker's masked /proc paths are in
+    # place, hence systempaths=unconfined. The container keeps uid 1000, no
     # capabilities, no-new-privileges, a read-only root and no network but
     # the gateway's allowlisted proxy.
-    security_opt: ["no-new-privileges:true", "seccomp=unconfined", "systempaths=unconfined"]
-    tmpfs: [/tmp]
+    security_opt: ["no-new-privileges:true", "seccomp=./seccomp.json", "systempaths=unconfined"]
+    # /tmp : Claude writes and runs scripts there (exec), capped so it cannot
+    # eat half the Docker VM's memory. init : reaps the sandbox's bwrap/socat
+    # orphans, which otherwise pile up as zombies under the node server.
+    tmpfs: ["/tmp:exec,size=2g"]
+    init: true
 
 networks:
   internal:

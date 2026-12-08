@@ -1,0 +1,19 @@
+/* Header version line, update button and the « Lancer / mettre à jour » panel. */
+.version-warn { color: var(--warn); }
+.version-note { border: none; background: none; padding: 0; color: var(--warn); font-size: .82rem; text-decoration: underline; }
+.update-available { border-color: var(--accent); color: var(--accent); border-radius: 999px; font-size: .82rem; padding: .25rem .7rem; }
+
+.launch-panel { width: min(44rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); padding: 1rem 1.2rem; }
+.launch-panel::backdrop { background: rgb(0 0 0 / .45); }
+.launch-panel p { margin: .5rem 0; font-size: .9rem; }
+.launch-panel a { color: var(--accent); font-size: .88rem; }
+.launch-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.launch-head h2 { font-size: 1.05rem; }
+.launch-note { color: var(--warn); }
+.launch-commands { list-style: none; margin: .9rem 0; padding: 0; display: grid; gap: .7rem; }
+.launch-label { display: block; font-size: .82rem; color: var(--muted); margin-bottom: .2rem; }
+.launch-row { display: flex; gap: .5rem; align-items: flex-start; }
+.launch-row code { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: .4rem .6rem; overflow-wrap: anywhere; user-select: all; }
+.launch-row button { flex: none; }
+.launch-token { border-top: 1px solid var(--line); padding-top: .7rem; }
+.launch-token h3 { font-size: .92rem; margin: 0; }

@@ -13,6 +13,7 @@
 # not in this file ; this is the base list shipped with the image.
 
 api.anthropic.com        # Claude itself : the Messages API and the token checks (/api/oauth/validate, /profile)
+platform.claude.com      # Claude Code's own service : the interactive `claude` of the Terminal tab exits at start-up without it
 registry.npmjs.org       # npm installs inside /work (animation libraries)
 api.polyhaven.com        # Poly Haven API (CC0 HDRIs, textures, 3D models) : search and metadata
 dl.polyhaven.org         # Poly Haven downloads (the files the API points to)

@@ -1,6 +1,19 @@
 # anim-studio app : the page's server, the Agent SDK and Claude Code.
 # Runs as uid 1000 on an internal-only network ; its one way out is the
 # gateway's CONNECT proxy.
+
+# Terminal tab : node-pty is a native module, compiled in this stage only, so
+# the final image carries no compiler. Optional deps (the SDK's platform
+# binaries) are not needed to build it.
+FROM node:26-slim AS pty-build
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 make g++ \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /build
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --omit=optional \
+ && node -e "require('node-pty').spawn('/bin/true', [], {})"
+
 FROM node:26-slim
 
 RUN apt-get update \
@@ -11,12 +24,16 @@ WORKDIR /opt/anim-studio
 COPY package.json package-lock.json ./
 # The SDK ships Claude Code's native binary for this platform as an optional
 # dependency ; it is also exposed as `claude` on the PATH.
-RUN npm ci --omit=dev \
+RUN npm ci --omit=dev --ignore-scripts \
  && npm cache clean --force \
  && for d in node_modules/@anthropic-ai/claude-agent-sdk-linux-*; do \
       case "$d" in *musl) ;; *) ln -s "/opt/anim-studio/$d/claude" /usr/local/bin/claude ;; esac; \
     done \
  && claude --version
+
+# Terminal tab : node-pty's compiled addon, from the build stage.
+COPY --from=pty-build /build/node_modules/node-pty/build/Release ./node_modules/node-pty/build/Release
+RUN node -e "require('/opt/anim-studio/node_modules/node-pty')"
 
 # ffmpeg / ffprobe : Claude's « replace this in my video » recipes (fixed
 # regions and intervals : overlay, delogo/boxblur, insert a segment, keying).

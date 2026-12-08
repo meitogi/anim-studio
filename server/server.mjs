@@ -13,6 +13,9 @@ import { hostAllowed, originAllowed } from './origin.mjs'
 import { createTokenStore } from './token.mjs'
 import { createChat } from './chat.mjs'
 import { listPlans } from './plans.mjs'
+import { createFiles } from './files.mjs'
+import { createTerminal } from './terminal.mjs'
+import { bootstrapGallery, handleGallery, pageCsp, startPreview } from './gallery.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -23,7 +26,7 @@ const PREVIEW_PORT = 26301
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' }
 const PAGE_HEADERS = {
-	'content-security-policy': "default-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+	'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 	'x-content-type-options': 'nosniff',
 	'referrer-policy': 'no-referrer',
 	'cache-control': 'no-store',
@@ -110,6 +113,7 @@ export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), 
 		writeFileSync(stampPath, JSON.stringify({ files: stamp }, null, '\t'))
 		log(`bootstrap : ${files.length} file(s) written in ${work} (${files.join(', ')})`)
 	}
+	bootstrapGallery(work, ROOT)
 	if (!hasToolkit) return Promise.resolve({ files, toolkit: false })
 	return copyToolkit(work, toolkit, log).then(copied => ({ files, toolkit: copied }))
 }
@@ -150,9 +154,10 @@ function json(res, status, body) {
 	res.end(JSON.stringify(body))
 }
 
-export function createServer({ tokens, chat, sessions }) {
+export function createServer({ tokens, chat, sessions, files = createFiles({ work: WORK }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
+		if (handleGallery(req, res, path)) return
 		if (path.startsWith('/api/')) {
 			const unsafe = req.method !== 'GET' && req.method !== 'HEAD'
 			if (!originAllowed(req, { unsafe })) return json(res, 403, { error: 'origin refused' })
@@ -171,6 +176,7 @@ export function createServer({ tokens, chat, sessions }) {
 				}
 				if (path === '/api/sessions' && req.method === 'GET') return json(res, 200, await sessions())
 				if (path === '/api/plans' && req.method === 'GET') return json(res, 200, listPlans(WORK))
+				if (files(req, res, path)) return
 			} catch (e) {
 				return json(res, 400, { error: 'bad request' })
 			}
@@ -178,14 +184,16 @@ export function createServer({ tokens, chat, sessions }) {
 		}
 		// Static : Host check only (DNS rebinding) ; no Origin on navigation.
 		if (!hostAllowed(req)) return json(res, 403, { error: 'host refused' })
+		if (terminal.serve(req, res, path)) return
 		const file = FILES[path]
 		if (!file || req.method !== 'GET') return json(res, 404, { error: 'not found' })
-		res.writeHead(200, { ...PAGE_HEADERS, 'content-type': TYPES[extname(file)] || 'application/octet-stream' })
+		res.writeHead(200, { ...PAGE_HEADERS, 'content-security-policy': pageCsp(PAGE_HEADERS['content-security-policy'], req.headers.host), 'content-type': TYPES[extname(file)] || 'application/octet-stream' })
 		res.end(readFileSync(join(WEB, file)))
 	})
 
 	const wss = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 })
 	server.on('upgrade', (req, socket, head) => {
+		if (terminal.upgrade(req, socket, head)) return
 		if (req.url !== '/ws' || !originAllowed(req, { unsafe: true })) {
 			socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
 			return
@@ -227,12 +235,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		return out
 	}
 	createServer({ tokens, chat, sessions }).listen(PAGE_PORT, () => console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`))
-	// The preview origin (26301) arrives with the gallery ; until then it says so.
-	http
-		.createServer((req, res) => {
-			res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' })
-			res.end('anim-studio preview : not available yet.\n')
-		})
-		.listen(PREVIEW_PORT)
+	startPreview({ work: WORK, port: PREVIEW_PORT }).catch(e => console.error(`preview: ${e.message}`))
 	process.on('SIGTERM', () => process.exit(0))
 }
