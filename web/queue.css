@@ -1,0 +1,46 @@
+/* The header's « Exports » : its counter, the popover (a sheet when narrow)
+   with the jobs and the notifications switch, and the hidden export frames. */
+
+.exports { position: relative; flex: none; }
+#exports-toggle { display: inline-flex; align-items: center; gap: .35rem; }
+.exports-count { background: var(--accent); color: var(--accent-fg); border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px; padding: 0 .35rem; min-width: 16px; text-align: center; }
+
+.exports-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(24rem, calc(100vw - 1rem)); max-height: min(36rem, 75vh); overflow: auto; display: grid; gap: .55rem; padding: .6rem .7rem .7rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
+.exports-pop p { margin: 0; }
+.exports-head { display: flex; align-items: center; justify-content: space-between; }
+.exports-head .icon-only { border: 0; background: transparent; font-size: 16px; }
+
+.exports-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; }
+.export-job { display: grid; gap: .3rem; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.export-job-head { display: flex; align-items: baseline; gap: .45rem; min-width: 0; }
+.export-job-name { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.export-job-format, .export-job-state { color: var(--muted); white-space: nowrap; }
+.export-job[data-state="running"] .export-job-state { color: var(--accent); font-variant-numeric: tabular-nums; }
+.export-job[data-state="done"] .export-job-state { color: var(--ok); }
+.export-job[data-state="error"] .export-job-state { color: var(--danger); }
+.export-job progress { width: 100%; height: 6px; }
+.export-job-text { overflow-wrap: anywhere; }
+.export-job[data-state="error"] .export-job-text { color: var(--danger); }
+.export-job-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; }
+.export-job-actions .link { margin-left: auto; font-size: var(--fs-small); }
+
+.notify { display: grid; gap: .3rem; padding-top: .55rem; border-top: 1px solid var(--line); }
+.notify-switch { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; cursor: pointer; justify-self: start; }
+.notify-switch input { appearance: none; margin: 0; width: 32px; height: 18px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; }
+.notify-switch input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: transform .15s; }
+.notify-switch input:checked { background: var(--accent); }
+.notify-switch input:checked::before { transform: translateX(14px); }
+.notify-switch input:disabled { opacity: .5; cursor: default; }
+.notify-switch input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.notify-state { color: var(--warn); font-weight: 600; }
+
+/* Invisible but inside the viewport : Chrome stops drawing a cross-origin
+   frame that is display:none or off screen, and the runtime then waits
+   100 ms per frame (measured : 250 ms per seek off screen, 17 ms here). The
+   canvas keeps its own size : the frame's does not matter. */
+.export-frame { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; border: 0; opacity: 0; pointer-events: none; }
+
+@media (max-width: 820px) {
+  #exports-toggle { padding-inline: .5rem; }
+  .exports-pop { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 80vh; border-radius: 14px 14px 0 0; padding: .8rem .9rem 1rem; box-shadow: 0 -10px 40px rgb(0 0 0 / .3); }
+}

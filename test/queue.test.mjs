@@ -1,0 +1,245 @@
+// The exports queue, run by the page's own export.js and queue.js in jsdom
+// against the real index.html (each a classic script, its imports given as
+// globals). export.js : « Exporter » adds a job and returns at once, its
+// arrow's « Exporter et télécharger » adds one to download. queue.js : one
+// job at a time in order, cancel (waiting or running), the result lines,
+// « Télécharger », the header counter, the notifications. jsdom has no
+// WebCodecs nor a preview origin : encodeJob() (the job's own frame +
+// encode) is replaced by a promise the test settles.
+
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { JSDOM } from 'jsdom'
+
+const web = new URL('../web/', import.meta.url)
+const html = readFileSync(new URL('index.html', web), 'utf8')
+const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const windows = []
+after(() => {
+	for (const w of windows) w.close()
+})
+
+const INFO = { duration: 2, fps: 30, width: 1920, height: 1080 }
+const settle = async (n = 4) => {
+	for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0))
+}
+
+function dom() {
+	const d = new JSDOM(html, { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+	windows.push(d.window)
+	return d.window
+}
+
+/** export.js alone : what « Exporter » hands to the queue. */
+function bar({ unsupported = '', background = 'checker' } = {}) {
+	const w = dom()
+	const added = []
+	w.preview = { state: () => ({ name: 'exemple', info: INFO, values: { title: 'Bonjour' }, background }), CHROMA_GREEN: '#00b140' }
+	w.document.addEventListener('anim:export', e => added.push(JSON.parse(JSON.stringify(e.detail))))
+	w.document.getElementById('side-panel').hidden = w.document.querySelector('[data-panel="preview"]').hidden = false
+	w.eval(source('export.js'))
+	w.unsupported = async () => unsupported
+	return { w, $: id => w.document.getElementById(id), added }
+}
+
+/** queue.js alone, with encodeJob() answering through `jobs[i].resolve / reject`. */
+function queue({ saveOk = true } = {}) {
+	const w = dom()
+	const encoded = []
+	const notes = []
+	const downloads = []
+	const fetched = []
+	Object.assign(w, {
+		fileName: (name, ext) => `${name}.${ext}`,
+		size: () => '2 ko',
+		warning: () => '',
+		save: async (file, blob) => {
+			fetched.push({ file, type: blob.type })
+			if (!saveOk) throw new Error('HTTP 500')
+			return `exports/${file}`
+		},
+		encode: () => assert.fail('encode is reached through encodeJob only'),
+		PREVIEW: 'http://127.0.0.1:26301',
+		animationUrl: name => `http://127.0.0.1:26301/animations/${name}/`,
+		frameAt: () => assert.fail('no frame in jsdom'),
+		notify: (title, body) => notes.push({ title, body }),
+	})
+	w.URL.createObjectURL = () => 'blob:http://127.0.0.1:26300/1'
+	w.URL.revokeObjectURL = () => {}
+	w.HTMLAnchorElement.prototype.click = function () {
+		downloads.push({ file: this.download, href: this.href })
+	}
+	w.eval(source('queue.js'))
+	w.encodeJob = (job, onProgress) =>
+		new Promise((resolve, reject) => {
+			const entry = { job, onProgress, resolve: () => resolve({ blob: new w.Blob(['x'], { type: `video/${job.format}` }), check: {}, info: INFO }), reject }
+			job.controller.signal.addEventListener('abort', () => reject(new w.DOMException('annulé', 'AbortError')))
+			encoded.push(entry)
+		})
+	const $ = id => w.document.getElementById(id)
+	const rows = () => [...w.document.querySelectorAll('#exports-list .export-job')].map(li => ({
+		name: li.querySelector('.export-job-name').textContent,
+		state: li.dataset.state,
+		label: li.querySelector('.export-job-state').textContent,
+		text: li.querySelector('.export-job-text').hidden ? '' : li.querySelector('.export-job-text').textContent,
+	}))
+	const add = (name, format = 'webm', toDisk = false) => w.document.dispatchEvent(new w.CustomEvent('anim:export', { detail: { name, format, values: {}, fill: null, toDisk } }))
+	return { w, $, encoded, notes, downloads, fetched, rows, add }
+}
+
+test('export bar : « Exporter » hands the job to the queue at once, with the values and background on screen', async () => {
+	const p = bar()
+	p.$('export-format').value = 'webm'
+	p.$('export-start').click()
+	await settle()
+	assert.deepEqual(p.added, [{ name: 'exemple', format: 'webm', values: { title: 'Bonjour' }, fill: null, toDisk: false }])
+	assert.equal(p.$('export-status').textContent, 'exemple.webm ajouté aux exports : tu peux continuer pendant l\'encodage.')
+	assert.equal(p.$('export-queue').hidden, false, '« Voir les exports » beside it')
+
+	const g = bar({ background: 'green' })
+	g.$('export-format').value = 'mp4'
+	g.$('export-start').click()
+	await settle()
+	assert.equal(g.added[0].fill, '#00b140', 'MP4 over the green background flattens on green')
+})
+
+test('export bar : the arrow opens « Exporter et télécharger », Esc closes it, the choice queues a download', async () => {
+	const p = bar()
+	const more = p.$('export-more')
+	more.click()
+	assert.equal(p.$('export-menu').hidden, false)
+	assert.equal(more.getAttribute('aria-expanded'), 'true')
+	const item = p.$('export-download-now')
+	assert.equal(p.w.document.activeElement, item)
+	p.w.document.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+	assert.equal(p.$('export-menu').hidden, true)
+	assert.equal(p.w.document.activeElement, more)
+	more.click()
+	p.$('export-format').value = 'mp4'
+	item.click()
+	assert.equal(p.$('export-menu').hidden, true, 'the menu closes on its choice')
+	await settle()
+	assert.deepEqual(p.added.map(a => [a.format, a.toDisk, a.fill]), [['mp4', true, '#000']])
+})
+
+test('export bar : a format the browser cannot encode is said on the bar, nothing is queued', async () => {
+	const p = bar({ unsupported: 'Ce navigateur ne sait pas encoder en H.264. Essaie l\'autre format, ou Chrome / Edge à jour.' })
+	p.$('export-format').value = 'mp4'
+	p.$('export-start').click()
+	await settle()
+	assert.equal(p.added.length, 0)
+	assert.match(p.$('export-status').textContent, /ne sait pas encoder en H\.264/)
+})
+
+test('queue : jobs run one at a time in order ; each ends saved with its line, « Télécharger » and a notification', async () => {
+	const q = queue()
+	q.add('exemple')
+	q.add('nitrites')
+	await settle()
+	assert.equal(q.encoded.length, 1, 'the second waits for the first')
+	assert.equal(q.encoded[0].job.name, 'exemple')
+	assert.equal(q.$('exports-count').hidden, false)
+	assert.equal(q.$('exports-count').textContent, '2')
+	assert.equal(q.$('exports-empty').hidden, true)
+	q.encoded[0].onProgress(0.42)
+	// Newest on top.
+	assert.deepEqual(q.rows(), [
+		{ name: 'nitrites', state: 'waiting', label: 'En attente', text: '' },
+		{ name: 'exemple', state: 'running', label: '42 %', text: '' },
+	])
+	q.encoded[0].resolve()
+	await settle()
+	assert.equal(q.encoded.length, 2, 'the second starts when the first ends')
+	assert.equal(q.encoded[1].job.name, 'nitrites')
+	assert.deepEqual(q.fetched, [{ file: 'exemple.webm', type: 'video/webm' }])
+	const first = q.rows()[1]
+	assert.equal(first.state, 'done')
+	assert.equal(first.label, 'Terminé')
+	assert.match(first.text, /^Enregistré dans \/work\/exports\/exemple\.webm · 2,0 s · 2 ko · en \d+,\d s$/)
+	const link = q.w.document.querySelectorAll('#exports-list .export-job')[1].querySelector('a')
+	assert.equal(link.hidden, false)
+	assert.equal(link.getAttribute('href'), '/api/files/raw?path=exports%2Fexemple.webm&download=1')
+	assert.equal(link.download, 'exemple.webm')
+	assert.equal(q.$('exports-count').textContent, '1')
+	assert.deepEqual(q.notes.map(n => n.title), ['Export terminé : exemple.webm'])
+	assert.equal(q.downloads.length, 0, 'nothing downloaded by default')
+	q.encoded[1].resolve()
+	await settle()
+	assert.equal(q.$('exports-count').hidden, true, 'no counter once everything is done')
+	assert.deepEqual(q.notes.map(n => n.title), ['Export terminé : exemple.webm', 'Export terminé : nitrites.webm'])
+})
+
+test('queue : « Annuler » drops a waiting job, stops the running one ; the next starts, no notification', async () => {
+	const q = queue()
+	q.add('a')
+	q.add('b')
+	q.add('c')
+	await settle()
+	const cancel = name => [...q.w.document.querySelectorAll('#exports-list .export-job')].find(li => li.querySelector('.export-job-name').textContent === name).querySelector('button').click()
+	cancel('b')
+	assert.equal(q.rows().find(r => r.name === 'b').label, 'Annulé')
+	cancel('a')
+	await settle()
+	assert.equal(q.encoded[0].job.controller.signal.aborted, true)
+	assert.deepEqual(q.rows().map(r => [r.name, r.state]), [['c', 'running'], ['b', 'cancelled'], ['a', 'cancelled']])
+	assert.deepEqual(q.encoded.map(e => e.job.name), ['a', 'c'], 'the cancelled waiting job is never encoded')
+	assert.equal(q.notes.length, 0)
+	// A finished job leaves the list on « Retirer de la liste ».
+	const a = [...q.w.document.querySelectorAll('#exports-list .export-job')].find(li => li.querySelector('.export-job-name').textContent === 'a')
+	a.querySelector('.link').click()
+	assert.deepEqual(q.rows().map(r => r.name), ['c', 'b'])
+})
+
+test('queue : « Exporter et télécharger » downloads when done ; a failure says it and notifies', async () => {
+	const q = queue()
+	q.add('exemple', 'mp4', true)
+	await settle()
+	q.encoded[0].resolve()
+	await settle()
+	assert.deepEqual(q.downloads, [{ file: 'exemple.mp4', href: 'blob:http://127.0.0.1:26300/1' }])
+	assert.equal(q.fetched.length, 0, 'nothing sent to /work')
+	assert.match(q.rows()[0].text, /^exemple\.mp4 téléchargé · 2,0 s · /)
+
+	q.add('casse')
+	await settle()
+	q.encoded[1].reject(new Error('boom'))
+	await settle()
+	assert.deepEqual(q.rows()[0], { name: 'casse', state: 'error', label: 'Échoué', text: 'L\'export a échoué : boom' })
+	assert.deepEqual(q.notes.at(-1), { title: 'Export échoué : casse.webm', body: 'L\'export a échoué : boom' })
+
+	const r = queue({ saveOk: false })
+	r.add('exemple')
+	await settle()
+	r.encoded[0].resolve()
+	await settle()
+	assert.equal(r.rows()[0].text, 'L\'enregistrement dans /work a échoué (HTTP 500) : la vidéo reste téléchargeable.')
+	assert.equal(r.w.document.querySelector('#exports-list a').hidden, false)
+})
+
+test('queue : the header popover opens and closes (button, Esc, a click outside)', () => {
+	const q = queue()
+	const toggle = q.$('exports-toggle')
+	toggle.click()
+	assert.equal(q.$('exports-pop').hidden, false)
+	assert.equal(toggle.getAttribute('aria-expanded'), 'true')
+	q.w.document.dispatchEvent(new q.w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+	assert.equal(q.$('exports-pop').hidden, true)
+	toggle.click()
+	q.$('messages').click()
+	assert.equal(q.$('exports-pop').hidden, true)
+	// Aperçu's « Voir les exports » opens it (the header is under the panel when narrow).
+	q.$('export-queue').click()
+	assert.equal(q.$('exports-pop').hidden, false)
+	assert.ok(!q.$('menu').contains(toggle), '« Exports » is not inside the menu')
+})
+
+test('export : the frame check sentences', () => {
+	const p = bar()
+	const { warning } = p.w
+	assert.equal(warning({ still: false, empty: 0, firstEmpty: null }, 60), '')
+	assert.match(warning({ still: true, empty: 0, firstEmpty: null }, 60), /toutes les images sont identiques/)
+	assert.match(warning({ still: true, empty: 60, firstEmpty: 0 }, 60), /toutes les images sont vides/)
+	assert.equal(warning({ still: false, empty: 40, firstEmpty: 1 }, 60), 'Attention : 40 images sur 60 sont vides (image vide à 1,0 s).')
+	assert.equal(warning({ still: false, empty: 10, firstEmpty: 0 }, 60), '', 'a fade-in from nothing is normal')
+})
