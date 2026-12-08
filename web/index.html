@@ -19,6 +19,8 @@
 <script src="/version.js" type="module"></script>
 <link rel="stylesheet" href="/layout.css">
 <script src="/layout.js" type="module"></script>
+<link rel="stylesheet" href="/params.css">
+<script src="/params.js" type="module"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -72,6 +74,7 @@
         <button id="panel-back" class="only-narrow" type="button">‹ Chat</button>
         <nav class="tabs" role="tablist">
           <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
+          <button role="tab" aria-selected="false" data-tab="params">Réglages</button>
           <button role="tab" aria-selected="true" data-tab="gallery">Galerie</button>
           <button role="tab" aria-selected="false" data-tab="files" class="extra" hidden>Fichiers</button>
           <button role="tab" aria-selected="false" data-tab="videos" class="extra" hidden>Vidéos</button>
@@ -145,6 +148,17 @@
             <a id="export-download" class="button" hidden>Télécharger</a>
             <button id="export-save" type="button" hidden>Enregistrer dans /work</button>
           </div>
+        </section>
+        <section data-panel="params" class="params" hidden>
+          <div class="params-bar">
+            <span id="params-name" class="params-name"></span>
+            <span id="params-state" class="muted small" aria-live="polite"></span>
+            <span class="spacer"></span>
+            <button id="params-reset" type="button">Revenir aux valeurs par défaut</button>
+            <button id="params-save" type="button" class="primary">Enregistrer</button>
+          </div>
+          <p id="params-empty" class="params-empty muted"></p>
+          <form id="params-form" class="params-form"></form>
         </section>
         <section data-panel="terminal" class="terminal" hidden>
           <div class="term-bar">

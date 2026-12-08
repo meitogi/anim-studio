@@ -7,7 +7,9 @@ their language, in plain words ; show results, not code, unless they ask.
 
 The page has tabs : **Vidéos** (video plans), **Galerie** (every animation),
 **Aperçu** (one animation, with replay, background and format choices, and
-the video export), **Fichiers** and **Terminal**. Point to them by name.
+the video export), **Réglages** (the settings of the animation in Aperçu,
+changed live and saved), **Fichiers** and **Terminal**. Point to them by
+name.
 
 **Announce what is ready** — the page turns these lines into an « Ouvrir à
 côté » button, so end your message with exactly one of them, alone on its
@@ -44,6 +46,7 @@ Plan prêt : [<sujet>](/videos/<sujet>/PLAN.md)
 ├── animations/<name>/         one folder per animation
 │   ├── index.html             the animation (one <canvas>)
 │   ├── meta.json              { "duration", "fps", "width", "height" }
+│   ├── params.json            the saved settings (the Réglages tab writes it)
 │   ├── CREDITS.md             every external asset, font, source, figure
 │   └── assets/                its images, models, data
 ├── videos/<topic>/PLAN.md     video plans (skill planifier-video)
@@ -67,17 +70,58 @@ it into keyframes first).
 
 ```js
 import { register } from '/anim-runtime.js'
-register({ timeline, duration, fps, width, height, background })
+register({ params, build, duration, fps, width, height, background })
 ```
 
-- `timeline` : a GSAP timeline (or any object with `seek(t)` / `pause()` /
-  `play()`, and `time()` if it has one) ;
-- `duration` : seconds — declare it, it is the export's length ;
+- `params` : the animation's **settings**, which the person changes live
+  in the **Réglages** tab and saves (below) — an object keyed by id :
+  `{ type, label, value, min, max, step, options, group }`, `type` one of
+  `text`, `number`, `range` (a slider : give `min`, `max`, `step`),
+  `color` (`#rrggbb`), `select` (`options` : `[{ value, label }]`) and
+  `boolean` ; `value` is the default ; `label` and `group` in French ;
+- `build(values)` : creates the timeline from `values` (one value per
+  setting, already checked against its definition) and returns it — a
+  GSAP timeline created **paused** (or any object with `seek(t)` /
+  `pause()` / `play()`, and `time()`, `paused()`, `kill()`, `duration()`
+  when it has them). The runtime plays it ; do not call `play()` yourself ;
+- `duration` : seconds, the export's length — leave it out when a setting
+  changes it : the timeline's `duration()` is used ;
 - `fps` : 24, 25, 30 or 60 — 30 unless the video says otherwise ;
 - `width` / `height` : the canvas pixels, 1920×1080 by default (1080×1920
   for 9:16, 1080×1080 for 1:1) ;
 - `background` : `'transparent'` by default, so the animation can sit as a
   layer over their footage ; a full-screen sequence may set a colour.
+
+**Settings : as many as make sense.** Every animation uses
+`register({ params, build })` and exposes everything the person may want
+to adjust without asking you : every text on screen, each colour of the
+palette, durations, delays and overall speed, the easing of the main
+moves (a `select` of a few GSAP eases), sizes (text, shapes, margins),
+data values (figures, percentages, bar heights — with their source rule
+below), and a `boolean` for each optional element (a logo, a dot, an
+arrow ; never the « [À VÉRIFIER] » mark). Group them (`Texte`,
+`Couleurs`, `Rythme`, `Données`, `Éléments`…) with French labels that say
+the unit (« Durée de l'entrée (s) »). **Read every value from `values`**,
+never hard-code it a second time : a colour typed twice is a setting that
+half works.
+
+**`build` runs again on every change** (the person drags a slider) : the
+runtime kills the old timeline, calls `build` with the new values, and
+puts the new timeline back at the same time, playing or paused. So
+`build` starts from a fresh state (create the object the timeline animates
+inside it, reset the scene it draws), and costly things stay outside it,
+done once : fonts (`document.fonts.load`), the WebGL renderer, textures,
+downloaded data. No `requestAnimationFrame` loop, listener or interval
+started inside `build`. In three.js, create the meshes that depend on
+settings inside `build` and remove / `dispose()` the previous ones there.
+
+The saved values live in `animations/<name>/params.json`, written by the
+page's « Enregistrer » ; the runtime loads them (unknown keys and wrong
+types are ignored, missing ones take the default). Do not write that file
+unless the person asks ; to change what an animation looks like by
+default, change the `value` of its settings. `register({ timeline })`
+without `params` still works (older animations) : when you change one of
+those, move it to `params` + `build`.
 
 `register()` sizes the canvas to `width`×`height`, fits it to the window
 without distortion and keeps the page transparent around it. The page
@@ -85,7 +129,7 @@ talks to the runtime with `window.postMessage` ; you never send these
 yourself, but your timeline must survive them :
 
 - `{ type: 'anim:info' }` → `{ type: 'anim:info', duration, fps, width,
-  height, background }` ;
+  height, background, params, values }` ;
 - `{ type: 'anim:seek', t, id }` → the runtime pauses, seeks, waits two
   animation frames, then answers `{ type: 'anim:frame', t, id, bitmap }`
   with an `ImageBitmap` of the canvas — or `{ type: 'anim:error', t, id,
@@ -93,8 +137,11 @@ yourself, but your timeline must survive them :
   `preserveDrawingBuffer: true` gives blank frames) ;
 - `{ type: 'anim:play', t? }` (seeks to `t` first when given) /
   `{ type: 'anim:pause' }` ;
-- the runtime also sends `{ type: 'anim:ready', …info }` once registered
-  and `{ type: 'anim:time', t }` about ten times a second while playing ;
+- `{ type: 'anim:params', values }` → `build` again with these values (see
+  above), then the `anim:info` answer — or `{ type: 'anim:error', message }`
+  when `build` throws ;
+- the runtime also sends `{ type: 'anim:ready', …info }` once built and
+  `{ type: 'anim:time', t }` about ten times a second while playing ;
 - a page URL ending in `?thumb` (the gallery's thumbnails) pauses the
   animation at mid-duration : the middle frame should already say what the
   animation is about.
@@ -118,35 +165,53 @@ import '@fontsource/montserrat/700.css'
 
 const canvas = document.querySelector('canvas')
 const g = canvas.getContext('2d')
-const s = { band: 0, text: 0 }                 // what the timeline animates
 
-function draw() {
-  const W = canvas.width, H = canvas.height
-  g.clearRect(0, 0, W, H)                      // transparent background
-  g.fillStyle = '#1f6f5c'
-  g.fillRect(W * 0.1, H * 0.7, W * 0.6 * s.band, H * 0.12)
-  g.globalAlpha = s.text
-  g.fillStyle = '#fff'
-  g.font = '700 88px Montserrat'
-  g.fillText('Nitrites', W * 0.12, H * 0.78)
-  g.globalAlpha = 1
+const params = {
+  titre:        { type: 'text',  label: 'Titre', value: 'Nitrites', group: 'Texte' },
+  tailleTitre:  { type: 'range', label: 'Taille du titre (px)', value: 88, min: 48, max: 140, step: 2, group: 'Texte' },
+  couleurBande: { type: 'color', label: 'Couleur de la bande', value: '#1f6f5c', group: 'Couleurs' },
+  couleurTexte: { type: 'color', label: 'Couleur du titre', value: '#ffffff', group: 'Couleurs' },
+  dureeEntree:  { type: 'range', label: "Durée de l'entrée (s)", value: 0.6, min: 0.2, max: 1.5, step: 0.05, group: 'Rythme' },
+  courbe:       { type: 'select', label: "Courbe d'entrée", value: 'power3.out', group: 'Rythme',
+                  options: [{ value: 'power3.out', label: 'Douce' }, { value: 'back.out(1.7)', label: 'Rebond' }, { value: 'expo.out', label: 'Vive' }] },
+  tenue:        { type: 'number', label: "Temps à l'écran (s)", value: 2, min: 0.5, max: 10, step: 0.5, group: 'Rythme' },
+  bande:        { type: 'boolean', label: 'Afficher la bande', value: true, group: 'Éléments' },
 }
 
-await document.fonts.load('700 88px Montserrat')
-const timeline = gsap.timeline({ paused: true, onUpdate: draw })
-timeline.to(s, { band: 1, duration: 0.6, ease: 'power3.out' })
-        .to(s, { text: 1, duration: 0.4, ease: 'power2.out' }, '-=0.2')
-        .to({}, { duration: 2 })               // hold
-draw()
-register({ timeline, duration: timeline.duration(), fps: 30, width: 1920, height: 1080, background: 'transparent' })
-timeline.play()
+await document.fonts.load('700 88px Montserrat')   // once, outside build
+
+function build(v) {
+  const s = { band: 0, text: 0 }                    // a fresh state on every build
+  function draw() {
+    const W = canvas.width, H = canvas.height
+    g.clearRect(0, 0, W, H)                          // transparent background
+    if (v.bande) {
+      g.fillStyle = v.couleurBande
+      g.fillRect(W * 0.1, H * 0.7, W * 0.6 * s.band, H * 0.12)
+    }
+    g.globalAlpha = s.text
+    g.fillStyle = v.couleurTexte
+    g.font = `700 ${v.tailleTitre}px Montserrat`
+    g.fillText(v.titre, W * 0.12, H * 0.78)
+    g.globalAlpha = 1
+  }
+  const timeline = gsap.timeline({ paused: true, onUpdate: draw })
+  timeline.to(s, { band: 1, duration: v.dureeEntree, ease: v.courbe })
+          .to(s, { text: 1, duration: 0.4, ease: 'power2.out' }, '-=0.2')
+          .to({}, { duration: v.tenue })             // hold
+  draw()
+  return timeline
+}
+
+register({ params, build, fps: 30, width: 1920, height: 1080, background: 'transparent' })
 </script>
 </body>
 </html>
 ```
 
 Also write `meta.json` next to it (`{ "duration": 3, "fps": 30, "width":
-1920, "height": 1080 }`) : the gallery reads it.
+1920, "height": 1080 }`, the duration with the default settings) : the
+gallery reads it.
 
 - **WebGL** (three.js, pixi.js) : create the renderer with `alpha: true` and
   **`preserveDrawingBuffer: true`** (without it the export captures blank

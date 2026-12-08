@@ -1,12 +1,13 @@
 ---
 name: motion-design
-description: Motion-design recipes and rules for anim-studio animations — easing, durations, safe areas, which library for what, free assets and crediting, ffmpeg limits, and ready recipes (3D molecule, label decoder, product comparison, risk scale, product-to-body diagram, shrinking pack, name band, counter, chart, map path, text reveal, screenshot highlight, transitions). Use before building or changing any animation in /work/animations.
+description: Motion-design recipes and rules for anim-studio animations — settings (params for the Réglages tab), easing, durations, safe areas, which library for what, free assets and crediting, ffmpeg limits, and ready recipes (3D molecule, label decoder, product comparison, risk scale, product-to-body diagram, shrinking pack, name band, counter, chart, map path, text reveal, screenshot highlight, transitions). Use before building or changing any animation in /work/animations.
 ---
 
 # Motion design for anim-studio
 
-Read `/work/CLAUDE.md` first : one `<canvas>`, a paused-able GSAP timeline
-registered with `/anim-runtime.js`, every frame a pure function of time,
+Read `/work/CLAUDE.md` first : one `<canvas>`, a paused GSAP timeline made
+by `build(values)` and registered with `register({ params, build })` from
+`/anim-runtime.js`, every frame a pure function of time,
 transparent background by default, `meta.json` and `CREDITS.md` in every
 animation folder, the health content rules. This skill adds the craft.
 The recipes are in [recipes.md](recipes.md) — open the one you need.
@@ -33,6 +34,28 @@ The recipes are in [recipes.md](recipes.md) — open the one you need.
   defined once in the plan's style guide.
 - Motion blur is rarely worth it ; a short overshoot (`back.out`) reads as
   energy, a long one as a cartoon.
+
+## Settings (Réglages)
+
+Every animation declares its settings in `params` (CLAUDE.md lists the
+types) — **as many as make sense** : the person tunes them live in the
+Réglages tab instead of asking you for each change. Go through the
+animation and make a setting of :
+
+- every text on screen (titles, labels, units, the source line) ;
+- each colour of the palette (background band, text, accent, highlight) ;
+- the rhythm : entry duration, delays, hold time, stagger, an overall
+  speed factor ; the main ease as a `select` (« Douce » `power3.out`,
+  « Rebond » `back.out(1.7)`, « Vive » `expo.out`, « Linéaire » `none`) ;
+- sizes : text size, shape size, margins, line width ;
+- data : each figure, percentage, bar value, the scale's maximum ;
+- a `boolean` per optional element (logo, arrow, dot, grid, shadow).
+
+French labels with the unit (« Délai entre les barres (s) »), grouped
+(`Texte`, `Couleurs`, `Rythme`, `Données`, `Éléments`), sensible `min` /
+`max` / `step` (a slider that can make the text unreadable is too wide).
+Every value is read from `values` inside `build` ; nothing is typed twice.
+A worked example is at the top of [recipes.md](recipes.md).
 
 ## Layout
 
@@ -118,11 +141,17 @@ those options with AskUserQuestion.
 
 ## Before saying it is done
 
-1. `meta.json` matches `register()` (duration, fps, size).
+1. `meta.json` matches `register()` (duration with the default settings,
+   fps, size).
 2. Seek check : the animation looks right when paused at 0, at the middle
-   and at the end (no state that depends on having played).
-3. `npx vite build animations/<name> --outDir /tmp/<name>` passes.
-4. `CREDITS.md` lists every asset and source ; « [À VÉRIFIER] » marks are
+   and at the end (no state that depends on having played) — and still
+   does after a setting changes mid-play (`build` starts from a fresh
+   state, nothing drawn by the previous build stays).
+3. Settings : every text, colour, timing, size, data value and optional
+   element is in `params`, read from `values`, and its default is what the
+   person asked for.
+4. `npx vite build animations/<name> --outDir /tmp/<name>` passes.
+5. `CREDITS.md` lists every asset and source ; « [À VÉRIFIER] » marks are
    listed in your reply.
-5. End your message with `Animation prête : [<titre>](/animations/<name>/)`
+6. End your message with `Animation prête : [<titre>](/animations/<name>/)`
    (see CLAUDE.md).

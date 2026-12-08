@@ -1,0 +1,38 @@
+/* Réglages tab : the form under Aperçu's stage. app.js hides every panel
+   but the selected one ; while Réglages is selected, the preview panel is
+   shown anyway (a hidden iframe does not draw, and a live change must be
+   seen), without its export bar. */
+
+.tab-panels:has(> [data-panel="params"]:not([hidden])) { display: flex; flex-direction: column; }
+.tab-panels:has(> [data-panel="params"]:not([hidden])) > [data-panel="preview"] { display: flex !important; height: auto; flex: 1 1 55%; min-height: 0; }
+.tab-panels:has(> [data-panel="params"]:not([hidden])) > [data-panel="preview"] .export-bar { display: none; }
+.tab-panels:has(> [data-panel="params"]:not([hidden])) .preview-area { min-height: 160px; }
+
+.params[hidden], .params [hidden] { display: none !important; }
+.tab-panels > .params { height: auto; flex: 1 1 45%; min-height: 0; overflow-y: auto; border-top: 1px solid var(--line); display: flex; flex-direction: column; }
+.params-bar { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: .45rem; padding: .5rem .75rem; flex-wrap: wrap; background: var(--panel); border-bottom: 1px solid var(--line); }
+.params-bar .spacer { flex: 1; }
+.params-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 14rem; }
+.params-empty { margin: 0; padding: 1.2rem .9rem; }
+
+.params-form { padding: .4rem .75rem .9rem; display: grid; gap: .6rem; }
+.params-form fieldset { margin: 0; border: 1px solid var(--line); border-radius: var(--radius); padding: .5rem .75rem .7rem; display: grid; gap: .5rem; }
+.params-form legend { padding: 0 .3rem; font-size: .82rem; font-weight: 600; color: var(--muted); }
+.param { display: grid; grid-template-columns: minmax(8rem, 13rem) minmax(0, 1fr) auto; align-items: center; gap: .3rem .6rem; }
+.param label { font-size: .88rem; }
+.param input[type="text"], .param input[type="number"], .param select { width: 100%; font: inherit; font-size: .88rem; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 7px; padding: .3rem .45rem; }
+.param input[type="range"] { width: 100%; accent-color: var(--accent); }
+.param input[type="color"] { width: 3.2rem; height: 2rem; padding: .1rem; }
+.param output { font-variant-numeric: tabular-nums; font-size: .85rem; color: var(--muted); min-width: 3rem; text-align: right; }
+.param-boolean { grid-template-columns: auto 1fr; }
+.param-boolean input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); margin: 0; }
+
+/* Values on screen that are not the saved ones. */
+.tabs [data-tab="params"][data-dirty="true"]::after { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-left: .35rem; border-radius: 50%; background: var(--warn); vertical-align: middle; }
+
+@media (max-width: 820px) {
+  .param { grid-template-columns: 1fr auto; }
+  .param label { grid-column: 1 / -1; }
+  .param-boolean label { grid-column: auto; }
+  .params-name { max-width: 100%; }
+}

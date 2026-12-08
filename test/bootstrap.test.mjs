@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, symlinkSync, readlinkSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { bootstrapWork, prepareClaudeConfig } from '../server/server.mjs'
 
 function write(base, rel, text) {
@@ -146,4 +147,31 @@ test('claude config : first-run screens answered, existing settings kept, broken
 	prepareClaudeConfig({ dir, work: '/work', log: quiet })
 	assert.equal(readFileSync(file, 'utf8'), '{broken')
 	rmSync(dir, { recursive: true })
+})
+
+test('an existing /work from the previous image gets this image\'s runtime, guide and skill ; its animations stay', async () => {
+	const f = fixture()
+	const real = join(dirname(fileURLToPath(import.meta.url)), '..', 'template')
+	try {
+		// The previous image : runtime 1, its guide and skill, written and stamped.
+		write(f.template, '.claude/skills/motion-design/recipes.md', 'recipes v1')
+		await f.run()
+		write(f.work, 'animations/exemple/index.html', 'the sample as Claude changed it')
+		write(f.work, 'animations/mine/index.html', '<canvas> mine')
+
+		// This image's template/ over that /work.
+		const r = await bootstrapWork({ work: f.work, template: real, toolkit: f.toolkit, log: () => {} })
+		for (const rel of ['CLAUDE.md', '.claude/skills/motion-design/SKILL.md', '.claude/skills/motion-design/recipes.md']) {
+			assert.ok(r.files.includes(rel), `${rel} updated`)
+			assert.equal(read(f.work, rel), read(real, rel))
+		}
+		assert.equal(read(f.work, 'anim-runtime.js'), read(real, 'anim-runtime.js'))
+		assert.match(read(f.work, 'anim-runtime.js'), /^\/\/ anim-runtime 2\n/)
+		assert.match(read(f.work, 'CLAUDE.md'), /register\(\{ params, build/)
+		assert.match(read(f.work, '.claude/skills/motion-design/recipes.md'), /register\(\{ params, build/)
+		assert.equal(read(f.work, 'animations/exemple/index.html'), 'the sample as Claude changed it', 'the sample is copied once, never replaced')
+		assert.equal(read(f.work, 'animations/mine/index.html'), '<canvas> mine')
+	} finally {
+		f.done()
+	}
 })

@@ -5,6 +5,92 @@ traps. Durations are for 30 fps, 1920×1080 ; scale them with the plan's
 style guide. Every figure on screen follows the health rules (source or
 « [À VÉRIFIER] »).
 
+## Settings : a worked example
+
+A bar chart comparing salt in three products, with everything the person
+may tune in `params` (Réglages tab) and read from `values` in `build`.
+The figures are placeholders : the real ones come from the person's source,
+and the « [À VÉRIFIER] » mark stays until they do.
+
+```js
+import { gsap } from 'gsap'
+import { register } from '/anim-runtime.js'
+import '@fontsource/inter/600.css'
+
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+
+const params = {
+  titre:     { type: 'text',   label: 'Titre', value: 'Sel pour 100 g', group: 'Texte' },
+  unite:     { type: 'text',   label: 'Unité', value: 'g', group: 'Texte' },
+  nomA:      { type: 'text',   label: 'Produit 1', value: 'Jambon supérieur', group: 'Données' },
+  valeurA:   { type: 'number', label: 'Valeur 1', value: 1.8, min: 0, max: 10, step: 0.1, group: 'Données' },
+  nomB:      { type: 'text',   label: 'Produit 2', value: 'Saucisson sec', group: 'Données' },
+  valeurB:   { type: 'number', label: 'Valeur 2', value: 4.5, min: 0, max: 10, step: 0.1, group: 'Données' },
+  nomC:      { type: 'text',   label: 'Produit 3', value: 'Blanc de poulet', group: 'Données' },
+  valeurC:   { type: 'number', label: 'Valeur 3', value: 1.2, min: 0, max: 10, step: 0.1, group: 'Données' },
+  echelle:   { type: 'number', label: "Maximum de l'échelle", value: 5, min: 1, max: 20, step: 0.5, group: 'Données' },
+  couleur:   { type: 'color',  label: 'Couleur des barres', value: '#1f6f5c', group: 'Couleurs' },
+  accent:    { type: 'color',  label: 'Couleur de la plus haute', value: '#f2b134', group: 'Couleurs' },
+  texte:     { type: 'color',  label: 'Couleur du texte', value: '#ffffff', group: 'Couleurs' },
+  pousse:    { type: 'range',  label: 'Durée de la pousse (s)', value: 1.2, min: 0.3, max: 3, step: 0.1, group: 'Rythme' },
+  decalage:  { type: 'range',  label: 'Délai entre les barres (s)', value: 0.15, min: 0, max: 0.6, step: 0.05, group: 'Rythme' },
+  courbe:    { type: 'select', label: 'Courbe', value: 'power1.out', group: 'Rythme',
+               options: [{ value: 'power1.out', label: 'Douce' }, { value: 'back.out(1.4)', label: 'Rebond' }, { value: 'none', label: 'Linéaire' }] },
+  tenue:     { type: 'number', label: "Temps à l'écran (s)", value: 2.5, min: 0.5, max: 10, step: 0.5, group: 'Rythme' },
+  taille:    { type: 'range',  label: 'Taille du texte (px)', value: 56, min: 40, max: 96, step: 2, group: 'Texte' },
+  surligner: { type: 'boolean', label: 'Surligner la plus haute', value: true, group: 'Éléments' },
+  valeurs:   { type: 'boolean', label: 'Afficher les valeurs', value: true, group: 'Éléments' },
+}
+
+await document.fonts.load('600 56px Inter')            // once, outside build
+
+function build(v) {
+  const bars = [[v.nomA, v.valeurA], [v.nomB, v.valeurB], [v.nomC, v.valeurC]]
+    .map(([name, value]) => ({ name, value, k: 0 }))   // fresh state per build
+  const top = Math.max(...bars.map(b => b.value))
+  const title = { a: 0 }
+
+  function draw() {
+    const W = canvas.width, H = canvas.height
+    g.clearRect(0, 0, W, H)
+    g.font = `600 ${v.taille}px Inter`
+    g.fillStyle = v.texte
+    g.globalAlpha = title.a
+    g.fillText(v.titre, W * 0.1, H * 0.16)
+    g.globalAlpha = 1
+    bars.forEach((b, i) => {
+      const y = H * (0.3 + i * 0.2), full = W * 0.5 * Math.min(b.value / v.echelle, 1)
+      g.fillStyle = v.surligner && b.value === top ? v.accent : v.couleur
+      g.fillRect(W * 0.38, y, full * b.k, H * 0.12)
+      g.fillStyle = v.texte
+      g.fillText(b.name, W * 0.1, y + H * 0.08)
+      if (v.valeurs && b.k > 0) g.fillText(`${(b.value * b.k).toFixed(1).replace('.', ',')} ${v.unite}`, W * 0.38 + full * b.k + 24, y + H * 0.08)
+    })
+    g.font = '600 36px Inter'                          // the mark is not a setting
+    g.fillText('[À VÉRIFIER]', W * 0.1, H * 0.92)
+  }
+
+  const timeline = gsap.timeline({ paused: true, onUpdate: draw })
+  timeline.to(title, { a: 1, duration: 0.4, ease: 'power2.out' })
+          .to(bars, { k: 1, duration: v.pousse, ease: v.courbe, stagger: v.decalage })
+          .to({}, { duration: v.tenue })
+  draw()
+  return timeline
+}
+
+// No `duration` : the timeline's own, which follows the Rythme settings.
+register({ params, build, fps: 30, width: 1920, height: 1080 })
+```
+
+`meta.json` gets the duration with the default settings (here 0.4 + 1.2 +
+2 × 0.15 + 2.5 = 4.4 s).
+
+In three.js / pixi : the renderer, the camera, loaded models and textures
+are created once outside `build` ; inside it, remove and `dispose()` the
+meshes the previous build added (keep them in an array), then create the
+ones that depend on the values.
+
 ## Food and health recipes
 
 ### 3D molecule (balls and sticks)

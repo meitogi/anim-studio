@@ -1,4 +1,4 @@
-// Layout « chat first » : the side panel (Aperçu | Galerie, and the Fichiers,
+// Layout « chat first » : the side panel (Aperçu | Réglages | Galerie, and the Fichiers,
 // Vidéos, Terminal views opened from the header menu), its splitter, the
 // sessions rail, the narrow-window menu, and the cards that Claude's
 // « Animation prête » / « Plan prêt » lines become in the chat.
@@ -42,7 +42,7 @@ const store = {
 const tab = view => document.querySelector(`.tabs [data-tab="${view}"]`)
 const currentView = () => document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab || null
 
-/** Opens the panel on `view` : preview, gallery, files, videos or terminal. */
+/** Opens the panel on `view` : preview, params, gallery, files, videos or terminal. */
 export function openPanel(view) {
   for (const t of document.querySelectorAll('.tabs .extra')) t.hidden = t.dataset.tab !== view
   // The chat keeps its room : the rail folds to icons while the panel is open.
@@ -71,7 +71,8 @@ function changed() {
   const open = !panel.hidden
   const view = open ? currentView() : null
   for (const b of document.querySelectorAll('.menu [data-open]')) b.setAttribute('aria-current', String(b.dataset.open === view))
-  const shown = open && view === 'preview' ? preview.state().name : null
+  // Réglages shows the preview's stage too.
+  const shown = open && (view === 'preview' || view === 'params') ? preview.state().name : null
   for (const button of document.querySelectorAll('.result-card button[data-anim]')) {
     const on = button.dataset.anim === shown
     button.dataset.state = on ? 'open' : 'closed'
