@@ -175,7 +175,7 @@ function limitsTip(now) {
     const reset = w.resetsAt ? `, se réinitialise ${resetFr(w.resetsAt, now)}` : ''
     lines.push(`${LIMIT_NAMES[key]} : ${w.percent} % utilisés${w.status === 'rejected' ? ' (limite atteinte)' : ''}${reset}.`)
   }
-  lines.push('Limite atteinte : attends la réinitialisation, rien n\'est perdu ; la conversation reprend là où elle en était.')
+  lines.push('Si une limite est atteinte : attends sa réinitialisation, rien n\'est perdu ; la conversation reprend là où elle en était.')
   if (limits.source !== 'usage') lines.push('Ces valeurs se mettent à jour après chaque réponse de Claude.')
   return lines.join('\n')
 }

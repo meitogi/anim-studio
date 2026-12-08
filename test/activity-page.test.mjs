@@ -205,7 +205,7 @@ test('limits : nothing until a window is known, then only the windows known', ()
   const tip = $('limit-5h').dataset.tip
   assert.match(tip, /^Ton abonnement Claude \(Pro, Max\) limite l'usage sur 5 heures glissantes et sur 7 jours ; tout ce que Claude fait ici compte, comme dans Claude Code ou claude\.ai\.\n/)
   assert.match(tip, /\n5 heures glissantes : 34 % utilisés, se réinitialise demain à 15 h 20\.\n/)
-  assert.match(tip, /\nLimite atteinte : attends la réinitialisation, rien n'est perdu/)
+  assert.match(tip, /\nSi une limite est atteinte : attends sa réinitialisation, rien n'est perdu/)
   assert.match(tip, /\nCes valeurs se mettent à jour après chaque réponse de Claude\.$/, 'headers only : said when they update')
 
   const monday = at(3, 9)
