@@ -1,7 +1,10 @@
 // « Vidéos » tab : the plans written by the planifier-video skill
 // (work/videos/<topic>/PLAN.md, parsed by GET /api/plans). « Créer cette
 // animation » hands a sequence's prompt to the chat through an
-// `anim:prompt` event, which app.js turns into a new session.
+// `anim:prompt` event, which app.js turns into a new session. A sequence
+// already created opens its animation beside the chat.
+
+import { openAnimation } from './layout.js'
 
 const panel = document.querySelector('[data-panel="videos"]')
 const tab = document.querySelector('.tabs [data-tab="videos"]')
@@ -21,7 +24,7 @@ function sequenceItem(seq) {
   if (seq.done) head.append(el('span', 'plan-done', 'créée'))
   const prompt = el('details', 'plan-prompt')
   prompt.append(el('summary', null, 'Voir le prompt'), el('pre', null, seq.prompt))
-  const create = el('button', 'primary', 'Créer cette animation')
+  const create = el('button', seq.done ? null : 'primary', 'Créer cette animation')
   create.type = 'button'
   create.addEventListener('click', () => {
     // The chat's Stop button is visible while Claude answers : a new session
@@ -35,6 +38,13 @@ function sequenceItem(seq) {
   })
   const note = el('p', 'plan-note small')
   const actions = el('div', 'plan-actions')
+  const name = seq.done && seq.folder && seq.folder.replace(/^animations\//, '')
+  if (name) {
+    const open = el('button', 'primary', 'Voir l\'animation ›')
+    open.type = 'button'
+    open.addEventListener('click', () => openAnimation(name))
+    actions.append(open)
+  }
   actions.append(create)
   li.append(head, actions, note, prompt)
   return li
