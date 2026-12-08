@@ -179,8 +179,7 @@ function buildPanel() {
   paste.type = 'button'
   paste.addEventListener('click', () => {
     dialog.close()
-    $('token-panel').hidden = false
-    $('token-input').focus()
+    $('token-badge').click()
   })
   token.append(paste)
   dialog.append(token)

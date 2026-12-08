@@ -4,10 +4,12 @@
 // cannot open directly — only the Docker API port is reachable.
 //
 // Each connection to localhost:26300-26302 here becomes a `docker exec -i
-// <helper> nc 127.0.0.1 <port>` : the helper is a busybox container on the
+// <helper> node -e <pipe> <port>` : the helper is a node container on the
 // Docker host's own network, so it reaches the ports compose published on
-// 127.0.0.1 there. Bytes pass through untouched, so the browser still talks
-// to http://localhost:26300 and the Origin/Host checks see exactly what they
+// 127.0.0.1 there. Not busybox nc : it ignores the server closing an idle
+// keep-alive connection (it only exits when its stdin closes), so the browser
+// kept reusing a dead socket and its next request hung forever. Bytes pass
+// through untouched, so the browser still talks to http://localhost:26300 and the Origin/Host checks see exactly what they
 // would in production.
 //
 //   docker compose -p anim-studio up -d
@@ -22,12 +24,19 @@ import { spawn, spawnSync } from 'node:child_process'
 const HELPER = 'anim-studio-devfwd'
 const [first, last] = (process.env.FORWARD_PORTS || '26300-26302').split('-').map(Number)
 
-const running = spawnSync('docker', ['inspect', '-f', '{{.State.Running}}', HELPER], { encoding: 'utf8' })
-if (running.stdout.trim() !== 'true') {
+const IMAGE = 'node:26-slim'
+// Ends as soon as either side ends : server close → stdout ends → we exit.
+const PIPE =
+	"const s=require('net').connect(+process.argv[1],'127.0.0.1');" +
+	"process.stdin.pipe(s);s.pipe(process.stdout);" +
+	"s.on('close',()=>process.exit(0));s.on('error',()=>process.exit(1))"
+
+const running = spawnSync('docker', ['inspect', '-f', '{{.State.Running}} {{.Config.Image}}', HELPER], { encoding: 'utf8' })
+if (running.stdout.trim() !== `true ${IMAGE}`) {
 	spawnSync('docker', ['rm', '-f', HELPER], { stdio: 'ignore' })
 	const run = spawnSync(
 		'docker',
-		['run', '-d', '--rm', '--name', HELPER, '--network', 'host', 'busybox:1.37', 'sleep', 'infinity'],
+		['run', '-d', '--rm', '--name', HELPER, '--network', 'host', IMAGE, 'sleep', 'infinity'],
 		{ stdio: ['ignore', 'ignore', 'inherit'] },
 	)
 	if (run.status !== 0) {
@@ -39,7 +48,7 @@ if (running.stdout.trim() !== 'true') {
 for (let port = first; port <= (last || first); port++) {
 	net
 		.createServer(client => {
-			const tunnel = spawn('docker', ['exec', '-i', HELPER, 'nc', '127.0.0.1', String(port)], {
+			const tunnel = spawn('docker', ['exec', '-i', HELPER, 'node', '-e', PIPE, String(port)], {
 				stdio: ['pipe', 'pipe', 'ignore'],
 			})
 			client.pipe(tunnel.stdin)
@@ -47,7 +56,7 @@ for (let port = first; port <= (last || first); port++) {
 			client.on('error', () => tunnel.kill())
 			client.on('close', () => tunnel.kill())
 			tunnel.stdin.on('error', () => {})
-			tunnel.on('exit', () => client.destroy())
+			tunnel.on('close', () => client.end())
 		})
 		.on('error', e => {
 			console.error(`localhost:${port} : ${e.message}`)

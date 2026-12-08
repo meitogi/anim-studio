@@ -244,3 +244,52 @@ test('files : 1 GB sparse upload is streamed — server memory stays flat', { ti
 		rmSync(big, { force: true })
 	}
 })
+
+test('files : delete — Origin-checked, protected names and folders refused, links removed not followed', async () => {
+	const del = (p, headers = {}) => request({ method: 'DELETE', path: `/api/files?path=${q(p)}`, headers: { origin: `${ORIGIN}:${port}`, ...headers } })
+	mkdirSync(join(work, 'animations', 'gone', 'sub'), { recursive: true })
+	writeFileSync(join(work, 'animations', 'gone', 'sub', 'a.txt'), 'a')
+	mkdirSync(join(work, 'uploads'), { recursive: true })
+	writeFileSync(join(work, 'uploads', 'drop.png'), 'png')
+	mkdirSync(join(work, 'scratch', 'keep'), { recursive: true })
+	mkdirSync(join(work, '.claude', 'skills'), { recursive: true })
+	mkdirSync(join(work, 'node_modules', 'x'), { recursive: true })
+	for (const f of ['CLAUDE.md', 'package.json', 'package-lock.json', 'anim-runtime.js', '.claude/settings.json', 'node_modules/x/i.js', 'animations/gone/CLAUDE.md']) writeFileSync(join(work, f), 'keep')
+	symlinkSync(join(outside, 'secret.txt'), join(work, 'uploads', 'link-out.txt'))
+	symlinkSync(outside, join(work, 'animations', 'dir-out'))
+
+	assert.equal((await request({ method: 'DELETE', path: `/api/files?path=${q('uploads/drop.png')}` })).status, 403, 'no Origin')
+	assert.equal((await del('uploads/drop.png', { origin: 'http://evil.example' })).status, 403, 'foreign Origin')
+	assert.equal(existsSync(join(work, 'uploads', 'drop.png')), true)
+
+	for (const p of ['', '.', 'animations', 'animations/', 'uploads', 'scratch/keep', 'CLAUDE.md', 'package.json', 'package-lock.json', 'anim-runtime.js', '.claude', '.claude/settings.json', 'node_modules', 'node_modules/x/i.js', 'animations/gone/CLAUDE.md']) {
+		const r = await del(p)
+		assert.equal(r.status, 403, `${p || '(work)'} → ${r.status}`)
+		assert.ok(JSON.parse(r.text).message, `${p} carries a message`)
+	}
+	for (const p of ['..', '../outside', '../outside/secret.txt', 'evil/secret.txt', 'animations/dir-out/secret.txt']) {
+		const r = await del(p)
+		assert.ok(r.status === 400 || r.status === 403, `${p} → ${r.status}`)
+	}
+	for (const p of ['/etc/passwd', 'a\\b']) assert.equal((await del(p)).status, 400, p)
+	assert.equal((await del('uploads/nope.txt')).status, 404)
+	assert.deepEqual(readdirSync(outside), ['secret.txt'])
+
+	assert.equal((await del('uploads/drop.png')).status, 200)
+	assert.equal(existsSync(join(work, 'uploads', 'drop.png')), false)
+	const r = await del('animations/gone')
+	assert.equal(r.status, 200)
+	assert.deepEqual(JSON.parse(r.text), { deleted: 'animations/gone' })
+	assert.equal(existsSync(join(work, 'animations', 'gone')), false, 'a folder under animations/ goes, with what it holds')
+	assert.equal((await del('uploads/link-out.txt')).status, 200)
+	assert.equal((await del('animations/dir-out')).status, 200, 'a link to a folder is a link : removed')
+	assert.equal(readFileSync(join(outside, 'secret.txt'), 'utf8'), 'SECRET', 'the link target is untouched')
+	assert.equal(existsSync(join(work, 'CLAUDE.md')), true)
+	assert.equal(existsSync(join(work, 'scratch', 'keep')), true)
+
+	// The listing says what DELETE would accept, so the page shows the button only there.
+	const top = Object.fromEntries(JSON.parse((await get('/api/files?dir=')).text).entries.map(e => [e.name, e.deletable]))
+	assert.deepEqual([top['CLAUDE.md'], top['package.json'], top['.claude'], top.node_modules, top.animations, top.scratch, top['notes.txt']], [false, false, false, false, false, false, true])
+	const anims = Object.fromEntries(JSON.parse((await get('/api/files?dir=animations')).text).entries.map(e => [e.name, e.deletable]))
+	assert.equal(anims.intro, true)
+})
