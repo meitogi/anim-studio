@@ -73,6 +73,22 @@ test('checkToken : refused, valid without expiry, unreachable — never echoes t
 	assert.equal(down.state, 'unknown')
 })
 
+test('checkToken : a setup-token (inference scope only) is judged by a token count, not by the 403 of /validate', async () => {
+	const V = 'https://api.anthropic.com/api/oauth/validate'
+	const I = 'https://api.anthropic.com/v1/messages/count_tokens'
+	const scope403 = { status: 403, body: { type: 'error', error: { type: 'permission_error', echo: FAKE } } }
+	const good = await checkToken(FAKE, fakeFetch({ [V]: scope403, [I]: { body: { input_tokens: 8 } } }))
+	assert.equal(good.state, 'valid')
+	assert.equal(good.inferenceOnly, true)
+	assert.equal(good.expiresAt, null)
+	const bad = await checkToken(FAKE, fakeFetch({ [V]: scope403, [I]: { status: 401, body: { echo: FAKE } } }))
+	assert.equal(bad.state, 'refused')
+	assert.equal(bad.reason, 'HTTP 401')
+	const flaky = await checkToken(FAKE, fakeFetch({ [V]: scope403, [I]: { status: 529, body: {} } }))
+	assert.equal(flaky.state, 'unknown')
+	for (const r of [good, bad, flaky]) assert.ok(!JSON.stringify(r).includes(FAKE))
+})
+
 test('the token goes to the child env only, with the scrub, and nothing else leaks in', () => {
 	const env = { PATH: '/bin', HOME: '/home/node', HTTPS_PROXY: 'http://gateway:3128', AWS_SECRET_ACCESS_KEY: 'nope', CLAUDE_CODE_OAUTH_TOKEN: 'stale' }
 	const out = childEnv(FAKE, '0.1.0', env)

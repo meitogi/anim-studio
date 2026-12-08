@@ -4,6 +4,7 @@
 
 const VALIDATE_URL = 'https://api.anthropic.com/api/oauth/validate'
 const PROFILE_URL = 'https://api.anthropic.com/api/oauth/profile'
+const INFERENCE_URL = 'https://api.anthropic.com/v1/messages/count_tokens'
 const RECHECK_MS = 60 * 60 * 1000
 
 /**
@@ -38,6 +39,33 @@ async function call(fetchImpl, method, url, token) {
 }
 
 /**
+ * A `claude setup-token` token carries the `user:inference` scope only, so
+ * /validate and /profile answer 403 for a perfectly good token. It is then
+ * judged on what it is for : a free token count, which needs that scope.
+ */
+async function checkInference(fetchImpl, token, checkedAt) {
+	let res
+	try {
+		res = await fetchImpl(INFERENCE_URL, {
+			method: 'POST',
+			headers: {
+				authorization: `Bearer ${token}`,
+				'content-type': 'application/json',
+				'anthropic-version': '2023-06-01',
+				'anthropic-beta': 'oauth-2025-04-20',
+			},
+			body: JSON.stringify({ model: 'claude-haiku-4-5', messages: [{ role: 'user', content: 'ok' }] }),
+			signal: AbortSignal.timeout(15_000),
+		})
+	} catch (e) {
+		return { state: 'unknown', reason: e.name === 'TimeoutError' ? 'timeout' : 'network', checkedAt }
+	}
+	if (res.status === 401 || res.status === 403) return { state: 'refused', reason: `HTTP ${res.status}`, checkedAt }
+	if (!res.ok) return { state: 'unknown', reason: `HTTP ${res.status}`, checkedAt }
+	return { state: 'valid', expiresAt: null, account: null, plan: null, validateFields: [], inferenceOnly: true, checkedAt }
+}
+
+/**
  * Asks Anthropic whether the token is good. Never throws, never echoes the
  * answer body (it could quote the token back) — only the fields shown.
  */
@@ -49,7 +77,8 @@ export async function checkToken(token, fetchImpl = fetch) {
 	} catch (e) {
 		return { state: 'unknown', reason: e.name === 'TimeoutError' ? 'timeout' : 'network', checkedAt }
 	}
-	if (res.status === 401 || res.status === 403) return { state: 'refused', reason: `HTTP ${res.status}`, checkedAt }
+	if (res.status === 401) return { state: 'refused', reason: 'HTTP 401', checkedAt }
+	if (res.status === 403) return checkInference(fetchImpl, token, checkedAt)
 	if (!res.ok) return { state: 'unknown', reason: `HTTP ${res.status}`, checkedAt }
 	let validation = {}
 	try {
