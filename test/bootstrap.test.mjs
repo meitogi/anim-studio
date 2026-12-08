@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, symlinkSync, readlinkSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
-import { bootstrapWork } from '../server/server.mjs'
+import { bootstrapWork, prepareClaudeConfig } from '../server/server.mjs'
 
 function write(base, rel, text) {
 	mkdirSync(dirname(join(base, rel)), { recursive: true })
@@ -124,4 +124,26 @@ test('no toolkit next to the server (a run outside the image) : template only, n
 	} finally {
 		f.done()
 	}
+})
+
+test('claude config : first-run screens answered, existing settings kept, broken file left alone', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'claude-config-'))
+	const file = join(dir, '.claude.json')
+	const quiet = () => {}
+	prepareClaudeConfig({ dir, work: '/work', log: quiet })
+	const fresh = JSON.parse(readFileSync(file, 'utf8'))
+	assert.equal(fresh.hasCompletedOnboarding, true)
+	assert.equal(fresh.theme, 'dark')
+	assert.equal(fresh.projects['/work'].hasTrustDialogAccepted, true)
+	writeFileSync(file, JSON.stringify({ userID: 'u1', theme: 'light', projects: { '/work': { allowedTools: ['x'] } } }))
+	prepareClaudeConfig({ dir, work: '/work', log: quiet })
+	const merged = JSON.parse(readFileSync(file, 'utf8'))
+	assert.equal(merged.userID, 'u1')
+	assert.equal(merged.theme, 'light')
+	assert.deepEqual(merged.projects['/work'], { allowedTools: ['x'], hasTrustDialogAccepted: true })
+	assert.equal(merged.hasCompletedOnboarding, true)
+	writeFileSync(file, '{broken')
+	prepareClaudeConfig({ dir, work: '/work', log: quiet })
+	assert.equal(readFileSync(file, 'utf8'), '{broken')
+	rmSync(dir, { recursive: true })
 })
