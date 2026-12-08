@@ -8,15 +8,20 @@
 <script src="/app.js" type="module"></script>
 <link rel="stylesheet" href="/gallery.css">
 <script src="/gallery.js" type="module"></script>
+<link rel="stylesheet" href="/version.css">
+<script src="/version.js" type="module"></script>
 </head>
 <body>
 <div class="app">
   <header class="top">
     <div class="brand">anim-studio <span id="version" class="muted"></span></div>
+    <button id="version-note" class="version-note" type="button" hidden></button>
+    <button id="update-available" class="update-available" type="button" hidden></button>
     <button id="token-badge" class="badge" type="button" data-state="absent">Pas de token</button>
     <span class="spacer"></span>
     <span id="link-state" class="link-state" title="Connexion au serveur"></span>
     <a id="network-link" class="network" target="_blank" rel="noopener">Réseau <span id="network-count" class="count" hidden></span></a>
+    <button id="launch-open" type="button">Lancer / mettre à jour</button>
   </header>
 
   <aside class="side">

@@ -22,11 +22,10 @@ async function api(path, body) {
   return res.json()
 }
 
-// ── header : version, Network link + refusal counter ─────────────────────
+// ── header : Network link + refusal counter (version : version.js) ───
 
 const ports = { page: Number(location.port) || 80 }
 $('network-link').href = `${location.protocol}//${location.hostname}:${ports.page + 2}/`
-api('/api/info').then(info => ($('version').textContent = info.version)).catch(() => {})
 
 async function pollNetwork() {
   try {
