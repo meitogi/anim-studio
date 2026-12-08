@@ -45,7 +45,11 @@ services:
     # capabilities, no-new-privileges, a read-only root and no network but
     # the gateway's allowlisted proxy.
     security_opt: ["no-new-privileges:true", "seccomp=./seccomp.json", "systempaths=unconfined"]
-    tmpfs: [/tmp]
+    # /tmp : Claude writes and runs scripts there (exec), capped so it cannot
+    # eat half the Docker VM's memory. init : reaps the sandbox's bwrap/socat
+    # orphans, which otherwise pile up as zombies under the node server.
+    tmpfs: ["/tmp:exec,size=2g"]
+    init: true
 
 networks:
   internal:
