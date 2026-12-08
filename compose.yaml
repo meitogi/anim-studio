@@ -37,13 +37,14 @@ services:
     read_only: true
     # Claude Code runs every command in a bubblewrap sandbox (own PID and user
     # namespaces, fresh /proc) so the token in its env is invisible to them
-    # (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1). Docker's default seccomp profile
-    # forbids creating user namespaces, and its masked /proc paths forbid
-    # mounting a fresh /proc : with either in place, no command runs at all.
-    # Both are lifted for this container only ; it keeps uid 1000, no
+    # (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1). seccomp.json is Docker's default
+    # profile plus only what that sandbox needs (user, PID and mount
+    # namespaces, mount / umount2 / pivot_root) — see docs/SECCOMP.md. The
+    # kernel refuses a fresh /proc while Docker's masked /proc paths are in
+    # place, hence systempaths=unconfined. The container keeps uid 1000, no
     # capabilities, no-new-privileges, a read-only root and no network but
     # the gateway's allowlisted proxy.
-    security_opt: ["no-new-privileges:true", "seccomp=unconfined", "systempaths=unconfined"]
+    security_opt: ["no-new-privileges:true", "seccomp=./seccomp.json", "systempaths=unconfined"]
     tmpfs: [/tmp]
 
 networks:
