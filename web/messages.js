@@ -1,11 +1,13 @@
-// Claude's messages, as the chat shows them : plain text, except two kinds of
-// lines that become cards — « Animation prête : [titre](/animations/<nom>/) »
-// and « Plan prêt : [sujet](/videos/<sujet>/PLAN.md) ». Any other link stays
+// Claude's messages, as the chat shows them : plain text, except three kinds
+// of lines that become cards — « Animation prête : [titre](/animations/<nom>/) »,
+// « Plan prêt : [sujet](/videos/<sujet>/PLAN.md) » and
+// « Page prête : [titre](/pages/<nom>/) ». Any other link stays
 // text : nothing in a message can navigate the page. The text parts are
 // Markdown (markdown() below) ; a card line inside a code block stays code.
 // Pure : no DOM here, so Node tests import it as it is.
 
 const ANIMATION = /^\s*\**Animation prête\s*:?\**\s*:?\s*\[([^\]\n]+)\]\(\s*\/animations\/([^/)\s]+)\/?(?:index\.html)?\s*\)\s*\.?\s*$/i
+const PAGE = /^\s*\**Page prête\s*:?\**\s*:?\s*\[([^\]\n]+)\]\(\s*\/pages\/([^/)\s]+)\/?(?:index\.html)?\s*\)\s*\.?\s*$/i
 const PLAN = /^\s*\**Plan prêt\s*:?\**\s*:?\s*\[([^\]\n]+)\]\(\s*\/videos\/([^/)\s]+)\/PLAN\.md\s*\)\s*\.?\s*$/i
 
 /** A path segment from a link, decoded ; null when it could leave its folder. */
@@ -23,7 +25,8 @@ function segment(raw) {
  * Splits a message into parts, in order :
  *   { type: 'text', text } — consecutive plain lines, newlines kept ;
  *   { type: 'animation', title, name } ;
- *   { type: 'plan', title, topic }.
+ *   { type: 'plan', title, topic } ;
+ *   { type: 'page', title, name }.
  */
 export function parseMessage(text) {
   const parts = []
@@ -53,6 +56,13 @@ export function parseMessage(text) {
     if (name) {
       flush()
       parts.push({ type: 'animation', title: a[1].trim(), name })
+      continue
+    }
+    const g = PAGE.exec(line)
+    const page = g && segment(g[2])
+    if (page) {
+      flush()
+      parts.push({ type: 'page', title: g[1].trim(), name: page })
       continue
     }
     const p = PLAN.exec(line)

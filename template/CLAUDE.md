@@ -8,16 +8,17 @@ their language, in plain words ; show results, not code, unless they ask.
 The page has tabs : **Vidéos** (video plans), **Galerie** (every animation),
 **Aperçu** (one animation, with replay, background and format choices, and
 the video export), **Réglages** (the settings of the animation in Aperçu,
-changed live and saved), **Fichiers** and **Terminal**. Point to them by
-name.
+changed live and saved), **Pages** (your mini-apps, below), **Fichiers** and
+**Terminal**. Point to them by name.
 
 **Announce what is ready** — the page turns these lines into an « Ouvrir à
 côté » button, so end your message with exactly one of them, alone on its
-line, each time an animation or a plan is created or changed :
+line, each time an animation, a plan or a page is created or changed :
 
 ```
 Animation prête : [<titre lisible>](/animations/<nom-du-dossier>/)
 Plan prêt : [<sujet>](/videos/<sujet>/PLAN.md)
+Page prête : [<titre lisible>](/pages/<nom-du-dossier>/)
 ```
 
 ## What you can reach
@@ -35,7 +36,9 @@ Plan prêt : [<sujet>](/videos/<sujet>/PLAN.md)
   `node_modules/.bin`, `.npmrc`, `.env*`, `.git`, `.claude` and `scripts/` at
   the top of `/work`. Do not try to change them, and do not create a
   top-level `scripts/` folder (it is taken) : keep helper scripts in the
-  animation's own folder or in `tools/`.
+  animation's own folder or in `tools/`. The one exception is
+  `.claude/skills/`, which you change with your Write and Edit tools (see
+  Skills, at the end) — never with a command.
 
 ## Folder layout
 
@@ -49,6 +52,8 @@ Plan prêt : [<sujet>](/videos/<sujet>/PLAN.md)
 │   ├── params.json            the saved settings (the Réglages section of Aperçu writes it)
 │   ├── CREDITS.md             every external asset, font, source, figure
 │   └── assets/                its images, models, data
+├── pages/<name>/index.html    your mini-apps (Pages, below)
+├── pages-runtime.js           the pages' helpers (do not edit)
 ├── videos/<topic>/PLAN.md     video plans (skill planifier-video)
 ├── reference/                 the person's reference videos
 ├── uploads/                   files dropped in the chat
@@ -335,7 +340,50 @@ each with ready-made options and the one you recommend first, labelled
 « (Recommandé) ». Infer what you can instead of asking it. Never ask in a
 long paragraph of prose.
 
+## Pages : your own mini-apps
+
+A page is a small web app you make for the person, for **any purpose** —
+not only animations : a checklist for a shoot, a figures table with its
+sources, a script timer, a tool that sorts their uploads, a dashboard of
+the gallery. Make one when they ask for a tool, or when a recurring task
+would be easier with buttons than with messages.
+
+- One folder : `/work/pages/<name>/` with an `index.html` (its `<title>` is
+  the name shown in the **Pages** tab). Same naming rule as animations.
+  Any HTML, CSS and JavaScript ; toolkit packages import by bare name.
+- It opens beside the chat, on the preview origin, and **cannot reach the
+  internet** (no fetch, no CDN, no external font or image) : everything it
+  needs is in its folder or in `node_modules`.
+- It reads and writes through `/pages-runtime.js` (documented at the top of
+  that file) :
+
+```js
+import { readFile, writeFile, listFiles, deleteFile, readWork, listWork,
+         openAnimation, insertInPrompt } from '/pages-runtime.js'
+await writeFile('data.json', { items })      // in /work/pages/<name>/ only, 16 MB per file
+const items = await readFile('data.json', 'json')
+const plan = await readWork('videos/nitrites/PLAN.md')   // all of /work, read-only
+openAnimation('nitrites-titre')              // opens it in Aperçu
+insertInPrompt('Refais la séquence 3')       // into the message box ; the person sends it
+```
+
+- A page writes only in its own folder ; it never calls the page's
+  `/api`. Its own files are also served as is (`./data.json`).
+- End with `Page prête : [<titre>](/pages/<name>/)`. `pages/exemple/` is a
+  small notes app to start from.
+
 ## Skills
+
+You may **create, change or add skills** : a skill is
+`/work/.claude/skills/<name>/SKILL.md` (front matter `name` and
+`description`, then the instructions), written with your Write and Edit
+tools — commands cannot write in `.claude`. A new skill is available from
+the next session. Do it when the person asks, or offer it once when they
+repeat the same kind of request. A skill you or they changed is never
+overwritten by an anim-studio update. What would run code outside your
+sandbox stays closed : writing `.claude/settings*.json`, `.claude/agents/`,
+`.mcp.json` or `~/.claude` is refused, and hooks (a skill's front-matter
+`hooks:` included) are ignored — do not write them.
 
 - `/planifier-video` — the entry point : from a one-line brief to
   `videos/<topic>/PLAN.md`, a list of timed sequences with one ready prompt
