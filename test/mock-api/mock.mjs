@@ -19,21 +19,26 @@ function lastUser(body) {
 	const msgs = (body.messages || []).filter(m => m.role !== 'system')
 	const last = msgs[msgs.length - 1]
 	if (!last || last.role !== 'user') return { text: '', toolResult: null }
-	if (typeof last.content === 'string') return { text: last.content, toolResult: null }
+	if (typeof last.content === 'string') return { text: last.content, said: last.content, toolResult: null }
 	let text = ''
+	let said = ''
 	let toolResult = null
 	for (const b of last.content) {
-		if (b.type === 'text') text += b.text
+		if (b.type === 'text') {
+			text += b.text
+			// Claude Code may prepend <system-reminder> blocks : the user's words are the last block.
+			said = b.text
+		}
 		if (b.type === 'tool_result') {
 			const c = typeof b.content === 'string' ? b.content : (b.content || []).map(x => x.text || '').join('')
 			toolResult = { id: b.tool_use_id, content: c }
 		}
 	}
-	return { text, toolResult }
+	return { text, said, toolResult }
 }
 
 function plan(body) {
-	const { text, toolResult } = lastUser(body)
+	const { text, said, toolResult } = lastUser(body)
 	if (toolResult) {
 		console.log(JSON.stringify({ event: 'tool_result', id: toolResult.id, content: toolResult.content }))
 		if (toolResult.id.startsWith('toolu_ask')) return { text: `Réponse reçue : ${toolResult.content}` }
@@ -77,7 +82,7 @@ function plan(body) {
 	const run = /\bRUN: (.+)$/s.exec(text)
 	if (run) return { tool: { id: `toolu_env_${++n}`, name: 'Bash', input: { command: run[1], description: 'Run a command' } } }
 	if (/\bSLOW\b/.test(text)) return { text: Array.from({ length: 120 }, (_, i) => `mot${i} `).join(''), delay: 250 }
-	return { text: `Bonjour ! Réponse simulée à : ${text.slice(0, 80)}` }
+	return { text: `Bonjour ! Réponse simulée à : ${said.slice(0, 80)}` }
 }
 
 function sse(res, event, data) {
