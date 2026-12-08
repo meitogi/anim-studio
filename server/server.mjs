@@ -10,6 +10,8 @@ import { query, listSessions, getSessionMessages } from '@anthropic-ai/claude-ag
 import { hostAllowed, originAllowed } from './origin.mjs'
 import { createTokenStore } from './token.mjs'
 import { createChat } from './chat.mjs'
+import { createFiles } from './files.mjs'
+import { createTerminal } from './terminal.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -20,7 +22,7 @@ const PREVIEW_PORT = 26301
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' }
 const PAGE_HEADERS = {
-	'content-security-policy': "default-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+	'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 	'x-content-type-options': 'nosniff',
 	'referrer-policy': 'no-referrer',
 	'cache-control': 'no-store',
@@ -67,7 +69,7 @@ function json(res, status, body) {
 	res.end(JSON.stringify(body))
 }
 
-export function createServer({ tokens, chat, sessions }) {
+export function createServer({ tokens, chat, sessions, files = createFiles({ work: WORK }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
 		if (path.startsWith('/api/')) {
@@ -87,6 +89,7 @@ export function createServer({ tokens, chat, sessions }) {
 					return json(res, 200, await status)
 				}
 				if (path === '/api/sessions' && req.method === 'GET') return json(res, 200, await sessions())
+				if (files(req, res, path)) return
 			} catch (e) {
 				return json(res, 400, { error: 'bad request' })
 			}
@@ -94,6 +97,7 @@ export function createServer({ tokens, chat, sessions }) {
 		}
 		// Static : Host check only (DNS rebinding) ; no Origin on navigation.
 		if (!hostAllowed(req)) return json(res, 403, { error: 'host refused' })
+		if (terminal.serve(req, res, path)) return
 		const file = FILES[path]
 		if (!file || req.method !== 'GET') return json(res, 404, { error: 'not found' })
 		res.writeHead(200, { ...PAGE_HEADERS, 'content-type': TYPES[extname(file)] || 'application/octet-stream' })
@@ -102,6 +106,7 @@ export function createServer({ tokens, chat, sessions }) {
 
 	const wss = new WebSocketServer({ noServer: true, maxPayload: 1 << 20 })
 	server.on('upgrade', (req, socket, head) => {
+		if (terminal.upgrade(req, socket, head)) return
 		if (req.url !== '/ws' || !originAllowed(req, { unsafe: true })) {
 			socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
 			return

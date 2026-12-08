@@ -6,6 +6,11 @@
 <title>anim-studio</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" type="module"></script>
+<link rel="stylesheet" href="/files.css">
+<script src="/files.js" type="module"></script>
+<link rel="stylesheet" href="/vendor/xterm.css">
+<link rel="stylesheet" href="/terminal.css">
+<script src="/terminal.js" type="module"></script>
 </head>
 <body>
 <div class="app">
@@ -60,9 +65,32 @@
     </nav>
     <div class="tab-panels">
       <section data-panel="gallery" class="placeholder">Les animations créées par Claude apparaîtront ici.</section>
-      <section data-panel="files" class="placeholder" hidden>Les fichiers du dossier de travail apparaîtront ici.</section>
+      <section data-panel="files" class="files" hidden>
+        <div class="files-bar">
+          <nav id="files-crumbs" class="crumbs" aria-label="Dossier"></nav>
+          <span class="spacer"></span>
+          <button id="files-zip" type="button">Tout télécharger (.zip)</button>
+          <label class="button">Envoyer des fichiers<input id="files-pick" type="file" multiple hidden></label>
+        </div>
+        <p id="files-msg" class="files-msg" hidden></p>
+        <ul id="files-uploads" class="uploads"></ul>
+        <div class="files-body">
+          <ul id="files-list" class="files-list"></ul>
+          <div id="files-preview" class="files-preview"><p class="muted">Clique sur un fichier pour l'afficher ici. Glisse des fichiers sur cet onglet pour les envoyer dans le dossier ouvert.</p></div>
+        </div>
+        <div class="drop-hint">Dépose ici pour envoyer dans ce dossier</div>
+      </section>
       <section data-panel="preview" class="placeholder" hidden>L'aperçu d'une animation s'affichera ici.</section>
-      <section data-panel="terminal" class="placeholder" hidden>Le terminal Claude arrivera ici.</section>
+      <section data-panel="terminal" class="terminal" hidden>
+        <div class="term-bar">
+          <button id="term-new" type="button" class="primary">Lancer claude</button>
+          <button id="term-resume" type="button" title="La session choisie dans la liste à gauche">Reprendre la session choisie</button>
+          <button id="term-stop" type="button" hidden>Fermer le terminal</button>
+          <span id="term-state" class="muted small"></span>
+        </div>
+        <p id="term-notoken" class="term-notoken" hidden>Colle ton token d'abord (bouton « Pas de token » en haut à gauche) : le terminal lance <code>claude</code> avec ce token.</p>
+        <div id="term" class="term"></div>
+      </section>
     </div>
   </main>
 </div>
