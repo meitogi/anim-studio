@@ -52,12 +52,27 @@ RUN cd toolkit && npm ci && npm cache clean --force
 # cannot write in ~ (read-only root) — `npm install` in an animation's
 # folder works with them. /work/package.json stays read-only for those
 # commands whatever the settings : the env scrub's sandbox forces it.
+# Claude may write its skills (/work/.claude/skills/) with Write / Edit, but
+# not what would run code outside its sandbox, where the token is readable :
+# settings files (hooks, permissions), MCP servers (.mcp.json, ~/.claude),
+# agent definitions. Deny rules hold whatever the permission mode and before
+# canUseTool ; hooks from anywhere but this file are ignored (a skill's own
+# front-matter hooks included).
 COPY <<'EOF' /etc/claude-code/managed-settings.json
 {
   "env": {
     "npm_config_cache": "/tmp/npm-cache",
     "npm_config_logs_dir": "/tmp/npm-logs",
     "npm_config_update_notifier": "false"
+  },
+  "allowManagedHooksOnly": true,
+  "permissions": {
+    "deny": [
+      "Edit(//work/.claude/settings*.json)",
+      "Edit(//work/.claude/agents/**)",
+      "Edit(//work/.mcp.json)",
+      "Edit(//home/node/.claude/**)"
+    ]
   }
 }
 EOF

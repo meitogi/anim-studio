@@ -21,6 +21,8 @@
 <script src="/layout.js" type="module"></script>
 <link rel="stylesheet" href="/params.css">
 <script src="/params.js" type="module"></script>
+<link rel="stylesheet" href="/pages.css">
+<script src="/pages.js" type="module"></script>
 <link rel="stylesheet" href="/activity.css">
 <script src="/activity.js" type="module"></script>
 <link rel="stylesheet" href="/queue.css">
@@ -34,6 +36,7 @@
     <button id="menu-toggle" class="only-narrow" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav id="menu" class="menu" aria-label="Menu">
       <button type="button" data-open="gallery">Galerie</button>
+      <button type="button" data-open="pages">Pages</button>
       <button type="button" data-open="files">Fichiers</button>
       <a id="network-link" class="network" target="_blank" rel="noopener">Sites autorisés <span id="network-count" class="count" hidden></span></a>
       <button id="launch-open" type="button">Lancer / mettre à jour</button>
@@ -91,7 +94,7 @@
           <label class="button attach" title="Envoie des fichiers dans work/uploads et les cite dans le message">Joindre<input id="chat-pick" type="file" multiple hidden></label>
           <span class="muted small hint">ou glisse des fichiers ici</span>
           <span class="spacer"></span>
-          <span id="context-gauge" class="context-gauge" hidden></span>
+          <span id="context-gauge" class="context-gauge" role="button" tabindex="0" aria-expanded="false" hidden></span>
           <button id="stop" type="button" class="danger" hidden>Stop</button>
           <button id="send" type="submit" class="primary">Envoyer</button>
         </div>
@@ -109,6 +112,7 @@
           <button role="tab" aria-selected="false" data-tab="files" class="extra" hidden>Fichiers</button>
           <button role="tab" aria-selected="false" data-tab="videos" class="extra" hidden>Vidéos</button>
           <button role="tab" aria-selected="false" data-tab="terminal" class="extra" hidden>Terminal</button>
+          <button role="tab" aria-selected="false" data-tab="pages" class="extra" hidden>Pages</button>
         </nav>
         <button id="panel-close" class="panel-close" type="button" title="Fermer le panneau" aria-label="Fermer le panneau">×</button>
       </div>
@@ -211,6 +215,24 @@
           <div id="term" class="term"></div>
         </section>
         <section data-panel="videos" hidden></section>
+        <section data-panel="pages" class="pages" hidden>
+          <div class="pages-bar">
+            <button id="pages-back" type="button" hidden>‹ Toutes les pages</button>
+            <span id="pages-title" class="pages-title"></span>
+            <span class="spacer"></span>
+            <button id="pages-reload" type="button" title="Recharge la page" hidden>Recharger</button>
+            <button id="pages-refresh" type="button">Actualiser</button>
+          </div>
+          <p id="pages-empty" class="placeholder" hidden>Les pages créées par Claude apparaîtront ici : demande-lui une mini-app (un outil, un tableau, un carnet…).</p>
+          <ul id="pages-list" class="pages-list" hidden></ul>
+          <!-- A page is Claude's own app on the preview origin. allow-scripts : it is an app ;
+               allow-same-origin : it keeps that origin, so its calls to /_pages carry it (an opaque
+               origin is refused) and it can use its own storage — it still cannot touch this page,
+               another origin ; allow-forms : its forms fire submit (form-action 'none' keeps them
+               from going anywhere) ; allow-downloads : it can hand a file it made to the person.
+               No popups, no top navigation, no modals. -->
+          <iframe id="pages-frame" class="pages-frame" title="Page" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" hidden></iframe>
+        </section>
       </div>
     </aside>
   </div>

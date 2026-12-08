@@ -28,7 +28,13 @@
 .context-warning { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .4rem .6rem; border: 1px solid var(--danger); border-radius: var(--radius); background: color-mix(in srgb, var(--danger) 12%, var(--panel)); color: var(--danger); }
 .context-warning p { margin: 0; flex: 1; min-width: 12rem; }
 
-.context-gauge { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
+.context-gauge { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; position: relative; cursor: pointer; }
+.context-gauge:hover::after, .context-gauge:focus-visible::after, .context-gauge.open::after {
+  content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20;
+  width: min(20rem, 80vw); white-space: pre-line; padding: .5rem .65rem; border-radius: var(--radius-ctl);
+  background: var(--panel); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 16px rgb(0 0 0 / .18);
+  font-size: var(--fs-small); line-height: 1.45; font-weight: normal;
+}
 .context-gauge.danger { color: var(--danger); font-weight: 600; }
 
 /* Narrow : the strip stays one line, the list becomes a bottom sheet. */

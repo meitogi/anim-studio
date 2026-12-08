@@ -59,6 +59,11 @@ test('gauge : a discreet percentage, red with a warning that cannot be closed fr
   receive({ type: 'context', used: 84_000, max: 200_000, percent: 42 })
   assert.equal($('context-gauge').hidden, false)
   assert.equal($('context-gauge').textContent, 'Contexte : 42 %')
+  $('context-gauge').click()
+  assert.equal($('context-gauge').classList.contains('open'), true, 'a click pins the explanation')
+  $('messages').click()
+  assert.equal($('context-gauge').classList.contains('open'), false, 'a click elsewhere closes it')
+  assert.match($('context-gauge').dataset.tip, /Mémoire de la conversation : .+ tokens sur .+\.\n.*\nÀ 80 % : passe à une nouvelle session/s, 'the hover explanation carries the numbers and what to do')
   assert.equal($('context-gauge').classList.contains('danger'), false)
   assert.equal($('context-warning').hidden, true)
 

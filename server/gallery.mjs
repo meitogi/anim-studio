@@ -12,6 +12,7 @@ import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdir
 import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { hostAllowed, originAllowed } from './origin.mjs'
+import { handlePagesApi } from './pages.mjs'
 
 const WORK = process.env.WORK_DIR || '/work'
 const EXPORT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(mp4|webm)$/
@@ -95,6 +96,8 @@ export async function startPreview({ work = WORK, port, host } = {}) {
 	})
 	server.on('request', (req, res) => {
 		if (!hostAllowed(req)) return plain(res, 403, 'host refused\n')
+		// Pages' file API (pages.mjs) : the one place on this origin that writes.
+		if (handlePagesApi(req, res, work)) return
 		if (req.method !== 'GET' && req.method !== 'HEAD') return plain(res, 405, 'read-only\n')
 		let path
 		try {

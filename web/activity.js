@@ -97,10 +97,36 @@ function gauge(m) {
   const danger = m.percent >= WARN_AT
   g.hidden = false
   g.textContent = `Contexte : ${m.percent} %`
-  g.title = `${m.used.toLocaleString('fr-FR')} tokens sur ${m.max.toLocaleString('fr-FR')}`
+  // Shown on hover and keyboard focus (activity.css, ::after) : what the
+  // number means and what to do about it.
+  const tip = `Mémoire de la conversation : ${m.used.toLocaleString('fr-FR')} tokens sur ${m.max.toLocaleString('fr-FR')}.\n`
+    + 'Tout ce qui a été dit, lu et fait dans cette session y compte. Plus elle est pleine, plus Claude est lent et risque d\'oublier des détails du début.\n'
+    + `À ${WARN_AT} % : passe à une nouvelle session (tes fichiers restent dans /work) ou fais résumer la conversation. Sinon Claude la résume tout seul quand elle est pleine.`
+  g.dataset.tip = tip
+  g.setAttribute('aria-label', `Contexte : ${m.percent} %. ${tip}`)
   g.classList.toggle('danger', danger)
   $('context-warning').hidden = !danger
 }
+
+// A click (or Enter / Space) pins the explanation with the real token counts ;
+// a second click, Escape or a click elsewhere closes it.
+function pinTip(open) {
+  const g = $('context-gauge')
+  g.classList.toggle('open', open)
+  g.setAttribute('aria-expanded', String(open))
+}
+document.addEventListener('click', e => {
+  const g = $('context-gauge')
+  pinTip(g.contains(e.target) && !g.classList.contains('open'))
+})
+document.addEventListener('keydown', e => {
+  const g = $('context-gauge')
+  if (e.key === 'Escape') pinTip(false)
+  else if ((e.key === 'Enter' || e.key === ' ') && e.target === g) {
+    e.preventDefault()
+    pinTip(!g.classList.contains('open'))
+  }
+})
 
 function setBusy(value) {
   busy = value
