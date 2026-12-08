@@ -1,7 +1,9 @@
-// Files tab : browse /work, preview, download, zip a folder, drag-and-drop
-// upload. Also the chat column's drop zone : a file dropped there goes to
+// Files tab : browse /work, preview, download, delete, zip a folder,
+// drag-and-drop upload. Also the chat's drop zone and « Joindre » : a file dropped there goes to
 // /work/uploads and an @uploads/<name> reference is typed into the composer
 // at the caret — nothing is attached or sent by itself.
+
+import { confirmBox, deletePath } from './confirm.js'
 
 const $ = id => document.getElementById(id)
 const GB4 = 4 * 1024 ** 3
@@ -39,7 +41,7 @@ const whenFr = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', mont
  * 'overwrite' or 'unique' (name-2.ext…) ; onProgress(0..1).
  * Resolves to { status, body }.
  */
-function sendFile(file, dir, name, mode, onProgress) {
+export function sendFile(file, dir, name, mode, onProgress) {
   return new Promise(resolve => {
     const xhr = new XMLHttpRequest()
     const q = `dir=${encodeURIComponent(dir)}&name=${encodeURIComponent(name)}${mode ? `&${mode}=1` : ''}`
@@ -136,8 +138,23 @@ async function openDir(dir) {
       dl.download = name
       li.append(dl)
     } else li.append(el('span'))
+    if (entry.deletable) {
+      const del = el('button', 'delete', 'Supprimer')
+      del.type = 'button'
+      del.title = `Supprimer ${name}`
+      del.addEventListener('click', () => remove(path, kind))
+      li.append(del)
+    } else li.append(el('span'))
     list.append(li)
   }
+}
+
+async function remove(path, kind) {
+  const what = kind === 'dir' ? `Le dossier ${path} et tout ce qu'il contient seront effacés de /work.` : `Le fichier ${path} sera effacé de /work.`
+  if (!(await confirmBox(`Supprimer « ${path.split('/').pop()} » ?`, `${what} Ça ne s'annule pas.`))) return
+  const error = await deletePath(path)
+  await openDir(cwd)
+  message(error ? `Pas supprimé : ${error}` : '')
 }
 
 async function preview(path, entry) {
@@ -260,11 +277,11 @@ openDir('')
 
 // ── chat drops : into /work/uploads, an @reference typed in the composer ──
 
-const side = document.querySelector('.side')
+const side = document.querySelector('.chat')
 const composerText = $('prompt')
 const tray = el('ul', 'attachments')
 tray.hidden = true
-$('composer').before(tray)
+$('composer').prepend(tray)
 
 /** Claude Code's @-mention ends at whitespace : spaces in a dropped name become dashes. */
 export const mentionName = name => name.trim().replace(/\s+/g, '-') || 'fichier'
@@ -308,6 +325,12 @@ async function dropInChat(file) {
   chip.remove()
   tray.hidden = tray.children.length === 0
 }
+
+$('chat-pick').addEventListener('change', e => {
+  composerText.focus()
+  for (const file of e.target.files) dropInChat(file)
+  e.target.value = ''
+})
 
 side.addEventListener('dragover', e => {
   if (!hasFiles(e)) return

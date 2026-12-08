@@ -1,0 +1,108 @@
+/* Layout « chat first » : header menu, sessions rail, side panel with its
+   splitter, the token window, the cards in Claude's messages, the in-page
+   confirmation, and the narrow window (sheet + drawer). */
+
+.only-narrow { display: none; }
+.top .brand { margin-right: .4rem; }
+.top .brand #version { font-weight: 400; font-size: .8rem; }
+.menu { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.menu > button[aria-current="true"] { background: var(--user); border-color: var(--accent); }
+button.link { border: 0; background: none; color: var(--muted); padding: .2rem .3rem; }
+button.link:hover { color: var(--fg); }
+
+/* ── sessions rail ── */
+.rail { width: 15rem; flex: none; display: flex; flex-direction: column; gap: .5rem; padding: .75rem .6rem; border-right: 1px solid var(--line); background: var(--bg); min-height: 0; }
+.rail-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem; padding-left: .3rem; }
+.rail-collapse { padding: .15rem .55rem; }
+.new-session { display: flex; justify-content: center; gap: .4rem; }
+.session-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: .15rem; align-content: start; }
+.session-list li button { width: 100%; text-align: left; border: 0; border-radius: 8px; padding: .45rem .55rem; display: grid; gap: .05rem; background: transparent; }
+.session-list li button:hover { background: var(--panel); }
+.session-list li button[aria-current="true"] { background: var(--user); }
+.session-list .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.session-list .when { color: var(--muted); font-size: .76rem; }
+.session-list .initial { display: none; }
+.session-list .empty { color: var(--muted); font-size: .85rem; padding: .2rem .5rem; }
+
+.app[data-rail="collapsed"] .rail { width: 3.6rem; padding-inline: .45rem; align-items: center; }
+.app[data-rail="collapsed"] .rail-head h2,
+.app[data-rail="collapsed"] .new-session .label,
+.app[data-rail="collapsed"] .session-list .title,
+.app[data-rail="collapsed"] .session-list .when,
+.app[data-rail="collapsed"] .session-list .empty { display: none; }
+.app[data-rail="collapsed"] .rail-head { padding: 0; }
+.app[data-rail="collapsed"] .new-session, .app[data-rail="collapsed"] .rail-collapse { width: 2.2rem; padding-inline: 0; }
+.app[data-rail="collapsed"] .session-list li button { width: 2.2rem; height: 2.2rem; padding: 0; place-items: center; border: 1px solid var(--line); background: var(--panel); }
+.app[data-rail="collapsed"] .session-list li button[aria-current="true"] { background: var(--user); }
+.app[data-rail="collapsed"] .session-list .initial { display: block; font-size: .85rem; }
+
+/* ── side panel ── */
+.side-panel { flex: none; width: var(--panel-w, 45%); min-width: 20rem; max-width: 75%; display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+.side-panel[hidden], .splitter[hidden] { display: none; }
+.panel-head { display: flex; align-items: center; gap: .4rem; padding: 0 .6rem 0 .9rem; border-bottom: 1px solid var(--line); }
+.panel-head .tabs { flex: 1; min-width: 0; }
+.panel-close { padding: .15rem .6rem; font-size: 1.05rem; line-height: 1.2; }
+.side-panel .tab-panels { overflow: hidden; }
+.splitter { flex: none; width: 7px; cursor: col-resize; background: var(--line); position: relative; touch-action: none; }
+.splitter::after { content: ""; position: absolute; left: 50%; top: 50%; width: 3px; height: 2.2rem; transform: translate(-50%, -50%); border-radius: 2px; background: var(--muted); opacity: .6; }
+.splitter:hover, .splitter:focus-visible, .splitter.dragging { background: var(--accent); outline: none; }
+.app.resizing { cursor: col-resize; user-select: none; }
+.app.resizing iframe { pointer-events: none; }
+
+/* ── cards in Claude's messages ── */
+.msg-text { white-space: pre-wrap; }
+.result-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .8rem; max-width: 30rem; margin: .5rem 0; padding: .55rem .7rem; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); white-space: normal; }
+.result-card .thumb { width: 5.5rem; aspect-ratio: 16 / 9; border-radius: 7px; overflow: hidden; background: repeating-conic-gradient(#cfcfd6 0 25%, #f4f4f7 0 50%) 0 0 / 10px 10px; }
+.result-card .thumb iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
+.result-card .thumb.plan-icon { display: grid; place-items: center; background: var(--bg); color: var(--muted); font-weight: 700; font-size: .8rem; }
+.result-card .title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.result-card .info { color: var(--muted); font-size: .8rem; }
+.result-card button[data-state="open"] { background: var(--bg); border-color: var(--line); color: var(--muted); }
+
+/* ── token window ── */
+.token-dialog { width: min(36rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); border: 1px solid var(--line); border-radius: 16px; background: var(--panel); color: var(--fg); padding: 1.6rem 1.8rem 1rem; box-shadow: 0 20px 60px rgb(0 0 0 / .3); }
+.token-dialog::backdrop { background: rgb(20 20 28 / .5); }
+.token-dialog h2 { font-size: 1.45rem; line-height: 1.25; margin: 0 0 .4rem; }
+.token-dialog p { margin: .35rem 0; }
+.token-steps { padding-left: 1.3rem; display: grid; gap: .8rem; margin: 1rem 0 .6rem; }
+.token-command { display: flex; align-items: center; gap: .5rem; margin-top: .4rem; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: .35rem .35rem .35rem .8rem; }
+.token-command code { flex: 1; font-size: 1rem; }
+#token-form { display: flex; gap: .5rem; margin-top: .4rem; }
+#token-input { flex: 1; min-width: 0; font-family: ui-monospace, Consolas, monospace; padding: .55rem .7rem; }
+.token-error { color: var(--danger); font-size: .9rem; }
+.token-more { margin-top: .5rem; font-size: .85rem; color: var(--muted); }
+.token-more summary { cursor: pointer; }
+.token-more .issued { margin-top: .4rem; }
+.token-foot { display: flex; justify-content: flex-end; margin-top: .6rem; }
+
+/* ── in-page confirmation (never window.confirm) ── */
+.confirm-dialog { width: min(26rem, calc(100vw - 2rem)); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--fg); padding: 1.1rem 1.3rem; }
+.confirm-dialog::backdrop { background: rgb(20 20 28 / .4); }
+.confirm-dialog h2 { font-size: 1.05rem; margin: 0 0 .4rem; overflow-wrap: anywhere; }
+.confirm-dialog p { margin: 0 0 .9rem; font-size: .9rem; }
+.confirm-dialog .row { display: flex; justify-content: flex-end; gap: .5rem; }
+
+/* ── narrow window : drawer for the rail, sheet for the panel ── */
+@media (max-width: 820px) {
+  .only-narrow { display: inline-block; }
+  .top { gap: .45rem; padding: .45rem .6rem; flex-wrap: nowrap; }
+  .top .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
+  .top > button, .top .badge { flex: none; padding-inline: .55rem; }
+  .top .brand #version { display: none; }
+  .menu { display: none; position: absolute; top: 3rem; left: .5rem; right: .5rem; z-index: 30; flex-direction: column; align-items: stretch; padding: .6rem; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
+  .app[data-menu="open"] .menu { display: flex; }
+  .menu > * { text-align: left; }
+  .top { position: relative; }
+  .rail { display: none; }
+  .app[data-rail-drawer="open"] .rail { display: flex; position: fixed; z-index: 25; top: 0; bottom: 0; left: 0; width: min(18rem, 85vw); box-shadow: 0 0 40px rgb(0 0 0 / .3); }
+  .app[data-rail-drawer="open"] .rail .rail-collapse { visibility: visible; }
+  .app[data-rail="collapsed"][data-rail-drawer="open"] .rail { width: min(18rem, 85vw); align-items: stretch; }
+  .splitter { display: none !important; }
+  .side-panel { position: fixed; inset: 0; z-index: 20; width: auto; max-width: none; min-width: 0; }
+  .panel-head { padding-left: .4rem; }
+  .messages { padding-inline: .8rem; }
+  .composer { margin-inline: .6rem; margin-bottom: .6rem; }
+  .composer-actions .hint { display: none; }
+  .result-card { grid-template-columns: auto minmax(0, 1fr); }
+  .result-card button { grid-column: 1 / -1; justify-self: start; }
+}

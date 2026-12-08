@@ -1,6 +1,9 @@
 // anim-studio page — no framework. The token is sent once to the server and
 // never kept here : not in a variable, not in storage.
 
+import { parseMessage } from './messages.js'
+import { resultCard } from './layout.js'
+
 const $ = id => document.getElementById(id)
 const DAY = 86_400_000
 const ISSUED_KEY = 'anim-studio.tokenIssued'
@@ -22,7 +25,7 @@ async function api(path, body) {
   return res.json()
 }
 
-// ── header : Network link + refusal counter (version : version.js) ───
+// ── header : « Sites autorisés » link + refusal counter (version : version.js) ───
 
 const ports = { page: Number(location.port) || 80 }
 $('network-link').href = `${location.protocol}//${location.hostname}:${ports.page + 2}/`
@@ -35,7 +38,7 @@ async function pollNetwork() {
     const count = $('network-count')
     count.textContent = String(refusals)
     count.hidden = refusals === 0
-    $('network-link').title = refusals ? `${refusals} site(s) bloqué(s) — ouvre Réseau pour décider` : 'Sites que Claude peut joindre'
+    $('network-link').title = refusals ? `${refusals} site(s) bloqué(s) — ouvre Sites autorisés pour décider` : 'Sites que Claude peut joindre'
   } catch {
     $('network-count').hidden = true
   }
@@ -77,6 +80,9 @@ export function validity(status, now = new Date(), issued = issuedDate()) {
 }
 
 let tokenStatus = { state: 'absent' }
+let tokenAsked = false
+const tokenWindow = $('token-panel')
+const missing = state => state === 'absent' || state === 'refused' || state === 'expired'
 
 function renderToken() {
   const [state, text, detail] = validity(tokenStatus)
@@ -84,17 +90,44 @@ function renderToken() {
   badge.dataset.state = state
   badge.textContent = text
   $('token-detail').textContent = detail
-  if (state === 'absent' || state === 'refused' || state === 'expired') $('token-panel').hidden = false
+  return [state, detail]
+}
+
+function tokenError(text) {
+  $('token-error').textContent = text
+  $('token-error').hidden = !text
+}
+
+/** The token window, over the dimmed page. */
+function askToken() {
+  if (!tokenWindow.open) tokenWindow.showModal()
+  $('token-input').focus()
 }
 
 async function refreshToken() {
   try {
     tokenStatus = await api('/api/token')
   } catch {}
-  renderToken()
+  const [state] = renderToken()
+  // Asked once on load ; after « Plus tard » only the red badge reopens it.
+  if (!tokenAsked) {
+    tokenAsked = true
+    if (missing(state)) askToken()
+  }
 }
 
-$('token-badge').addEventListener('click', () => ($('token-panel').hidden = !$('token-panel').hidden))
+$('token-badge').addEventListener('click', askToken)
+$('token-later').addEventListener('click', () => tokenWindow.close())
+$('token-copy').addEventListener('click', async e => {
+  const button = e.currentTarget
+  try {
+    await navigator.clipboard.writeText('claude setup-token')
+    button.textContent = 'Copié'
+  } catch {
+    button.textContent = 'Sélectionne et copie'
+  }
+  setTimeout(() => (button.textContent = 'Copier'), 2000)
+})
 $('token-issued').value = issuedDate().toISOString().slice(0, 10)
 $('token-issued').addEventListener('change', e => {
   try {
@@ -107,16 +140,28 @@ $('token-form').addEventListener('submit', async e => {
   const input = $('token-input')
   const value = input.value.trim()
   input.value = ''
-  if (!value) return
+  if (!value) return tokenError('Colle d\'abord le token dans le champ.')
+  tokenError('')
+  const before = tokenStatus
+  const submit = e.submitter || $('token-form').querySelector('[type="submit"]')
+  submit.disabled = true
   tokenStatus = { state: 'checking' }
   renderToken()
   try {
     tokenStatus = await api('/api/token', { token: value })
   } catch (err) {
+    if (err.message === 'HTTP 400') {
+      tokenStatus = before
+      renderToken()
+      submit.disabled = false
+      return tokenError('Ce texte n\'a pas la forme d\'un token : copie toute la ligne qui commence par sk-ant-oat01-.')
+    }
     tokenStatus = { state: 'unknown', reason: err.message }
   }
-  renderToken()
-  if (tokenStatus.state === 'valid') $('token-panel').hidden = true
+  submit.disabled = false
+  const [state, detail] = renderToken()
+  if (state === 'valid' || state === 'warn') tokenWindow.close()
+  else tokenError(detail || 'Ce token n\'est pas utilisable.')
 })
 refreshToken()
 setInterval(refreshToken, 60_000)
@@ -139,7 +184,9 @@ async function refreshSessions() {
     b.type = 'button'
     b.dataset.id = s.id
     b.setAttribute('aria-current', String(s.id === currentSession))
-    b.append(el('span', 'title', s.title || 'Sans titre'), el('span', 'when', whenFr(s.lastModified)))
+    const title = s.title || 'Sans titre'
+    b.title = title
+    b.append(el('span', 'initial', title.trim().charAt(0).toUpperCase() || '?'), el('span', 'title', title), el('span', 'when', whenFr(s.lastModified)))
     b.addEventListener('click', () => {
       if (s.id !== currentSession) send({ type: 'resume', sessionId: s.id })
     })
@@ -164,6 +211,21 @@ function add(node) {
   return node
 }
 const system = (text, cls = 'system') => add(el('div', `msg ${cls}`, text))
+
+/** Claude's text, with « Animation prête » / « Plan prêt » lines as cards. */
+function renderAssistant(node) {
+  const parts = parseMessage(node.textContent)
+  if (!parts.some(p => p.type !== 'text')) return node
+  node.replaceChildren()
+  for (const p of parts) node.append(p.type === 'text' ? el('div', 'msg-text', p.text) : resultCard(p))
+  return node
+}
+
+/** Ends the streamed bubble : its finished text gets its cards. */
+function endBubble() {
+  if (bubble) renderAssistant(bubble)
+  bubble = null
+}
 
 function appendText(text) {
   if (!bubble) bubble = add(el('div', 'msg assistant', ''))
@@ -278,7 +340,7 @@ function lock(card) {
 
 function showCard(msg, make) {
   if (cards[msg.id]) return
-  bubble = null
+  endBubble()
   cards[msg.id] = add(make(msg))
 }
 
@@ -297,17 +359,17 @@ const on = {
     hadState = true
   },
   user(m) {
-    bubble = null
+    endBubble()
     add(el('div', 'msg user', m.text))
   },
   delta(m) {
     appendText(m.text)
   },
   'assistant-end'() {
-    bubble = null
+    endBubble()
   },
   tool(m) {
-    bubble = null
+    endBubble()
     add(el('div', 'tool', m.summary))
   },
   ask(m) {
@@ -320,7 +382,7 @@ const on = {
     if (cards[m.id]) lock(cards[m.id])
   },
   result(m) {
-    bubble = null
+    endBubble()
     if (stopping) system('Interrompu.')
     else if (m.isError) system('Le tour s\'est terminé sur une erreur.', 'msg error')
     refreshSessions()
@@ -333,16 +395,26 @@ const on = {
   history(m) {
     messages.replaceChildren()
     bubble = null
-    for (const h of m.messages) add(el('div', `msg ${h.role}`, h.text))
+    for (const h of m.messages) {
+      const node = add(el('div', `msg ${h.role}`, h.text))
+      if (h.role === 'assistant') renderAssistant(node)
+    }
     system('Session reprise : la suite de la conversation continue ici.')
   },
   error(m) {
     if (m.message === 'no-token') {
-      $('token-panel').hidden = false
-      system('Colle d\'abord ton token Claude Code (en haut à gauche).', 'msg error')
+      askToken()
+      system('Colle d\'abord ton token Claude Code (bouton du token, en haut à droite).', 'msg error')
     } else system(m.message, 'msg error')
   },
 }
+
+/**
+ * Renders one server message as if it came from the WebSocket. Dev and the
+ * browser suites, no token needed :
+ *   (await import('/app.js')).receive({ type: 'delta', text: '…' })
+ */
+export const receive = m => on[m.type]?.(m)
 
 let ws = null
 const outbox = []
@@ -359,8 +431,7 @@ function connect() {
     while (outbox.length) ws.send(JSON.stringify(outbox.shift()))
   })
   ws.addEventListener('message', e => {
-    const m = JSON.parse(e.data)
-    on[m.type]?.(m)
+    receive(JSON.parse(e.data))
   })
   ws.addEventListener('close', () => {
     $('link-state').dataset.up = 'false'
@@ -395,7 +466,7 @@ document.addEventListener('anim:prompt', e => {
   $('composer').requestSubmit()
 })
 
-// ── workspace tabs (contents arrive with the next features) ──────────────
+// ── side panel tabs (layout.js opens and sizes the panel) ────────────────
 
 for (const tab of document.querySelectorAll('.tabs [data-tab]')) {
   tab.addEventListener('click', () => {

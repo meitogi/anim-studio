@@ -17,138 +17,174 @@
 <script src="/gallery.js" type="module"></script>
 <link rel="stylesheet" href="/version.css">
 <script src="/version.js" type="module"></script>
+<link rel="stylesheet" href="/layout.css">
+<script src="/layout.js" type="module"></script>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
   <header class="top">
+    <button id="rail-open" class="only-narrow" type="button" aria-controls="rail">Sessions</button>
     <div class="brand">anim-studio <span id="version" class="muted"></span></div>
+    <button id="menu-toggle" class="only-narrow" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+    <nav id="menu" class="menu" aria-label="Menu">
+      <button type="button" data-open="gallery">Galerie</button>
+      <button type="button" data-open="files">Fichiers</button>
+      <a id="network-link" class="network" target="_blank" rel="noopener">Sites autorisés <span id="network-count" class="count" hidden></span></a>
+      <button id="launch-open" type="button">Lancer / mettre à jour</button>
+      <button type="button" data-open="videos">Vidéos</button>
+      <button type="button" data-open="terminal">Terminal</button>
+    </nav>
+    <span class="spacer"></span>
     <button id="version-note" class="version-note" type="button" hidden></button>
     <button id="update-available" class="update-available" type="button" hidden></button>
-    <button id="token-badge" class="badge" type="button" data-state="absent">Pas de token</button>
-    <span class="spacer"></span>
     <span id="link-state" class="link-state" title="Connexion au serveur"></span>
-    <a id="network-link" class="network" target="_blank" rel="noopener">Réseau <span id="network-count" class="count" hidden></span></a>
-    <button id="launch-open" type="button">Lancer / mettre à jour</button>
+    <button id="token-badge" class="badge" type="button" data-state="absent">Pas de token</button>
   </header>
 
-  <aside class="side">
-    <section id="token-panel" class="card token-panel" hidden>
-      <h2>Token Claude Code</h2>
-      <p class="muted">Colle le token donné par <code>claude setup-token</code>. Il reste en mémoire dans le conteneur : rien n'est écrit sur le disque, et il faudra le recoller après un redémarrage.</p>
-      <form id="token-form" autocomplete="off">
-        <input id="token-input" type="password" placeholder="sk-ant-oat01-…" spellcheck="false" autocomplete="off" aria-label="Token">
-        <button type="submit" class="primary">Valider</button>
-      </form>
-      <label class="issued">Date de création du token
-        <input id="token-issued" type="date">
-      </label>
-      <p id="token-detail" class="muted small"></p>
-    </section>
-
-    <section class="sessions">
-      <div class="section-head">
+  <div class="body">
+    <aside id="rail" class="rail" aria-label="Sessions">
+      <div class="rail-head">
         <h2>Sessions</h2>
-        <button id="new-session" type="button">Nouvelle</button>
+        <button id="rail-collapse" class="rail-collapse" type="button" title="Replier" aria-label="Replier les sessions">‹</button>
       </div>
+      <button id="new-session" class="new-session" type="button" title="Nouvelle session"><span class="plus">+</span><span class="label">Nouvelle session</span></button>
       <ul id="session-list" class="session-list"></ul>
-    </section>
+    </aside>
 
     <section class="chat">
       <div id="messages" class="messages" aria-live="polite"></div>
       <form id="composer" class="composer">
-        <textarea id="prompt" rows="3" placeholder="Décris l'animation que tu veux…"></textarea>
+        <textarea id="prompt" rows="2" placeholder="Décris l'animation que tu veux, ou demande une modification…"></textarea>
         <div class="composer-actions">
+          <label class="button attach" title="Envoie des fichiers dans work/uploads et les cite dans le message">Joindre<input id="chat-pick" type="file" multiple hidden></label>
+          <span class="muted small hint">ou glisse des fichiers ici</span>
+          <span class="spacer"></span>
           <button id="stop" type="button" class="danger" hidden>Stop</button>
           <button id="send" type="submit" class="primary">Envoyer</button>
         </div>
       </form>
     </section>
-  </aside>
 
-  <main class="workspace">
-    <nav class="tabs" role="tablist">
-      <button role="tab" aria-selected="true" data-tab="gallery">Galerie</button>
-      <button role="tab" aria-selected="false" data-tab="files">Fichiers</button>
-      <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
-      <button role="tab" aria-selected="false" data-tab="terminal">Terminal</button>
-      <button role="tab" aria-selected="false" data-tab="videos">Vidéos</button>
-    </nav>
-    <div class="tab-panels">
-      <section data-panel="gallery" class="gallery">
-        <div class="gallery-head">
-          <span id="gallery-count" class="muted small"></span>
-          <button id="gallery-refresh" type="button">Actualiser</button>
-        </div>
-        <p id="gallery-empty" class="placeholder" hidden>Les animations créées par Claude apparaîtront ici.</p>
-        <ul id="gallery-list" class="gallery-list"></ul>
-      </section>
-      <section data-panel="files" class="files" hidden>
-        <div class="files-bar">
-          <nav id="files-crumbs" class="crumbs" aria-label="Dossier"></nav>
-          <span class="spacer"></span>
-          <button id="files-zip" type="button">Tout télécharger (.zip)</button>
-          <label class="button">Envoyer des fichiers<input id="files-pick" type="file" multiple hidden></label>
-        </div>
-        <p id="files-msg" class="files-msg" hidden></p>
-        <ul id="files-uploads" class="uploads"></ul>
-        <div class="files-body">
-          <ul id="files-list" class="files-list"></ul>
-          <div id="files-preview" class="files-preview"><p class="muted">Clique sur un fichier pour l'afficher ici. Glisse des fichiers sur cet onglet pour les envoyer dans le dossier ouvert.</p></div>
-        </div>
-        <div class="drop-hint">Dépose ici pour envoyer dans ce dossier</div>
-      </section>
-      <section data-panel="preview" class="preview" hidden>
-        <div class="preview-bar">
-          <select id="preview-select" aria-label="Animation"></select>
-          <button id="preview-replay" type="button">Rejouer</button>
-          <button id="preview-full" type="button">Plein écran</button>
-          <span id="preview-time" class="time muted small">–</span>
-          <span class="spacer"></span>
-          <span class="seg" role="group" aria-label="Fond">
-            <button type="button" data-bg="checker" aria-pressed="true">Damier</button>
-            <button type="button" data-bg="black" aria-pressed="false">Noir</button>
-            <button type="button" data-bg="green" aria-pressed="false">Vert</button>
-            <select id="preview-reference" aria-label="Vidéo de référence"><option value="">Vidéo…</option></select>
-          </span>
-          <span class="seg" role="group" aria-label="Format">
-            <button type="button" data-aspect="16/9" aria-pressed="true">16:9</button>
-            <button type="button" data-aspect="9/16" aria-pressed="false">9:16</button>
-            <button type="button" data-aspect="1/1" aria-pressed="false">1:1</button>
-          </span>
-        </div>
-        <div class="preview-area">
-          <div id="preview-stage" class="stage" data-bg="checker">
-            <video id="preview-video" muted loop playsinline hidden></video>
-            <iframe id="preview-frame" title="Aperçu" sandbox="allow-scripts allow-same-origin"></iframe>
-            <p id="preview-empty" class="stage-empty">Choisis une animation dans la galerie.</p>
+    <div id="splitter" class="splitter" role="separator" aria-orientation="vertical" aria-label="Largeur du panneau" tabindex="0" hidden></div>
+
+    <aside id="side-panel" class="side-panel" aria-label="Panneau" hidden>
+      <div class="panel-head">
+        <button id="panel-back" class="only-narrow" type="button">‹ Chat</button>
+        <nav class="tabs" role="tablist">
+          <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
+          <button role="tab" aria-selected="true" data-tab="gallery">Galerie</button>
+          <button role="tab" aria-selected="false" data-tab="files" class="extra" hidden>Fichiers</button>
+          <button role="tab" aria-selected="false" data-tab="videos" class="extra" hidden>Vidéos</button>
+          <button role="tab" aria-selected="false" data-tab="terminal" class="extra" hidden>Terminal</button>
+        </nav>
+        <button id="panel-close" class="panel-close" type="button" title="Fermer le panneau" aria-label="Fermer le panneau">×</button>
+      </div>
+      <div class="tab-panels">
+        <section data-panel="gallery" class="gallery">
+          <div class="gallery-head">
+            <span id="gallery-count" class="muted small"></span>
+            <span class="spacer"></span>
+            <span class="muted small hint">ou glisse des fichiers ici</span>
+            <label class="button" title="Envoie des fichiers dans work/uploads">+ Ajouter des fichiers<input id="gallery-pick" type="file" multiple hidden></label>
+            <button id="gallery-refresh" type="button">Actualiser</button>
           </div>
-        </div>
-        <div class="export-bar">
-          <select id="export-format" aria-label="Format d'export">
-            <option value="mp4">MP4 (H.264)</option>
-            <option value="webm">WebM (VP9 + transparence)</option>
-          </select>
-          <button id="export-start" type="button" class="primary">Exporter la vidéo</button>
-          <progress id="export-progress" max="1" value="0" hidden></progress>
-          <span id="export-status" class="muted small" aria-live="polite"></span>
-          <button id="export-cancel" type="button" hidden>Annuler</button>
-          <a id="export-download" class="button" hidden>Télécharger</a>
-          <button id="export-save" type="button" hidden>Enregistrer dans /work</button>
-        </div>
-      </section>
-      <section data-panel="terminal" class="terminal" hidden>
-        <div class="term-bar">
-          <button id="term-new" type="button" class="primary">Lancer claude</button>
-          <button id="term-resume" type="button" title="La session choisie dans la liste à gauche">Reprendre la session choisie</button>
-          <button id="term-stop" type="button" hidden>Fermer le terminal</button>
-          <span id="term-state" class="muted small"></span>
-        </div>
-        <p id="term-notoken" class="term-notoken" hidden>Colle ton token d'abord (bouton « Pas de token » en haut à gauche) : le terminal lance <code>claude</code> avec ce token.</p>
-        <div id="term" class="term"></div>
-      </section>
-      <section data-panel="videos" hidden></section>
-    </div>
-  </main>
+          <p id="gallery-msg" class="gallery-msg" hidden></p>
+          <p id="gallery-empty" class="placeholder" hidden>Les animations créées par Claude apparaîtront ici.</p>
+          <ul id="gallery-list" class="gallery-list"></ul>
+        </section>
+        <section data-panel="files" class="files" hidden>
+          <div class="files-bar">
+            <nav id="files-crumbs" class="crumbs" aria-label="Dossier"></nav>
+            <span class="spacer"></span>
+            <button id="files-zip" type="button">Tout télécharger (.zip)</button>
+            <label class="button">Envoyer des fichiers<input id="files-pick" type="file" multiple hidden></label>
+          </div>
+          <p id="files-msg" class="files-msg" hidden></p>
+          <ul id="files-uploads" class="uploads"></ul>
+          <div class="files-body">
+            <ul id="files-list" class="files-list"></ul>
+            <div id="files-preview" class="files-preview"><p class="muted">Clique sur un fichier pour l'afficher ici. Glisse des fichiers sur cet onglet pour les envoyer dans le dossier ouvert.</p></div>
+          </div>
+          <div class="drop-hint">Dépose ici pour envoyer dans ce dossier</div>
+        </section>
+        <section data-panel="preview" class="preview" hidden>
+          <div class="preview-bar">
+            <select id="preview-select" aria-label="Animation"></select>
+            <button id="preview-replay" type="button">Rejouer</button>
+            <button id="preview-full" type="button">Plein écran</button>
+            <span id="preview-time" class="time muted small">–</span>
+            <span class="spacer"></span>
+            <span class="seg" role="group" aria-label="Fond">
+              <button type="button" data-bg="checker" aria-pressed="true">Damier</button>
+              <button type="button" data-bg="black" aria-pressed="false">Noir</button>
+              <button type="button" data-bg="green" aria-pressed="false">Vert</button>
+              <select id="preview-reference" aria-label="Vidéo de référence"><option value="">Vidéo…</option></select>
+            </span>
+            <span class="seg" role="group" aria-label="Format">
+              <button type="button" data-aspect="16/9" aria-pressed="true">16:9</button>
+              <button type="button" data-aspect="9/16" aria-pressed="false">9:16</button>
+              <button type="button" data-aspect="1/1" aria-pressed="false">1:1</button>
+            </span>
+          </div>
+          <div class="preview-area">
+            <div id="preview-stage" class="stage" data-bg="checker">
+              <video id="preview-video" muted loop playsinline hidden></video>
+              <iframe id="preview-frame" title="Aperçu" sandbox="allow-scripts allow-same-origin"></iframe>
+              <p id="preview-empty" class="stage-empty">Choisis une animation dans la galerie.</p>
+            </div>
+          </div>
+          <div class="export-bar">
+            <select id="export-format" aria-label="Format d'export">
+              <option value="mp4">MP4 (H.264)</option>
+              <option value="webm">WebM (VP9 + transparence)</option>
+            </select>
+            <button id="export-start" type="button" class="primary">Exporter la vidéo</button>
+            <progress id="export-progress" max="1" value="0" hidden></progress>
+            <span id="export-status" class="muted small" aria-live="polite"></span>
+            <button id="export-cancel" type="button" hidden>Annuler</button>
+            <a id="export-download" class="button" hidden>Télécharger</a>
+            <button id="export-save" type="button" hidden>Enregistrer dans /work</button>
+          </div>
+        </section>
+        <section data-panel="terminal" class="terminal" hidden>
+          <div class="term-bar">
+            <button id="term-new" type="button" class="primary">Lancer claude</button>
+            <button id="term-resume" type="button" title="La session choisie dans la liste à gauche">Reprendre la session choisie</button>
+            <button id="term-stop" type="button" hidden>Fermer le terminal</button>
+            <span id="term-state" class="muted small"></span>
+          </div>
+          <p id="term-notoken" class="term-notoken" hidden>Colle ton token d'abord (bouton « Pas de token » en haut à droite) : le terminal lance <code>claude</code> avec ce token.</p>
+          <div id="term" class="term"></div>
+        </section>
+        <section data-panel="videos" hidden></section>
+      </div>
+    </aside>
+  </div>
 </div>
+
+<dialog id="token-panel" class="token-dialog" aria-labelledby="token-title">
+  <h2 id="token-title">Colle ton token Claude Code pour commencer</h2>
+  <p class="muted">Sans lui, Claude ne peut rien créer. Ça prend une minute.</p>
+  <ol class="token-steps">
+    <li>Dans PowerShell :
+      <div class="token-command"><code>claude setup-token</code><button id="token-copy" type="button">Copier</button></div>
+    </li>
+    <li>Connecte-toi dans la page qui s'ouvre, puis copie le token affiché (il commence par <code>sk-ant-oat01-</code>).</li>
+    <li>Colle-le ici :
+      <form id="token-form" autocomplete="off">
+        <input id="token-input" type="password" placeholder="sk-ant-oat01-…" spellcheck="false" autocomplete="off" aria-label="Token">
+        <button type="submit" class="primary">Valider</button>
+      </form>
+    </li>
+  </ol>
+  <p id="token-error" class="token-error" role="alert" hidden></p>
+  <p class="muted small">Il reste en mémoire seulement : à recoller après un redémarrage.</p>
+  <details class="token-more">
+    <summary>Date de création du token (pour estimer son expiration)</summary>
+    <label class="issued">Créé le <input id="token-issued" type="date"></label>
+    <p id="token-detail" class="muted small"></p>
+  </details>
+  <div class="token-foot"><button id="token-later" type="button" class="link">Plus tard</button></div>
+</dialog>
 </body>
 </html>
