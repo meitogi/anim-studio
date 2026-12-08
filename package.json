@@ -23,5 +23,8 @@
   },
   "allowScripts": {
     "node-pty@1.1.0": true
+  },
+  "devDependencies": {
+    "jsdom": "31.0.1"
   }
 }

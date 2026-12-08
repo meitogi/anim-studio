@@ -5,6 +5,7 @@
 // already created opens its animation beside the chat.
 
 import { openAnimation } from './layout.js'
+import { copyIcon } from './copy.js'
 
 const panel = document.querySelector('[data-panel="videos"]')
 const tab = document.querySelector('.tabs [data-tab="videos"]')
@@ -23,7 +24,9 @@ function sequenceItem(seq) {
   head.append(el('span', 'plan-id', seq.id), el('span', 'plan-time', seq.timecode), el('span', 'plan-seq-title', seq.title))
   if (seq.done) head.append(el('span', 'plan-done', 'créée'))
   const prompt = el('details', 'plan-prompt')
-  prompt.append(el('summary', null, 'Voir le prompt'), el('pre', null, seq.prompt))
+  const box = el('div', 'copy-box')
+  box.append(el('pre', null, seq.prompt), copyIcon(seq.prompt))
+  prompt.append(el('summary', null, 'Voir le prompt'), box)
   const create = el('button', seq.done ? null : 'primary', 'Créer cette animation')
   create.type = 'button'
   create.addEventListener('click', () => {
