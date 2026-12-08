@@ -6,6 +6,8 @@
 <title>anim-studio</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" type="module"></script>
+<link rel="stylesheet" href="/plans.css">
+<script src="/plans.js" type="module"></script>
 </head>
 <body>
 <div class="app">
@@ -57,12 +59,14 @@
       <button role="tab" aria-selected="false" data-tab="files">Fichiers</button>
       <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
       <button role="tab" aria-selected="false" data-tab="terminal">Terminal</button>
+      <button role="tab" aria-selected="false" data-tab="videos">Vidéos</button>
     </nav>
     <div class="tab-panels">
       <section data-panel="gallery" class="placeholder">Les animations créées par Claude apparaîtront ici.</section>
       <section data-panel="files" class="placeholder" hidden>Les fichiers du dossier de travail apparaîtront ici.</section>
       <section data-panel="preview" class="placeholder" hidden>L'aperçu d'une animation s'affichera ici.</section>
       <section data-panel="terminal" class="placeholder" hidden>Le terminal Claude arrivera ici.</section>
+      <section data-panel="videos" hidden></section>
     </div>
   </main>
 </div>

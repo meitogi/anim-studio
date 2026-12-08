@@ -2,7 +2,9 @@
 // Runs in the `app` container, reachable only through the gateway.
 
 import http from 'node:http'
-import { readFileSync, readdirSync, existsSync, copyFileSync, accessSync, constants } from 'node:fs'
+import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdirSync, accessSync, constants } from 'node:fs'
+import { cp, readFile, writeFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { dirname, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
@@ -10,6 +12,7 @@ import { query, listSessions, getSessionMessages } from '@anthropic-ai/claude-ag
 import { hostAllowed, originAllowed } from './origin.mjs'
 import { createTokenStore } from './token.mjs'
 import { createChat } from './chat.mjs'
+import { listPlans } from './plans.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -33,15 +36,95 @@ FILES['/'] = 'index.html'
 
 // ── /work bootstrap ─────────────────────────────────────────────────────
 
-function bootstrapWork() {
+// The toolkit installed in the image (template/toolkit's package.json + lock).
+const TOOLKIT = process.env.TOOLKIT_DIR || join(ROOT, 'toolkit')
+// Top-level template entries not copied file by file : the toolkit (below),
+// the examples (copied by hand), and the runtime + sample animation, which
+// gallery.mjs copies with their own rule (runtime version, sample once).
+const NOT_COPIED = { toolkit: true, examples: true, 'anim-runtime.js': true, animations: true }
+
+const sha256 = buf => createHash('sha256').update(buf).digest('hex')
+
+/**
+ * Copies `src` to `dest` unless the person changed `dest` since anim-studio
+ * last wrote it : `stamp[rel]` holds the hash of what was written. A file
+ * whose hash is not that one is theirs and stays ; one they deleted stays
+ * deleted. An empty file counts as absent : Claude Code's sandbox leaves
+ * 0-byte stubs (package.json & co).
+ */
+function copyTracked(src, dest, rel, stamp) {
+	const want = readFileSync(src)
+	const wantHash = sha256(want)
+	let have = null
 	try {
-		accessSync(WORK, constants.W_OK)
+		have = readFileSync(dest)
 	} catch {
-		console.error(`${WORK} is not writable by uid ${process.getuid()} : create ./work next to compose.yaml before \`docker compose up\`.`)
-		return
+		if (stamp[rel]) return false
 	}
-	const target = join(WORK, 'CLAUDE.md')
-	if (!existsSync(target)) copyFileSync(join(ROOT, 'template', 'CLAUDE.md'), target)
+	if (have?.length) {
+		const haveHash = sha256(have)
+		if (haveHash === wantHash) {
+			stamp[rel] = wantHash
+			return false
+		}
+		if (stamp[rel] !== haveHash) return false
+	}
+	mkdirSync(dirname(dest), { recursive: true })
+	writeFileSync(dest, want)
+	stamp[rel] = wantHash
+	return true
+}
+
+/**
+ * Fills /work from the image : template/ (CLAUDE.md, the skills) file
+ * by file, /work/package.json + lockfile from the toolkit, and the toolkit's
+ * node_modules. Synchronous for the small files ; returns a promise for the
+ * node_modules copy, which runs once per toolkit version (marker file
+ * node_modules/.anim-studio-toolkit holds the version's lockfile hash).
+ */
+export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), toolkit = TOOLKIT, log = console.log } = {}) {
+	try {
+		accessSync(work, constants.W_OK)
+	} catch {
+		console.error(`${work} is not writable by uid ${process.getuid()} : create ./work next to compose.yaml before \`docker compose up\`.`)
+		return Promise.resolve({ files: [], toolkit: false })
+	}
+	const stampPath = join(work, '.anim-studio', 'stamp.json')
+	let stamp = {}
+	try {
+		stamp = JSON.parse(readFileSync(stampPath, 'utf8')).files || {}
+	} catch {}
+	const files = []
+	for (const rel of readdirSync(template, { recursive: true })) {
+		if (NOT_COPIED[rel.split('/')[0]] || !statSync(join(template, rel)).isFile()) continue
+		if (copyTracked(join(template, rel), join(work, rel), rel, stamp)) files.push(rel)
+	}
+	const hasToolkit = existsSync(join(toolkit, 'node_modules'))
+	if (hasToolkit) {
+		for (const rel of ['package.json', 'package-lock.json']) {
+			if (copyTracked(join(toolkit, rel), join(work, rel), rel, stamp)) files.push(rel)
+		}
+	} else log(`bootstrap : no toolkit in ${toolkit} (not an image build) ; /work/node_modules left as is`)
+	if (files.length) {
+		mkdirSync(dirname(stampPath), { recursive: true })
+		writeFileSync(stampPath, JSON.stringify({ files: stamp }, null, '\t'))
+		log(`bootstrap : ${files.length} file(s) written in ${work} (${files.join(', ')})`)
+	}
+	if (!hasToolkit) return Promise.resolve({ files, toolkit: false })
+	return copyToolkit(work, toolkit, log).then(copied => ({ files, toolkit: copied }))
+}
+
+async function copyToolkit(work, toolkit, log) {
+	const version = sha256(readFileSync(join(toolkit, 'package-lock.json'))).slice(0, 16)
+	const marker = join(work, 'node_modules', '.anim-studio-toolkit')
+	if ((await readFile(marker, 'utf8').catch(() => '')).trim() === version) return false
+	const started = Date.now()
+	log(`bootstrap : copying the toolkit ${version} into ${work}/node_modules…`)
+	// Packages the person added stay ; the toolkit's own are overwritten.
+	await cp(join(toolkit, 'node_modules'), join(work, 'node_modules'), { recursive: true, force: true, verbatimSymlinks: true })
+	await writeFile(marker, `${version}\n`)
+	log(`bootstrap : toolkit copied in ${((Date.now() - started) / 1000).toFixed(1)} s`)
+	return true
 }
 
 // ── HTTP ────────────────────────────────────────────────────────────────
@@ -87,6 +170,7 @@ export function createServer({ tokens, chat, sessions }) {
 					return json(res, 200, await status)
 				}
 				if (path === '/api/sessions' && req.method === 'GET') return json(res, 200, await sessions())
+				if (path === '/api/plans' && req.method === 'GET') return json(res, 200, listPlans(WORK))
 			} catch (e) {
 				return json(res, 400, { error: 'bad request' })
 			}
@@ -126,7 +210,7 @@ export function createServer({ tokens, chat, sessions }) {
 // ── main ────────────────────────────────────────────────────────────────
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-	bootstrapWork()
+	bootstrapWork().catch(e => console.error(`bootstrap : the toolkit copy failed (${e.message}) ; it is retried at the next start.`))
 	const tokens = createTokenStore()
 	const chat = createChat({
 		query,

@@ -387,6 +387,13 @@ $('stop').addEventListener('click', () => {
   stopping = true
   send({ type: 'stop' })
 })
+// A ready prompt from another tab (a video plan's « Créer cette animation ») :
+// sent as the first message of a new session.
+document.addEventListener('anim:prompt', e => {
+  send({ type: 'new' })
+  $('prompt').value = e.detail.text
+  $('composer').requestSubmit()
+})
 
 // ── workspace tabs (contents arrive with the next features) ──────────────
 
