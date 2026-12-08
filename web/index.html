@@ -21,6 +21,8 @@
 <script src="/layout.js" type="module"></script>
 <link rel="stylesheet" href="/params.css">
 <script src="/params.js" type="module"></script>
+<link rel="stylesheet" href="/activity.css">
+<script src="/activity.js" type="module"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -55,12 +57,25 @@
 
     <section class="chat">
       <div id="messages" class="messages" aria-live="polite"></div>
+      <div id="activity" class="activity" hidden>
+        <button id="activity-strip" class="activity-strip" type="button" aria-expanded="false" aria-controls="activity-list"><span class="activity-dot"></span><span id="activity-strip-text"></span></button>
+        <div id="activity-list" class="activity-list" hidden>
+          <div class="activity-list-head"><h2>Activité</h2><button id="activity-close" class="icon-only" type="button" title="Fermer" aria-label="Fermer la liste">×</button></div>
+          <ul id="activity-rows"></ul>
+        </div>
+      </div>
+      <div id="context-warning" class="context-warning" role="alert" hidden>
+        <p><strong>Conversation trop longue : arrête-toi ici</strong></p>
+        <button id="handoff" class="primary" type="button">Nouvelle session</button>
+        <button id="compact-now" type="button">Résumer maintenant</button>
+      </div>
       <form id="composer" class="composer">
         <textarea id="prompt" rows="2" placeholder="Décris l'animation que tu veux, ou demande une modification…"></textarea>
         <div class="composer-actions">
           <label class="button attach" title="Envoie des fichiers dans work/uploads et les cite dans le message">Joindre<input id="chat-pick" type="file" multiple hidden></label>
           <span class="muted small hint">ou glisse des fichiers ici</span>
           <span class="spacer"></span>
+          <span id="context-gauge" class="context-gauge" hidden></span>
           <button id="stop" type="button" class="danger" hidden>Stop</button>
           <button id="send" type="submit" class="primary">Envoyer</button>
         </div>
