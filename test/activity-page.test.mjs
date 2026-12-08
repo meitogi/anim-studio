@@ -58,17 +58,21 @@ test('gauge : a discreet percentage, red with a warning that cannot be closed fr
   assert.equal($('context-gauge').hidden, true, 'nothing before the first reading')
   receive({ type: 'context', used: 84_000, max: 200_000, percent: 42 })
   assert.equal($('context-gauge').hidden, false)
-  assert.equal($('context-gauge').textContent, 'Contexte : 42 %')
+  // A ring and the number ; the word is in the aria-label and the bubble.
+  assert.equal($('context-gauge').textContent, '42 %')
+  assert.match($('context-gauge').getAttribute('aria-label'), /^Contexte : 42 %\. Mémoire de la conversation/)
+  assert.equal($('context-gauge').querySelector('svg .ring-arc').getAttribute('stroke-dasharray'), `${(2 * Math.PI * 9 * 0.42).toFixed(2)} ${(2 * Math.PI * 9).toFixed(2)}`)
   $('context-gauge').click()
   assert.equal($('context-gauge').classList.contains('open'), true, 'a click pins the explanation')
   $('messages').click()
   assert.equal($('context-gauge').classList.contains('open'), false, 'a click elsewhere closes it')
   assert.match($('context-gauge').dataset.tip, /Mémoire de la conversation : .+ tokens sur .+\.\n.*\nÀ 80 % : passe à une nouvelle session/s, 'the hover explanation carries the numbers and what to do')
+  assert.match($('context-gauge').dataset.tip, /\nC'est la mémoire de cette conversation-ci ; les limites 5 h et semaine, elles, sont celles de ton compte\.$/)
   assert.equal($('context-gauge').classList.contains('danger'), false)
   assert.equal($('context-warning').hidden, true)
 
   receive({ type: 'context', used: 160_000, max: 200_000, percent: 80 })
-  assert.equal($('context-gauge').textContent, 'Contexte : 80 %')
+  assert.equal($('context-gauge').textContent, '80 %')
   assert.equal($('context-gauge').classList.contains('danger'), true)
   const warning = $('context-warning')
   assert.equal(warning.hidden, false)
@@ -171,4 +175,172 @@ test('Activité : Escape and × close the list', () => {
   $('activity-strip').click()
   $('activity-close').click()
   assert.equal($('activity-list').hidden, true)
+})
+
+// ── 5-hour / weekly limits, the cache timer, « Reprendre en nouvelle session » ──
+
+/** A local time `days` from today at h:m, in ms. */
+const at = (days, h, m = 0) => {
+  const d = new Date()
+  d.setDate(d.getDate() + days)
+  d.setHours(h, m, 0, 0)
+  return d.getTime()
+}
+const win = (percent, resetsAt, status = 'allowed') => ({ percent, resetsAt, status })
+
+test('limits : nothing until a window is known, then only the windows known', () => {
+  const { $, receive } = page()
+  assert.equal($('limit-5h').hidden, true)
+  assert.equal($('limit-week').hidden, true)
+  receive({ type: 'limits', source: 'headers' })
+  assert.equal($('limit-5h').hidden, true, 'no window : no fake 0 %')
+  assert.equal($('limit-week').hidden, true)
+
+  receive({ type: 'limits', five_hour: win(34, at(1, 15, 20)), source: 'headers' })
+  assert.equal($('limit-5h').hidden, false)
+  assert.equal($('limit-5h').textContent, '34 %')
+  assert.ok($('limit-5h').querySelector('svg'), 'an icon before the number')
+  assert.match($('limit-5h').getAttribute('aria-label'), /^5 h : 34 %\. Ton abonnement Claude/)
+  assert.equal($('limit-week').hidden, true)
+  const tip = $('limit-5h').dataset.tip
+  assert.match(tip, /^Ton abonnement Claude \(Pro, Max\) limite l'usage sur 5 heures glissantes et sur 7 jours ; tout ce que Claude fait ici compte, comme dans Claude Code ou claude\.ai\.\n/)
+  assert.match(tip, /\n5 heures glissantes : 34 % utilisés, se réinitialise demain à 15 h 20\.\n/)
+  assert.match(tip, /\nLimite atteinte : attends la réinitialisation, rien n'est perdu/)
+  assert.match(tip, /\nCes valeurs se mettent à jour après chaque réponse de Claude\.$/, 'headers only : said when they update')
+
+  const monday = at(3, 9)
+  const weekday = new Date(monday).toLocaleDateString('fr-FR', { weekday: 'long' })
+  receive({ type: 'limits', five_hour: win(34, at(0, 23, 59)), seven_day: win(12, monday), seven_day_opus: win(20, monday), source: 'usage' })
+  assert.equal($('limit-week').hidden, false)
+  assert.equal($('limit-week').textContent, '12 %')
+  assert.match($('limit-week').getAttribute('aria-label'), /^Semaine : 12 %\./)
+  const both = $('limit-week').dataset.tip
+  assert.match(both, /\n5 heures glissantes : 34 % utilisés, se réinitialise à 23 h 59\.\n/)
+  assert.ok(both.includes(`\n7 jours : 12 % utilisés, se réinitialise ${weekday} à 9 h.\n`), both)
+  assert.ok(both.includes(`\n7 jours, Opus : 20 % utilisés, se réinitialise ${weekday} à 9 h.\n`))
+  assert.doesNotMatch(both, /après chaque réponse/, 'the usage endpoint answered')
+
+  // The account's, not the session's : a new session keeps them.
+  receive({ type: 'reset' })
+  assert.equal($('limit-5h').hidden, false)
+  // A window whose reset time has passed is unknown again.
+  receive({ type: 'limits', five_hour: win(34, Date.now() - 1000), seven_day: win(12, monday), source: 'usage' })
+  assert.equal($('limit-5h').hidden, true)
+  assert.equal($('limit-week').hidden, false)
+})
+
+test('limits : orange from 80 %, red when the window is rejected', () => {
+  const { $, receive } = page()
+  const cls = id => ['warn', 'danger'].filter(c => $(id).classList.contains(c)).join(' ')
+  receive({ type: 'limits', five_hour: win(79, at(1, 10)), seven_day: win(80, at(3, 9)), source: 'headers' })
+  assert.equal(cls('limit-5h'), '')
+  assert.equal(cls('limit-week'), 'warn')
+  receive({ type: 'limits', five_hour: win(100, at(1, 10), 'rejected'), seven_day: win(95, at(3, 9), 'allowed_warning'), source: 'headers' })
+  assert.equal(cls('limit-5h'), 'danger')
+  assert.match($('limit-5h').dataset.tip, /5 heures glissantes : 100 % utilisés \(limite atteinte\), se réinitialise demain à 10 h\./)
+  assert.equal(cls('limit-week'), 'warn')
+})
+
+test('cache : hidden before the first reply, minutes since it, red past its lifetime, reset on new session', () => {
+  const { $, receive } = page()
+  const now = Date.now()
+  assert.equal($('cache-chip').hidden, true)
+  // The server's clock may differ : `now - at` is what counts.
+  receive({ type: 'cache', at: 1_000_000, now: 1_000_000 + 12 * 60_000 + 5_000, ttl: 60 })
+  assert.equal($('cache-chip').hidden, false)
+  assert.equal($('cache-chip').textContent, '12 min')
+  assert.match($('cache-chip').getAttribute('aria-label'), /^Cache : 12 min\. Dernière réponse de Claude il y a 12 min\.\n/)
+  assert.match($('cache-chip').dataset.tip, /après 60 min sans réponse, il expire et le prochain message relit toute la conversation : c'est plus lent et ça compte davantage dans les limites 5 h et semaine\.\n.*« Reprendre en nouvelle session »/s)
+  assert.equal($('cache-chip').classList.contains('danger'), false)
+  assert.equal($('cache-resume').hidden, true, 'the resume button waits for the expiry')
+  $('cache-chip').click()
+  assert.equal($('cache-resume').hidden, false, 'or for the bubble pinned open')
+  $('messages').click()
+  assert.equal($('cache-resume').hidden, true)
+
+  receive({ type: 'cache', at: now - 61 * 60_000, now, ttl: null })
+  assert.equal($('cache-chip').textContent, '61 min')
+  assert.equal($('cache-chip').classList.contains('danger'), true)
+  assert.match($('cache-chip').getAttribute('aria-label'), /^Cache : 61 min, expiré\. Cache expiré : plus de 60 min sans réponse de Claude\./)
+  assert.match($('cache-chip').dataset.tip, /\(Durée du cache non indiquée par les réponses : 60 min supposées\.\)/)
+  assert.equal($('cache-resume').hidden, false)
+
+  receive({ type: 'cache', at: now - 6 * 60_000, now, ttl: 5 })
+  assert.equal($('cache-chip').classList.contains('danger'), true, 'a 5-minute cache expires after 5 min')
+
+  receive({ type: 'reset' })
+  assert.equal($('cache-chip').hidden, true)
+  assert.equal($('cache-resume').hidden, true)
+  receive({ type: 'cache', at: now, now, ttl: 60 })
+  receive({ type: 'history', sessionId: '11111111-2222-3333-4444-555555555555', messages: [] })
+  assert.equal($('cache-chip').hidden, true, 'a resumed session : unknown until its first reply')
+})
+
+/** A card as layout.js's resultCard() builds it (the test page stubs resultCard). */
+function card(w, title, data) {
+  const d = w.document
+  const c = d.createElement('div')
+  c.className = 'result-card'
+  const meta = d.createElement('div')
+  meta.className = 'meta'
+  const t = d.createElement('div')
+  t.className = 'title'
+  t.textContent = title
+  const b = d.createElement('button')
+  Object.assign(b.dataset, data)
+  meta.append(t)
+  c.append(meta, b)
+  d.getElementById('messages').append(c)
+}
+
+test('« Reprendre en nouvelle session » : a new session, the composer pre-filled with the last card, not sent', () => {
+  const { w, $, receive, sent } = page()
+  card(w, 'Plan nitrites', { plan: 'nitrites' })
+  card(w, 'Nitrites — titre', { anim: 'nitrites-s01-titre' })
+  receive({ type: 'cache', at: 0, now: 70 * 60_000, ttl: 60 })
+  assert.equal($('cache-resume').hidden, false, 'expired : the button shows')
+  assert.equal($('cache-resume').textContent, 'Reprendre en nouvelle session')
+  const before = sent.length
+  $('cache-resume').click()
+  assert.deepEqual(sent.slice(before), [{ type: 'new' }], 'a new session through « + Nouvelle session », nothing asked to the old one, nothing sent')
+  const prompt = $('prompt')
+  assert.equal(prompt.value, 'Reprends : Nitrites — titre (animations/nitrites-s01-titre/)\n')
+  assert.equal(prompt.selectionStart, prompt.value.length, 'the caret on the empty line')
+  assert.equal(prompt.selectionEnd, prompt.value.length)
+  assert.equal(w.document.activeElement, prompt)
+})
+
+test('« Reprendre en nouvelle session » : a plan card, else the session title', () => {
+  const { w, $, receive } = page()
+  card(w, 'Plan nitrites', { plan: 'nitrites' })
+  receive({ type: 'cache', at: 0, now: 70 * 60_000, ttl: 60 })
+  $('cache-resume').click()
+  assert.equal($('prompt').value, 'Reprends : Plan nitrites (videos/nitrites/PLAN.md)\n')
+
+  $('messages').replaceChildren()
+  const li = w.document.createElement('li')
+  li.innerHTML = '<button aria-current="true"><span class="initial">NI</span><span class="title">Nitrites, la vidéo</span></button>'
+  $('session-list').replaceChildren(li)
+  $('cache-resume').click()
+  assert.equal($('prompt').value, 'Reprends : Nitrites, la vidéo\n')
+})
+
+test('bubbles : hung from the action row, never wider than it (no overflow at 400 px)', () => {
+  const { $ } = page()
+  const css = readFileSync(new URL('activity.css', web), 'utf8')
+  const rule = sel => {
+    const i = css.indexOf(`${sel} {`)
+    assert.notEqual(i, -1, sel)
+    return css.slice(i, css.indexOf('}', i))
+  }
+  assert.match(rule('#composer .composer-actions'), /position: relative/)
+  assert.doesNotMatch(rule('.usage-chip'), /position/, 'a chip is not the bubble\'s containing block')
+  const bubble = rule('.usage-chip.open::after')
+  assert.match(bubble, /right: 0;/)
+  assert.match(bubble, /width: min\(20rem, 100%\);/)
+  assert.match(bubble, /box-sizing: border-box/)
+  for (const id of ['context-gauge', 'limit-5h', 'limit-week', 'cache-chip']) {
+    assert.ok($(id).parentElement.classList.contains('composer-actions'), id)
+    assert.ok($(id).classList.contains('usage-chip'), id)
+  }
 })

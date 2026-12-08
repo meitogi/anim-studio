@@ -1,5 +1,5 @@
 /* Above the composer (activity.js) : the Activité strip and its list, the
-   red context warning, and the gauge inside the composer's action row. */
+   red context warning, and the chips inside the composer's action row. */
 
 .activity, .context-warning { margin: 0 max(1rem, calc((100% - 780px) / 2)) .35rem; }
 .activity { position: relative; }
@@ -28,14 +28,24 @@
 .context-warning { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .4rem .6rem; border: 1px solid var(--danger); border-radius: var(--radius); background: color-mix(in srgb, var(--danger) 12%, var(--panel)); color: var(--danger); }
 .context-warning p { margin: 0; flex: 1; min-width: 12rem; }
 
-.context-gauge { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; position: relative; cursor: pointer; }
-.context-gauge:hover::after, .context-gauge:focus-visible::after, .context-gauge.open::after {
+/* The composer's chips : context ring, 5 h, week, cache — an icon and a number. */
+.usage-chip { display: inline-flex; align-items: center; gap: .25rem; font-size: var(--fs-small); line-height: 1; color: var(--muted); white-space: nowrap; cursor: pointer; font-variant-numeric: tabular-nums; }
+.usage-chip svg { flex: none; width: 1.1em; height: 1.1em; display: block; }
+.usage-chip .ring-track { stroke: currentColor; opacity: .2; }
+.usage-chip .ring-arc { stroke: var(--accent); }
+.usage-chip.warn { color: var(--warn); font-weight: 600; }
+.usage-chip.danger { color: var(--danger); font-weight: 600; }
+.usage-chip.danger .ring-arc { stroke: currentColor; }
+/* The bubbles hang from the action row, not from their chip : at any width
+   they stay inside the row, so inside the window. */
+#composer .composer-actions { position: relative; }
+.usage-chip:hover::after, .usage-chip:focus-visible::after, .usage-chip.open::after {
   content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20;
-  width: min(20rem, 80vw); white-space: pre-line; padding: .5rem .65rem; border-radius: var(--radius-ctl);
+  box-sizing: border-box; width: min(20rem, 100%); white-space: pre-line; padding: .5rem .65rem; border-radius: var(--radius-ctl);
   background: var(--panel); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 16px rgb(0 0 0 / .18);
   font-size: var(--fs-small); line-height: 1.45; font-weight: normal;
 }
-.context-gauge.danger { color: var(--danger); font-weight: 600; }
+#cache-resume { font-size: var(--fs-small); color: var(--danger); border-color: var(--danger); }
 
 /* Narrow : the strip stays one line, the list becomes a bottom sheet. */
 @media (max-width: 820px) {
