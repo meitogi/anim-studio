@@ -15,7 +15,8 @@ docker compose -p anim-studio up -d --build
 ```
 
 The page is on http://localhost:26300, the Network page on
-http://localhost:26302 (26301 is the future preview origin).
+http://localhost:26302 (« Sites autorisés ») and the animation preview on
+http://localhost:26301.
 `ANIM_STUDIO_PORTS=27000-27002` moves the three ports together.
 
 `./work` must exist before the first `up` : otherwise Docker creates it as
@@ -31,9 +32,9 @@ node scripts/dev-forward.mjs
 ```
 
 It listens on localhost:26300-26302 and carries each connection to the same
-port on the Docker host through `docker exec -i <helper> nc` — a busybox
-helper container on the Docker host's network — so it needs nothing but the
-Docker API. Bytes pass through untouched : the page still sees
+port on the Docker host through `docker exec -i <helper>` — a small Node
+helper container on the Docker host's network that pipes one connection and
+closes it when either side does — so it needs nothing but the Docker API. Bytes pass through untouched : the page still sees
 `Origin: http://localhost:26300`. Ctrl-C (or SIGTERM) also removes the
 helper.
 

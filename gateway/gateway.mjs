@@ -193,7 +193,7 @@ export function createState({ baseHosts, dataFile }) {
 
 const REFUSAL_BODY = host =>
 	`anim-studio gateway: access to ${host} is blocked.\n` +
-	'Tell the user, who can allow it on the Network page (« Réseau ») if they trust it.\n'
+	'Tell the user, who can allow it on the « Sites autorisés » page if they trust it.\n'
 
 function refuseSocket(socket, status, host) {
 	const body = REFUSAL_BODY(host)
