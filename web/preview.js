@@ -116,9 +116,13 @@ export function setAnimations(list) {
 }
 
 export function setReferences(names) {
-  reference.replaceChildren(new Option('Vidéo…', ''))
+  reference.replaceChildren(new Option('Fond vidéo…', ''))
   for (const n of names) reference.append(new Option(n, n))
-  if (!names.length) reference.title = 'Dépose une vidéo dans /work/reference/ pour la voir derrière l\'animation.'
+  if (!names.length) {
+    const none = new Option('Aucune vidéo — dépose-la dans reference/', '')
+    none.disabled = true
+    reference.append(none)
+  }
 }
 
 select.addEventListener('change', () => select.value && open(select.value))

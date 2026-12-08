@@ -179,6 +179,7 @@ async function refreshSessions() {
   const ul = $('session-list')
   ul.replaceChildren()
   if (!list.length) ul.append(el('li', 'empty', 'Aucune session pour l\'instant.'))
+  const used = {}
   for (const s of list) {
     const li = el('li')
     const b = el('button')
@@ -187,7 +188,7 @@ async function refreshSessions() {
     b.setAttribute('aria-current', String(s.id === currentSession))
     const title = s.title || 'Sans titre'
     b.title = title
-    b.append(el('span', 'initial', title.trim().charAt(0).toUpperCase() || '?'), el('span', 'title', title), el('span', 'when', whenFr(s.lastModified)))
+    b.append(el('span', 'initial', railLabel(title, used)), el('span', 'title', title), el('span', 'when', whenFr(s.lastModified)))
     b.addEventListener('click', () => {
       if (s.id !== currentSession) send({ type: 'resume', sessionId: s.id })
     })
@@ -196,6 +197,19 @@ async function refreshSessions() {
   }
 }
 refreshSessions()
+
+/**
+ * The folded rail's two letters for a session : the first letters of its
+ * first two words (« Crée l'animation » → CL), or of its only word. A pair
+ * already taken in `used` gets the first letter and a number instead.
+ */
+function railLabel(title, used) {
+  const words = title.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  let label = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase()
+  for (let n = 2; used[label]; n++) label = `${label[0]}${n}`
+  used[label] = true
+  return label
+}
 $('new-session').addEventListener('click', () => send({ type: 'new' }))
 
 // ── chat ─────────────────────────────────────────────────────────────────
@@ -536,6 +550,17 @@ document.addEventListener('anim:prompt', e => {
   $('prompt').value = e.detail.text
   $('composer').requestSubmit()
 })
+
+// Text for the composer from another part of the page (Réglages' « Demander à
+// Claude… ») : added after what is already typed, on its own line, not sent.
+export function compose(text) {
+  const prompt = $('prompt')
+  const before = prompt.value.replace(/\s+$/, '')
+  prompt.value = before ? `${before}\n${text}` : text
+  prompt.focus()
+  prompt.setSelectionRange(prompt.value.length, prompt.value.length)
+}
+document.addEventListener('anim:compose', e => compose(e.detail.text))
 
 // ── side panel tabs (layout.js opens and sizes the panel) ────────────────
 

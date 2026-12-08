@@ -6,13 +6,11 @@
 import * as preview from './preview.js'
 import './export.js'
 import { confirmBox, deletePath } from './confirm.js'
-import { sendFile } from './files.js'
+import { TRASH, dragsPath, mention, sendFile } from './files.js'
 
 const $ = id => document.getElementById(id)
 const list = $('gallery-list')
 const cards = {}
-
-const TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>'
 
 /** « 16:9 », « 9:16 », « 1:1 » for those ratios, else « 1280×720 ». */
 export function formatLabel(w, h) {
@@ -63,6 +61,8 @@ async function remove(name) {
 
 function card(a) {
   const li = el('li', 'anim-card')
+  li.title = 'Glisse la carte dans le chat pour citer cette animation'
+  dragsPath(li, () => `animations/${a.name}/`)
   const thumb = el('div', 'thumb')
   const frame = el('iframe')
   frame.title = `Miniature de ${a.name}`
@@ -87,8 +87,12 @@ function card(a) {
   del.setAttribute('aria-label', `Supprimer ${a.name}`)
   del.innerHTML = TRASH
   del.addEventListener('click', () => remove(a.name))
+  const add = el('button', '', 'Ajouter au prompt')
+  add.type = 'button'
+  add.title = `Cite @animations/${a.name}/ dans le message`
+  add.addEventListener('click', () => mention(`animations/${a.name}/`))
   const actions = el('div', 'actions')
-  actions.append(open, del)
+  actions.append(open, add, del)
   meta.append(title, credits, info, actions)
   li.append(thumb, meta)
   return { li, frame, info, credits, mtime: a.mtime, anim: a, format: '' }

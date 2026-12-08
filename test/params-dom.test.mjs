@@ -1,5 +1,5 @@
-// The Réglages tab, run by the page's own params.js in jsdom against the
-// real index.html : the form built from the definitions an animation sends
+// Réglages, the foldable section of Aperçu, run by the page's own params.js
+// in jsdom against the real index.html : the form built from the definitions an animation sends
 // (anim:ready, relayed by preview.js as `preview-params`), live changes
 // posted to the animation, « Enregistrer » and the defaults button. jsdom
 // has no module scripts : params.js is evaluated as a classic script, its
@@ -30,7 +30,8 @@ const PARAMS = describeParams({
 // What the animation loaded from its params.json : not the defaults.
 const SAVED = { titre: 'Sel', taille: 120, opacite: 0.5, bande: '#ff0000', entree: 3, point: false, libre: '' }
 
-function page() {
+/** The page ; `stored` is put in its localStorage before params.js runs. */
+function page(stored = {}) {
 	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
 	const w = dom.window
 	windows.push(w)
@@ -43,6 +44,7 @@ function page() {
 		fetched.push({ url, method: init.method, type: init.headers['content-type'], body: JSON.parse(init.body) })
 		return { ok: true, status: 200, json: async () => ({}) }
 	}
+	for (const k in stored) w.localStorage.setItem(k, stored[k])
 	w.eval(readFileSync(new URL('params.js', web), 'utf8').replace(/^import .*$/gm, ''))
 	const doc = w.document
 	const $ = id => doc.getElementById(id)
@@ -71,13 +73,15 @@ function page() {
 
 test('réglages : nothing open, then waiting, then the form for every type with its labels, bounds, options and the loaded values', () => {
 	const p = page()
-	assert.match(p.$('params-empty').textContent, /Ouvre une animation/)
+	assert.match(p.$('params-state').textContent, /Ouvre une animation/)
 	assert.equal(p.visible(p.$('params-save')), false)
+	assert.equal(p.visible(p.$('params-body')), false)
 	p.open('nitrites-titre')
-	assert.match(p.$('params-empty').textContent, /En attente/)
+	assert.match(p.$('params-state').textContent, /En attente/)
 	p.ready(PARAMS, SAVED)
-	assert.equal(p.visible(p.$('params-empty')), false)
-	assert.equal(p.$('params-name').textContent, 'nitrites-titre')
+	assert.equal(p.visible(p.$('params-body')), true)
+	assert.equal(p.$('params').dataset.params, 'some')
+	assert.equal(p.$('params-fold').getAttribute('aria-expanded'), 'true')
 
 	// Groups in order of appearance, the ungrouped param first, without a legend.
 	const sets = [...p.$('params-form').querySelectorAll('fieldset')]
@@ -111,7 +115,7 @@ test('réglages : nothing open, then waiting, then the form for every type with 
 	assert.equal(p.posted.length, 0, 'loading sends nothing')
 })
 
-test('réglages : each change posts anim:params with every value, typed ; the tab says « non enregistré »', () => {
+test('réglages : each change posts anim:params with every value, typed ; the section says « non enregistré »', () => {
 	const p = page()
 	p.open('nitrites-titre')
 	p.ready(PARAMS, SAVED)
@@ -132,11 +136,11 @@ test('réglages : each change posts anim:params with every value, typed ; the ta
 
 	assert.match(p.$('params-state').textContent, /^Non enregistré/)
 	assert.match(p.$('params-state').textContent, /export vidéo utilise les valeurs affichées/)
-	assert.equal(p.w.document.querySelector('.tabs [data-tab="params"]').dataset.dirty, 'true')
+	assert.equal(p.$('params-fold').dataset.dirty, 'true')
 	assert.equal(p.$('params-save').disabled, false)
 })
 
-test('réglages : Enregistrer PUTs the values on screen, then the tab is clean ; the defaults button posts the defaults', async () => {
+test('réglages : Enregistrer PUTs the values on screen, then the section is clean ; the defaults button posts the defaults', async () => {
 	const p = page()
 	p.open('nitrites titre')
 	p.ready(PARAMS, SAVED)
@@ -145,7 +149,7 @@ test('réglages : Enregistrer PUTs the values on screen, then the tab is clean ;
 	await new Promise(r => setTimeout(r, 0))
 	assert.deepEqual(p.fetched, [{ url: '/api/animations/nitrites%20titre/params', method: 'PUT', type: 'application/json', body: { ...SAVED, titre: 'Sucre' } }])
 	assert.equal(p.$('params-state').textContent, 'Enregistré')
-	assert.equal(p.w.document.querySelector('.tabs [data-tab="params"]').dataset.dirty, 'false')
+	assert.equal(p.$('params-fold').dataset.dirty, 'false')
 
 	p.$('params-reset').click()
 	const defaults = { titre: 'Nitrites', taille: 90, opacite: 0.8, bande: '#1f6f5c', entree: 'gauche', point: true, libre: '' }
@@ -168,18 +172,39 @@ test('réglages : a refused save says so ; an animation without params gets the 
 
 	p.open('ancienne')
 	p.ready({}, {})
-	assert.equal(p.visible(p.$('params-empty')), true)
-	assert.equal(p.$('params-empty').textContent, 'Cette animation n\'a pas de réglages : demande à Claude d\'ajouter des réglages (textes, couleurs, durées…).')
+	assert.equal(p.$('params-state').textContent, 'Aucun pour cette animation.')
+	assert.equal(p.visible(p.$('params-ask')), true, 'with the link that asks Claude')
+	assert.equal(p.$('params').dataset.params, 'none')
+	assert.equal(p.visible(p.$('params-body')), false, 'one line, folded small')
+	assert.equal(p.$('params-fold').disabled, true)
 	assert.equal(p.$('params-form').children.length, 0)
 	assert.equal(p.visible(p.$('params-save')), false)
-	assert.equal(p.$('params-state').textContent, '')
 })
 
-test('index.html : Réglages sits between Aperçu and Galerie, with its section, stylesheet and script', () => {
+test('réglages : the header folds the section, and the next page load remembers it', () => {
+	const p = page()
+	p.open('a')
+	p.ready(PARAMS, SAVED)
+	p.$('params-fold').click()
+	assert.equal(p.visible(p.$('params-body')), false)
+	assert.equal(p.$('params-fold').getAttribute('aria-expanded'), 'false')
+	assert.equal(p.visible(p.$('params-save')), true, 'Enregistrer stays in the header')
+	assert.equal(p.w.localStorage.getItem('anim-studio.paramsFolded'), '1')
+	const q = page({ 'anim-studio.paramsFolded': p.w.localStorage.getItem('anim-studio.paramsFolded') })
+	q.open('a')
+	q.ready(PARAMS, SAVED)
+	assert.equal(q.visible(q.$('params-body')), false, 'folded on the next load')
+	q.$('params-fold').click()
+	assert.equal(q.visible(q.$('params-body')), true)
+	assert.equal(q.w.localStorage.getItem('anim-studio.paramsFolded'), '0')
+})
+
+test('index.html : Réglages is a section of Aperçu, not a tab, with its stylesheet and script', () => {
 	const html = readFileSync(new URL('index.html', web), 'utf8')
 	const doc = new JSDOM(html).window.document
-	assert.deepEqual([...doc.querySelectorAll('.tabs [data-tab]:not(.extra)')].map(t => t.textContent), ['Aperçu', 'Réglages', 'Galerie'])
-	assert.ok(doc.querySelector('.tab-panels > section[data-panel="params"][hidden]'))
+	assert.deepEqual([...doc.querySelectorAll('.tabs [data-tab]:not(.extra)')].map(t => t.textContent), ['Aperçu', 'Galerie'])
+	assert.ok(doc.querySelector('section[data-panel="preview"] #params #params-form'))
+	assert.equal(doc.querySelector('[data-panel="params"]'), null)
 	assert.ok(doc.querySelector('link[href="/params.css"]'))
 	assert.ok(doc.querySelector('script[src="/params.js"][type="module"]'))
 })

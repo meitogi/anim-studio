@@ -1,21 +1,29 @@
-// Réglages tab : the settings of the animation open in Aperçu, as a form
-// built from the definitions its register({ params }) declares. Every change
-// goes to the animation at once (anim:params, live) ; « Enregistrer » writes
-// them to animations/<name>/params.json, which the animation loads with.
-// While Réglages is open, Aperçu's stage stays visible above the form
-// (params.css). The export records what is on screen : unsaved values
-// included, so the tab says when they differ from the saved ones.
+// Réglages : the settings of the animation open in Aperçu, as a form built
+// from the definitions its register({ params }) declares, in a foldable
+// section of Aperçu itself (beside the stage when the panel is wide, under
+// it otherwise — params.css). Every change goes to the animation at once
+// (anim:params, live) ; « Enregistrer » writes them to
+// animations/<name>/params.json, which the animation loads with. The export
+// records what is on screen : unsaved values included, so the section says
+// when they differ from the saved ones.
 
 import { post, state } from './preview.js'
 
 const $ = id => document.getElementById(id)
+const section = $('params')
 const form = $('params-form')
-const empty = $('params-empty')
-const nameEl = $('params-name')
+const body = $('params-body')
+const foldBtn = $('params-fold')
 const stateEl = $('params-state')
 const saveBtn = $('params-save')
 const resetBtn = $('params-reset')
-const tabBtn = document.querySelector('.tabs [data-tab="params"]')
+const askBtn = $('params-ask')
+const FOLD_KEY = 'anim-studio.paramsFolded'
+
+let folded = false
+try {
+  folded = localStorage.getItem(FOLD_KEY) === '1'
+} catch {}
 
 let params = {} // definitions, keyed by id
 let values = {} // on screen
@@ -109,17 +117,21 @@ function refresh() {
   const name = state().name
   const has = ready && hasParams()
   const dirty = has && !sameValues(values, saved)
-  nameEl.textContent = name || ''
-  form.hidden = !has
+  section.dataset.params = has ? 'some' : 'none'
+  section.dataset.folded = String(folded)
+  body.hidden = !has || folded
+  foldBtn.disabled = !has
+  foldBtn.setAttribute('aria-expanded', String(has && !folded))
+  foldBtn.dataset.dirty = String(dirty)
   saveBtn.hidden = resetBtn.hidden = !has
+  askBtn.hidden = !name || !ready || has
   saveBtn.disabled = !dirty
   resetBtn.disabled = !has || sameValues(values, defaults())
-  tabBtn.dataset.dirty = String(dirty)
-  if (!name) empty.textContent = 'Ouvre une animation depuis la Galerie pour voir ses réglages.'
-  else if (!ready) empty.textContent = 'En attente de l\'animation…'
-  else if (!has) empty.textContent = 'Cette animation n\'a pas de réglages : demande à Claude d\'ajouter des réglages (textes, couleurs, durées…).'
-  empty.hidden = has
-  stateEl.textContent = note || (!has ? '' : dirty ? 'Non enregistré : l\'export vidéo utilise les valeurs affichées.' : 'Enregistré')
+  stateEl.textContent = note
+    || (!name ? 'Ouvre une animation pour voir ses réglages.'
+      : !ready ? 'En attente de l\'animation…'
+        : !has ? 'Aucun pour cette animation.'
+          : dirty ? 'Non enregistré : l\'export vidéo utilise les valeurs affichées.' : 'Enregistré')
 }
 
 function send() {
@@ -151,6 +163,20 @@ form.addEventListener('input', e => {
   note = ''
   send()
   refresh()
+})
+
+foldBtn.addEventListener('click', () => {
+  folded = !folded
+  try {
+    localStorage.setItem(FOLD_KEY, folded ? '1' : '0')
+  } catch {}
+  refresh()
+})
+
+// The request for Claude, typed in the composer (app.js, anim:compose), not sent.
+askBtn.addEventListener('click', () => {
+  const text = `Ajoute des réglages (le plus possible : textes, couleurs, durées, vitesse, options) à l'animation @animations/${state().name}/index.html, avec register({ params, build }).`
+  document.dispatchEvent(new CustomEvent('anim:compose', { detail: { text } }))
 })
 
 resetBtn.addEventListener('click', () => {

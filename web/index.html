@@ -74,7 +74,6 @@
         <button id="panel-back" class="only-narrow" type="button">‹ Chat</button>
         <nav class="tabs" role="tablist">
           <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
-          <button role="tab" aria-selected="false" data-tab="params">Réglages</button>
           <button role="tab" aria-selected="true" data-tab="gallery">Galerie</button>
           <button role="tab" aria-selected="false" data-tab="files" class="extra" hidden>Fichiers</button>
           <button role="tab" aria-selected="false" data-tab="videos" class="extra" hidden>Vidéos</button>
@@ -121,7 +120,7 @@
               <button type="button" data-bg="checker" aria-pressed="true">Damier</button>
               <button type="button" data-bg="black" aria-pressed="false">Noir</button>
               <button type="button" data-bg="green" aria-pressed="false">Vert</button>
-              <select id="preview-reference" aria-label="Vidéo de référence"><option value="">Vidéo…</option></select>
+              <select id="preview-reference" aria-label="Fond vidéo : une vidéo de work/reference/ jouée derrière l'animation" title="Joue une vidéo de work/reference/ derrière l'animation, pour la juger sur les vraies images"><option value="">Fond vidéo…</option></select>
             </span>
             <span class="seg" role="group" aria-label="Format">
               <button type="button" data-aspect="16/9" aria-pressed="true">16:9</button>
@@ -129,6 +128,8 @@
               <button type="button" data-aspect="1/1" aria-pressed="false">1:1</button>
             </span>
           </div>
+          <div class="preview-body">
+          <div class="preview-main">
           <div class="preview-area">
             <div id="preview-stage" class="stage" data-bg="checker">
               <video id="preview-video" muted loop playsinline hidden></video>
@@ -141,24 +142,34 @@
               <option value="mp4">MP4 (H.264)</option>
               <option value="webm">WebM (VP9 + transparence)</option>
             </select>
-            <button id="export-start" type="button" class="primary">Exporter la vidéo</button>
+            <span class="split">
+              <button id="export-start" type="button" class="primary" title="Encode la vidéo et l'enregistre dans /work/exports/">Exporter</button>
+              <button id="export-more" type="button" class="primary more" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu" aria-label="Autres façons d'exporter" title="Autres façons d'exporter"><svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+              <span id="export-menu" class="pop-menu" role="menu" hidden>
+                <button id="export-download-now" type="button" role="menuitem">Exporter et télécharger</button>
+              </span>
+            </span>
             <progress id="export-progress" max="1" value="0" hidden></progress>
             <span id="export-status" class="muted small" aria-live="polite"></span>
             <button id="export-cancel" type="button" hidden>Annuler</button>
-            <a id="export-download" class="button" hidden>Télécharger</a>
-            <button id="export-save" type="button" hidden>Enregistrer dans /work</button>
+            <a id="export-download" class="link" hidden>Télécharger</a>
+            <button id="preview-mention" type="button" title="Cite cette animation dans le message">Ajouter au prompt</button>
           </div>
-        </section>
-        <section data-panel="params" class="params" hidden>
-          <div class="params-bar">
-            <span id="params-name" class="params-name"></span>
-            <span id="params-state" class="muted small" aria-live="polite"></span>
-            <span class="spacer"></span>
-            <button id="params-reset" type="button">Revenir aux valeurs par défaut</button>
-            <button id="params-save" type="button" class="primary">Enregistrer</button>
           </div>
-          <p id="params-empty" class="params-empty muted"></p>
-          <form id="params-form" class="params-form"></form>
+          <section id="params" class="params" aria-label="Réglages de l'animation">
+            <div class="params-bar">
+              <button id="params-fold" class="params-fold" type="button" aria-expanded="true" aria-controls="params-body"><svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Réglages</button>
+              <span id="params-state" class="muted small" aria-live="polite"></span>
+              <button id="params-ask" type="button" class="link" hidden>Demander à Claude d'ajouter des réglages</button>
+              <span class="spacer"></span>
+              <button id="params-reset" type="button">Valeurs par défaut</button>
+              <button id="params-save" type="button" class="primary">Enregistrer</button>
+            </div>
+            <div id="params-body" class="params-body">
+              <form id="params-form" class="params-form"></form>
+            </div>
+          </section>
+          </div>
         </section>
         <section data-panel="terminal" class="terminal" hidden>
           <div class="term-bar">

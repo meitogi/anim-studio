@@ -1,7 +1,7 @@
 /* Terminal tab. */
 .terminal { display: flex; flex-direction: column; min-height: 0; }
 .terminal[hidden] { display: none; }
-.term-bar { display: flex; align-items: center; gap: .5rem; padding: .55rem .75rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.term-bar { display: flex; align-items: center; gap: .4rem; padding: .35rem .6rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .term-notoken { margin: .75rem; color: var(--warn); }
 .term { flex: 1; min-height: 0; padding: .4rem; background: #000; }
 .term .xterm { height: 100%; }
