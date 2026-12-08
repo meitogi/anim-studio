@@ -46,7 +46,7 @@ Plan prêt : [<sujet>](/videos/<sujet>/PLAN.md)
 ├── animations/<name>/         one folder per animation
 │   ├── index.html             the animation (one <canvas>)
 │   ├── meta.json              { "duration", "fps", "width", "height" }
-│   ├── params.json            the saved settings (the Réglages tab writes it)
+│   ├── params.json            the saved settings (the Réglages section of Aperçu writes it)
 │   ├── CREDITS.md             every external asset, font, source, figure
 │   └── assets/                its images, models, data
 ├── videos/<topic>/PLAN.md     video plans (skill planifier-video)
@@ -74,7 +74,7 @@ register({ params, build, duration, fps, width, height, background })
 ```
 
 - `params` : the animation's **settings**, which the person changes live
-  in the **Réglages** tab and saves (below) — an object keyed by id :
+  in the **Réglages** section of Aperçu and saves (below) — an object keyed by id :
   `{ type, label, value, min, max, step, options, group }`, `type` one of
   `text`, `number`, `range` (a slider : give `min`, `max`, `step`),
   `color` (`#rrggbb`), `select` (`options` : `[{ value, label }]`) and

@@ -166,7 +166,7 @@ test('an existing /work from the previous image gets this image\'s runtime, guid
 			assert.equal(read(f.work, rel), read(real, rel))
 		}
 		assert.equal(read(f.work, 'anim-runtime.js'), read(real, 'anim-runtime.js'))
-		assert.match(read(f.work, 'anim-runtime.js'), /^\/\/ anim-runtime 2\n/)
+		assert.match(read(f.work, 'anim-runtime.js'), /^\/\/ anim-runtime 3\n/)
 		assert.match(read(f.work, 'CLAUDE.md'), /register\(\{ params, build/)
 		assert.match(read(f.work, '.claude/skills/motion-design/recipes.md'), /register\(\{ params, build/)
 		assert.equal(read(f.work, 'animations/exemple/index.html'), 'the sample as Claude changed it', 'the sample is copied once, never replaced')

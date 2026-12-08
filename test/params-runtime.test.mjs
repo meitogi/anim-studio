@@ -205,3 +205,24 @@ test('messages before the first build are not answered', async () => {
 	const { ctx } = builtCtx({})
 	assert.equal(await handleMessage({ type: 'anim:info' }, ctx), null)
 })
+
+test('seek lets a GSAP timeline run its onUpdate (GSAP suppresses events unless the 2nd argument is false)', async () => {
+	let drawnAt = null
+	// No richer than GSAP : seek(t, suppressEvents = true) runs onUpdate only when suppressEvents is false.
+	const timeline = {
+		t: 0,
+		pause() {},
+		play() {},
+		seek(t, suppressEvents = true) {
+			this.t = t
+			if (suppressEvents === false) drawnAt = t
+		},
+	}
+	const ctx = { timeline, info: { duration: 8 }, nextFrame: async () => {}, capture: async () => 'bitmap' }
+	const reply = await handleMessage({ type: 'anim:seek', t: 4, id: 1 }, ctx)
+	assert.equal(reply.type, 'anim:frame')
+	assert.equal(drawnAt, 4, 'the frame at 4 s was drawn before capture')
+	drawnAt = null
+	await handleMessage({ type: 'anim:play', t: 2 }, ctx)
+	assert.equal(drawnAt, 2)
+})

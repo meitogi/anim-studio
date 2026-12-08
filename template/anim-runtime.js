@@ -1,4 +1,4 @@
-// anim-runtime 2
+// anim-runtime 3
 // The bridge between an animation and the anim-studio page. The number on the
 // first line is this file's version : anim-studio replaces /work/anim-runtime.js
 // when the copy in its image has a higher one. Do not edit this copy.
@@ -170,7 +170,7 @@ export async function applyValues(ctx, raw) {
 	ctx.values = values
 	ctx.t = Math.min(t, ctx.info.duration)
 	timeline.pause()
-	timeline.seek(ctx.t)
+	timeline.seek(ctx.t, false)
 	if (playing) timeline.play()
 	ctx.playing = playing
 }
@@ -190,7 +190,7 @@ export async function handleMessage(msg, ctx) {
 		case 'anim:seek': {
 			const t = Math.min(Math.max(Number(msg.t) || 0, 0), info.duration)
 			timeline.pause()
-			timeline.seek(t)
+			timeline.seek(t, false)
 			ctx.playing = false
 			ctx.t = t
 			await ctx.nextFrame()
@@ -204,7 +204,7 @@ export async function handleMessage(msg, ctx) {
 		case 'anim:play':
 			if (msg.t !== undefined) {
 				ctx.t = Math.min(Math.max(Number(msg.t) || 0, 0), info.duration)
-				timeline.seek(ctx.t)
+				timeline.seek(ctx.t, false)
 			}
 			timeline.play()
 			ctx.playing = true
@@ -314,7 +314,7 @@ export function register(options) {
 		const announce = msg => window.parent !== window && window.parent.postMessage(msg, '*')
 		if (new URLSearchParams(location.search).has('thumb')) {
 			timeline.pause()
-			timeline.seek(info.duration / 2)
+			timeline.seek(info.duration / 2, false)
 			ctx.playing = false
 		}
 		announce(infoMessage('anim:ready', ctx))
