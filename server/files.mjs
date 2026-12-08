@@ -1,4 +1,5 @@
-// The Files API : browse, download, zip and upload inside /work, nothing else.
+// The Files API : browse, download, zip, upload and delete inside /work,
+// nothing else.
 //
 // Every path comes from the page as a path relative to /work. It is resolved
 // twice : lexically (no `..` or absolute path out of /work), then with
@@ -9,8 +10,8 @@
 // Origin checks are done by the caller (server.mjs) for every /api request.
 
 import { createWriteStream } from 'node:fs'
-import { realpath, readdir, stat, lstat, rename, unlink, mkdir, open, readlink } from 'node:fs/promises'
-import { join, resolve, sep, basename, extname } from 'node:path'
+import { realpath, readdir, stat, lstat, rename, unlink, mkdir, open, readlink, rm } from 'node:fs/promises'
+import { join, resolve, sep, basename, dirname, extname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Transform } from 'node:stream'
 import { once } from 'node:events'
@@ -110,7 +111,9 @@ async function list(work, dir) {
 			continue
 		}
 		const kind = st.isDirectory() ? 'dir' : st.isFile() ? 'file' : 'other'
-		entries.push({ name: d.name, kind, size: kind === 'file' ? st.size : null, mtime: st.mtimeMs })
+		// What DELETE would accept (a link is removed as a link, so judged as one).
+		const deletable = deleteRefusal(rel ? `${rel}/${d.name}` : d.name, d.isDirectory()) === ''
+		entries.push({ name: d.name, kind, size: kind === 'file' ? st.size : null, mtime: st.mtimeMs, deletable })
 	}
 	entries.sort((a, b) => (a.kind === 'dir') !== (b.kind === 'dir') ? (a.kind === 'dir' ? -1 : 1) : a.name.localeCompare(b.name))
 	return { dir: rel, entries }
@@ -409,6 +412,55 @@ async function upload(work, req, res, url) {
 	json(res, 201, { path: target.slice((await workRoot(work)).length + 1), size })
 }
 
+// ── delete ──────────────────────────────────────────────────────────────
+
+/** Folders whose sub-folders the page may delete (an animation, an export…). */
+const DELETABLE_DIRS = { animations: true, uploads: true, exports: true, reference: true, videos: true }
+/** What Claude's environment needs : never deleted from the page. */
+const KEPT_ANYWHERE = { '.claude': true, node_modules: true, 'CLAUDE.md': true }
+const KEPT_AT_TOP = /^(package.*\.json|anim-runtime\.js)$/
+
+/** Why `rel` (a /work-relative path, '' = /work) may not be deleted, or ''. */
+export function deleteRefusal(rel, isDir) {
+	if (rel === '') return 'Le dossier work lui-même ne se supprime pas.'
+	const parts = rel.split('/')
+	for (const part of parts) if (KEPT_ANYWHERE[part]) return `« ${part} » sert à Claude : il ne se supprime pas d'ici.`
+	if (parts.length === 1 && KEPT_AT_TOP.test(rel)) return `« ${rel} » sert à Claude : il ne se supprime pas d'ici.`
+	if (isDir && !(parts.length >= 2 && DELETABLE_DIRS[parts[0]])) {
+		return 'Seuls les dossiers rangés dans animations, uploads, exports, reference ou videos se suppriment.'
+	}
+	return ''
+}
+
+/**
+ * Deletes one entry. The entry itself is what is deleted : a symlink is
+ * removed as a link, never followed ; its parent must really be in /work.
+ */
+async function remove(work, req, res, url) {
+	const rel = url.searchParams.get('path') ?? ''
+	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\')) throw new HttpError(400, 'bad-path')
+	const base = await workRoot(work)
+	const lexical = resolve(base, rel)
+	if (!isInside(base, lexical)) throw new HttpError(403, 'outside-work')
+	let target = base
+	if (lexical !== base) {
+		const { real: parent } = await resolveInside(work, dirname(lexical).slice(base.length + 1))
+		target = join(parent, basename(lexical))
+	}
+	let st
+	try {
+		st = await lstat(target)
+	} catch {
+		throw new HttpError(404, 'not-found')
+	}
+	const relReal = target === base ? '' : target.slice(base.length + 1)
+	const refusal = deleteRefusal(relReal, st.isDirectory())
+	if (refusal) throw new HttpError(403, 'protected', refusal)
+	if (st.isDirectory()) await rm(target, { recursive: true })
+	else await unlink(target)
+	json(res, 200, { deleted: relReal })
+}
+
 // ── dispatch ────────────────────────────────────────────────────────────
 
 const ROUTES = {
@@ -417,6 +469,7 @@ const ROUTES = {
 	'HEAD /api/files/raw': raw,
 	'GET /api/files/zip': (work, req, res, url) => zip(work, res, url),
 	'POST /api/files/upload': upload,
+	'DELETE /api/files': remove,
 }
 
 /** The request handler : true when the request was a Files API route. */
