@@ -45,7 +45,9 @@ test('fresh /work : template files, package.json + lock, the toolkit with its .b
 		assert.equal(read(f.work, 'package.json'), read(f.toolkit, 'package.json'))
 		assert.equal(read(f.work, 'node_modules/gsap/package.json'), '{"version":"3.15.1"}')
 		assert.equal(readlinkSync(join(f.work, 'node_modules/.bin/vite')), '../vite/bin/vite.js', 'relative link kept as is')
-		for (const rel of ['examples', 'toolkit', 'anim-runtime.js', 'animations']) assert.equal(existsSync(join(f.work, rel)), false, `${rel} is not copied`)
+		for (const rel of ['examples', 'toolkit']) assert.equal(existsSync(join(f.work, rel)), false, `${rel} is not copied`)
+		assert.equal(read(f.work, 'anim-runtime.js'), '// anim-runtime 1', 'the runtime comes through the gallery step')
+		assert.equal(read(f.work, 'animations/exemple/index.html'), '<canvas>', 'the sample comes through the gallery step')
 
 		const second = await f.run()
 		assert.deepEqual(second, { files: [], toolkit: false })

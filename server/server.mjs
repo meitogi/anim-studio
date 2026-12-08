@@ -113,7 +113,7 @@ export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), 
 		writeFileSync(stampPath, JSON.stringify({ files: stamp }, null, '\t'))
 		log(`bootstrap : ${files.length} file(s) written in ${work} (${files.join(', ')})`)
 	}
-	bootstrapGallery(work, ROOT)
+	bootstrapGallery(work, dirname(template))
 	if (!hasToolkit) return Promise.resolve({ files, toolkit: false })
 	return copyToolkit(work, toolkit, log).then(copied => ({ files, toolkit: copied }))
 }
