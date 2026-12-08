@@ -20,6 +20,17 @@ const HERE = dirname(fileURLToPath(import.meta.url))
 
 export const PORTS = { page: 26300, preview: 26301, admin: 26302, proxy: 3128 }
 
+// The repo's package.json sits one level up, in the repo as in the image
+// (/opt/package.json, baked by gateway/Dockerfile) : the page compares it
+// with the app's own to spot two containers from different releases.
+export const VERSION = (() => {
+	try {
+		return JSON.parse(readFileSync(join(HERE, '..', 'package.json'), 'utf8')).version || null
+	} catch {
+		return null
+	}
+})()
+
 // ── allowlist ───────────────────────────────────────────────────────────
 
 /** `host # reason` lines → lower-case host names ; comments and blanks dropped. */
@@ -267,6 +278,10 @@ export function createReverseProxy({ appHost, appPort, state }) {
 		if (state && req.method === 'GET' && req.url === '/_gateway/status') {
 			res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
 			return res.end(JSON.stringify({ refusals: state.pendingRefusals().length }))
+		}
+		if (state && req.method === 'GET' && req.url === '/_gateway/version') {
+			res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
+			return res.end(JSON.stringify({ version: VERSION }))
 		}
 		const upstream = http.request(
 			{ host: appHost, port: appPort, method: req.method, path: req.url, headers: req.headers },
