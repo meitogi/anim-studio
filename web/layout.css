@@ -89,8 +89,12 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
 /* ── narrow window : drawer for the rail, sheet for the panel ── */
 @media (max-width: 820px) {
   .only-narrow { display: inline-block; }
-  .top { gap: .35rem; padding: .3rem .5rem; flex-wrap: nowrap; }
-  .top .brand { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
+  /* min-width 0 : as a grid item the header would otherwise widen the page
+     to its min-content (brand + buttons + badge, ≈ 423 px since « Exports »). */
+  .top { gap: .35rem; padding: .3rem .5rem; flex-wrap: nowrap; min-width: 0; }
+  /* flex-basis 0 : the brand takes only the space left, so the header's
+     buttons and the token badge never get pushed off a 400 px screen. */
+  .top .brand { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin: 0; }
   .top > button { flex: none; padding-inline: .5rem; }
   .top .badge { flex: 0 1 auto; min-width: 0; padding-inline: .55rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .top .brand #version { display: none; }
