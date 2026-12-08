@@ -1,7 +1,8 @@
 // anim-studio page — no framework. The token is sent once to the server and
 // never kept here : not in a variable, not in storage.
 
-import { parseMessage } from './messages.js'
+import { markdown, parseMessage } from './messages.js'
+import { copyIcon, copyOnClick } from './copy.js'
 import { resultCard } from './layout.js'
 
 const $ = id => document.getElementById(id)
@@ -201,6 +202,7 @@ $('new-session').addEventListener('click', () => send({ type: 'new' }))
 
 const messages = $('messages')
 let bubble = null
+let bubbleText = ''
 let stopping = false
 const cards = {}
 
@@ -212,24 +214,93 @@ function add(node) {
 }
 const system = (text, cls = 'system') => add(el('div', `msg ${cls}`, text))
 
-/** Claude's text, with « Animation prête » / « Plan prêt » lines as cards. */
-function renderAssistant(node) {
-  const parts = parseMessage(node.textContent)
-  if (!parts.some(p => p.type !== 'text')) return node
-  node.replaceChildren()
-  for (const p of parts) node.append(p.type === 'text' ? el('div', 'msg-text', p.text) : resultCard(p))
+function mdInline(parent, nodes) {
+  for (const n of nodes) {
+    const type = n.type
+    if (type === 'text') parent.append(n.text)
+    else if (type === 'code') parent.append(copyOnClick(el('code', '', n.text)))
+    else {
+      // A link is its label, URL in the tooltip : nothing here navigates.
+      const node = el(type === 'link' ? 'span' : type, type === 'link' ? 'md-link' : '')
+      if (type === 'link') node.title = n.url
+      parent.append(mdInline(node, n.children))
+    }
+  }
+  return parent
+}
+
+function mdList(list) {
+  const node = el(list.ordered ? 'ol' : 'ul')
+  if (list.ordered && list.start !== 1) node.start = list.start
+  for (const item of list.items) {
+    const li = mdInline(el('li'), item.inline)
+    if (item.sub) li.append(mdList(item.sub))
+    node.append(li)
+  }
   return node
 }
 
-/** Ends the streamed bubble : its finished text gets its cards. */
+function mdRow(cells, tag, align) {
+  const tr = el('tr')
+  const n = cells.length
+  for (let i = 0; i < n; i++) {
+    const cell = mdInline(el(tag), cells[i])
+    if (align[i]) cell.style.textAlign = align[i]
+    tr.append(cell)
+  }
+  return tr
+}
+
+/** Markdown blocks as DOM nodes : createElement + text only, the message never becomes HTML. */
+function mdBlocks(parent, blocks) {
+  for (const b of blocks) {
+    const type = b.type
+    if (type === 'paragraph') parent.append(mdInline(el('p'), b.inline))
+    else if (type === 'heading') parent.append(mdInline(el(`h${b.level}`), b.inline))
+    else if (type === 'rule') parent.append(el('hr'))
+    else if (type === 'quote') parent.append(mdBlocks(el('blockquote'), b.blocks))
+    else if (type === 'list') parent.append(mdList(b))
+    else if (type === 'code') {
+      const box = el('div', 'md-code copy-box')
+      const pre = el('pre')
+      pre.append(el('code', b.lang && `language-${b.lang}`, b.text))
+      box.append(pre, copyIcon(b.text))
+      parent.append(box)
+    } else if (type === 'table') {
+      const box = el('div', 'md-table')
+      const table = el('table')
+      const head = el('thead')
+      head.append(mdRow(b.head, 'th', b.align))
+      const body = el('tbody')
+      for (const row of b.rows) body.append(mdRow(row, 'td', b.align))
+      table.append(head, body)
+      box.append(table)
+      parent.append(box)
+    }
+  }
+  return parent
+}
+
+/** Claude's text as Markdown, with « Animation prête » / « Plan prêt » lines as cards. */
+function renderAssistant(node, text) {
+  node.replaceChildren()
+  for (const p of parseMessage(text)) node.append(p.type === 'text' ? mdBlocks(el('div', 'md'), markdown(p.text)) : resultCard(p))
+  return node
+}
+
+/** Ends the streamed bubble : the next text opens a new one. */
 function endBubble() {
-  if (bubble) renderAssistant(bubble)
   bubble = null
 }
 
+/** Streams into the bubble : the whole text so far is rendered again on each delta. */
 function appendText(text) {
-  if (!bubble) bubble = add(el('div', 'msg assistant', ''))
-  bubble.textContent += text
+  if (!bubble) {
+    bubble = add(el('div', 'msg assistant'))
+    bubbleText = ''
+  }
+  bubbleText += text
+  renderAssistant(bubble, bubbleText)
   messages.scrollTop = messages.scrollHeight
 }
 
@@ -397,7 +468,7 @@ const on = {
     bubble = null
     for (const h of m.messages) {
       const node = add(el('div', `msg ${h.role}`, h.text))
-      if (h.role === 'assistant') renderAssistant(node)
+      if (h.role === 'assistant') renderAssistant(node, h.text)
     }
     system('Session reprise : la suite de la conversation continue ici.')
   },
