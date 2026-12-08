@@ -1,0 +1,437 @@
+// The Files API : browse, download, zip and upload inside /work, nothing else.
+//
+// Every path comes from the page as a path relative to /work. It is resolved
+// twice : lexically (no `..` or absolute path out of /work), then with
+// realpath (no symlink out of /work). A file that is read is checked a third
+// time on its open descriptor (/proc/self/fd), so swapping a checked path
+// for a symlink between the check and the read reads nothing outside.
+//
+// Origin checks are done by the caller (server.mjs) for every /api request.
+
+import { createWriteStream } from 'node:fs'
+import { realpath, readdir, stat, lstat, rename, unlink, mkdir, open, readlink } from 'node:fs/promises'
+import { join, resolve, sep, basename, extname } from 'node:path'
+import { pipeline } from 'node:stream/promises'
+import { Transform } from 'node:stream'
+import { once } from 'node:events'
+import { crc32 } from 'node:zlib'
+import { randomBytes } from 'node:crypto'
+
+export const MAX_UPLOAD = 4 * 1024 ** 3
+/** The one folder an upload may create : where chat drops land. */
+const UPLOADS = 'uploads'
+
+const ZIP_MAX = 0xffffffff
+const ZIP_MAX_ENTRIES = 0xffff
+
+const JSON_HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+// A file from /work is never run as a page on the page's origin : HTML, JS
+// and SVG opened directly are inert (sandbox, no script).
+const RAW_HEADERS = {
+	'content-security-policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+	'x-content-type-options': 'nosniff',
+	'cache-control': 'no-store',
+	'referrer-policy': 'no-referrer',
+}
+const TEXT = 'text/plain; charset=utf-8'
+const TYPES = {
+	'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
+	'.avif': 'image/avif', '.svg': 'image/svg+xml',
+	'.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.ogv': 'video/ogg',
+	'.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4',
+	'.txt': TEXT, '.md': TEXT, '.json': TEXT, '.csv': TEXT, '.html': TEXT, '.css': TEXT, '.js': TEXT, '.mjs': TEXT,
+	'.ts': TEXT, '.yaml': TEXT, '.yml': TEXT, '.log': TEXT, '.srt': TEXT, '.vtt': TEXT,
+}
+
+class HttpError extends Error {
+	constructor(status, code, message) {
+		super(message || code)
+		this.status = status
+		this.code = code
+	}
+}
+
+function json(res, status, body) {
+	res.writeHead(status, JSON_HEADERS)
+	res.end(JSON.stringify(body))
+}
+
+const isInside = (base, p) => p === base || p.startsWith(base + sep)
+
+async function workRoot(work) {
+	return realpath(work)
+}
+
+/** Resolves a /work-relative path to its real path, refused outside /work. */
+export async function resolveInside(work, rel) {
+	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\')) {
+		throw new HttpError(400, 'bad-path')
+	}
+	const base = await workRoot(work)
+	const lexical = resolve(base, rel)
+	if (!isInside(base, lexical)) throw new HttpError(403, 'outside-work')
+	let real
+	try {
+		real = await realpath(lexical)
+	} catch (e) {
+		if (e.code === 'ENOENT' || e.code === 'ENOTDIR') throw new HttpError(404, 'not-found')
+		throw e
+	}
+	if (!isInside(base, real)) throw new HttpError(403, 'outside-work')
+	return { base, real, rel: real === base ? '' : real.slice(base.length + 1) }
+}
+
+/** Opens a file for reading and checks what was really opened. */
+async function openInside(base, real) {
+	const fh = await open(real, 'r')
+	try {
+		const opened = await readlink(`/proc/self/fd/${fh.fd}`)
+		if (!isInside(base, opened)) throw new HttpError(403, 'outside-work')
+		return fh
+	} catch (e) {
+		await fh.close()
+		throw e
+	}
+}
+
+// ── list ────────────────────────────────────────────────────────────────
+
+async function list(work, dir) {
+	const { base, real, rel } = await resolveInside(work, dir)
+	const entries = []
+	for (const d of await readdir(real, { withFileTypes: true })) {
+		const abs = join(real, d.name)
+		let st
+		try {
+			// A symlink is listed as what it points to, and only if that is in /work.
+			if (d.isSymbolicLink() && !isInside(base, await realpath(abs))) continue
+			st = await stat(abs)
+		} catch {
+			continue
+		}
+		const kind = st.isDirectory() ? 'dir' : st.isFile() ? 'file' : 'other'
+		entries.push({ name: d.name, kind, size: kind === 'file' ? st.size : null, mtime: st.mtimeMs })
+	}
+	entries.sort((a, b) => (a.kind === 'dir') !== (b.kind === 'dir') ? (a.kind === 'dir' ? -1 : 1) : a.name.localeCompare(b.name))
+	return { dir: rel, entries }
+}
+
+// ── raw (download, preview, video ranges) ───────────────────────────────
+
+function disposition(type, name) {
+	const ascii = name.replace(/[^\x20-\x7e]|["\\]/g, '_')
+	return `${type}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(name)}`
+}
+
+/** [start, end] inclusive, null for no range, false for an unsatisfiable one. */
+export function parseRange(header, size) {
+	if (!header) return null
+	const m = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+	if (!m || (m[1] === '' && m[2] === '')) return false
+	let start, end
+	if (m[1] === '') {
+		const n = Number(m[2])
+		if (n === 0) return false
+		start = Math.max(0, size - n)
+		end = size - 1
+	} else {
+		start = Number(m[1])
+		end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1)
+	}
+	if (start > end || start >= size) return false
+	return [start, end]
+}
+
+async function raw(work, req, res, url) {
+	const { base, real } = await resolveInside(work, url.searchParams.get('path') ?? '')
+	const fh = await openInside(base, real)
+	let st
+	try {
+		st = await fh.stat()
+		if (!st.isFile()) throw new HttpError(400, 'not-a-file')
+	} catch (e) {
+		await fh.close()
+		throw e
+	}
+	const size = st.size
+	const name = basename(real)
+	const download = url.searchParams.get('download') === '1'
+	const headers = {
+		...RAW_HEADERS,
+		'content-type': download ? 'application/octet-stream' : TYPES[extname(name).toLowerCase()] || 'application/octet-stream',
+		'content-disposition': disposition(download ? 'attachment' : 'inline', name),
+		'accept-ranges': 'bytes',
+		'last-modified': st.mtime.toUTCString(),
+	}
+	const range = parseRange(req.headers.range, size)
+	if (range === false) {
+		await fh.close()
+		res.writeHead(416, { ...headers, 'content-range': `bytes */${size}` })
+		return res.end()
+	}
+	const [start, end] = range || [0, size - 1]
+	headers['content-length'] = String(size === 0 ? 0 : end - start + 1)
+	if (range) headers['content-range'] = `bytes ${start}-${end}/${size}`
+	res.writeHead(range ? 206 : 200, headers)
+	if (req.method === 'HEAD' || size === 0) {
+		await fh.close()
+		return res.end()
+	}
+	await pipeline(fh.createReadStream({ start, end }), res).catch(() => {})
+}
+
+// ── zip (streamed, stored, no temp file) ────────────────────────────────
+
+/** Every file under `real`, symlinks followed only inside /work, each directory once. */
+async function walk(base, real, prefix) {
+	const files = []
+	const seen = {}
+	const visit = async (dir, at) => {
+		if (seen[dir]) return
+		seen[dir] = true
+		let names
+		try {
+			names = await readdir(dir)
+		} catch {
+			return
+		}
+		names.sort()
+		for (const name of names) {
+			let target, st
+			try {
+				target = await realpath(join(dir, name))
+				if (!isInside(base, target)) continue
+				st = await stat(target)
+			} catch {
+				continue
+			}
+			const path = `${at}${name}`
+			if (st.isDirectory()) await visit(target, `${path}/`)
+			else if (st.isFile()) files.push({ real: target, path, size: st.size, mtime: st.mtime })
+		}
+	}
+	await visit(real, prefix)
+	return files
+}
+
+function dosTime(d) {
+	const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)
+	const date = d.getFullYear() < 1980 ? (1 << 5) | 1 : ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
+	return { time, date }
+}
+
+// Bit 3 : sizes and CRC follow the data ; bit 11 : names are UTF-8.
+const ZIP_FLAGS = 0x0808
+
+function localHeader(name, t) {
+	const b = Buffer.alloc(30)
+	b.writeUInt32LE(0x04034b50, 0)
+	b.writeUInt16LE(20, 4)
+	b.writeUInt16LE(ZIP_FLAGS, 6)
+	b.writeUInt16LE(0, 8) // stored
+	b.writeUInt16LE(t.time, 10)
+	b.writeUInt16LE(t.date, 12)
+	// CRC and sizes are 0 here : they are in the data descriptor.
+	b.writeUInt16LE(name.length, 26)
+	return Buffer.concat([b, name])
+}
+
+function dataDescriptor(crc, size) {
+	const b = Buffer.alloc(16)
+	b.writeUInt32LE(0x08074b50, 0)
+	b.writeUInt32LE(crc, 4)
+	b.writeUInt32LE(size, 8)
+	b.writeUInt32LE(size, 12)
+	return b
+}
+
+function centralHeader(e) {
+	const b = Buffer.alloc(46)
+	b.writeUInt32LE(0x02014b50, 0)
+	// Made by : Unix, so extractors take the names as they are (UTF-8, bit 11)
+	// rather than converting them from the DOS code page.
+	b.writeUInt16LE((3 << 8) | 20, 4)
+	b.writeUInt16LE(20, 6)
+	b.writeUInt16LE(ZIP_FLAGS, 8)
+	b.writeUInt16LE(0, 10)
+	b.writeUInt16LE(e.t.time, 12)
+	b.writeUInt16LE(e.t.date, 14)
+	b.writeUInt32LE(e.crc, 16)
+	b.writeUInt32LE(e.size, 20)
+	b.writeUInt32LE(e.size, 24)
+	b.writeUInt16LE(e.name.length, 28)
+	b.writeUInt32LE((0o100644 << 16) >>> 0, 38) // regular file, rw-r--r--
+	b.writeUInt32LE(e.offset, 42)
+	return Buffer.concat([b, e.name])
+}
+
+function endRecord(count, cdSize, cdOffset) {
+	const b = Buffer.alloc(22)
+	b.writeUInt32LE(0x06054b50, 0)
+	b.writeUInt16LE(count, 8)
+	b.writeUInt16LE(count, 10)
+	b.writeUInt32LE(cdSize, 12)
+	b.writeUInt32LE(cdOffset, 16)
+	return b
+}
+
+/** The zip's exact size for these files, to refuse what a plain zip cannot hold. */
+function zipSize(files) {
+	let total = 22
+	for (const f of files) total += 30 + 16 + 46 + 2 * Buffer.byteLength(f.path) + f.size
+	return total
+}
+
+export const TOO_BIG =
+	'Ce dossier est trop gros pour un zip (plus de 4 Go ou plus de 65 535 fichiers). Télécharge les fichiers un par un, ou zippe un sous-dossier.'
+
+async function zip(work, res, url) {
+	const { base, real, rel } = await resolveInside(work, url.searchParams.get('dir') ?? '')
+	if (!(await stat(real)).isDirectory()) throw new HttpError(400, 'not-a-dir')
+	const top = rel === '' ? 'work' : basename(real)
+	const files = await walk(base, real, `${top}/`)
+	if (files.length > ZIP_MAX_ENTRIES || zipSize(files) > ZIP_MAX) throw new HttpError(413, 'too-large', TOO_BIG)
+	if (url.searchParams.get('check') === '1') return json(res, 200, { files: files.length, bytes: zipSize(files) })
+
+	res.writeHead(200, {
+		'content-type': 'application/zip',
+		'content-disposition': disposition('attachment', `${top}.zip`),
+		'cache-control': 'no-store',
+		'x-content-type-options': 'nosniff',
+	})
+	let offset = 0
+	const write = async buf => {
+		offset += buf.length
+		if (!res.write(buf)) await once(res, 'drain')
+	}
+	const central = []
+	for (const f of files) {
+		if (res.destroyed) return
+		let fh
+		try {
+			fh = await openInside(base, f.real)
+		} catch {
+			continue // gone or swapped since the walk : left out
+		}
+		const name = Buffer.from(f.path)
+		const t = dosTime(f.mtime)
+		const entry = { name, t, offset, crc: 0, size: 0 }
+		try {
+			await write(localHeader(name, t))
+			for await (const chunk of fh.createReadStream()) {
+				entry.crc = crc32(chunk, entry.crc)
+				entry.size += chunk.length
+				await write(chunk)
+			}
+		} finally {
+			await fh.close().catch(() => {})
+		}
+		await write(dataDescriptor(entry.crc, entry.size))
+		central.push(entry)
+	}
+	const cdOffset = offset
+	for (const e of central) await write(centralHeader(e))
+	// A file that grew past the limit during the walk : a broken download beats a wrong zip.
+	if (offset > ZIP_MAX) return res.destroy()
+	res.end(endRecord(central.length, offset - cdOffset, cdOffset))
+}
+
+// ── upload (streamed to a temp name, then renamed) ──────────────────────
+
+function validName(name) {
+	return typeof name === 'string' && name !== '.' && name !== '..' && Buffer.byteLength(name) <= 255 && /^[^/\\\0]+$/.test(name)
+}
+
+async function exists(p) {
+	try {
+		await lstat(p)
+		return true
+	} catch {
+		return false
+	}
+}
+
+/** The first of name, name-2, name-3… (before the extension) not taken in dir. */
+async function freeName(dir, name) {
+	const ext = extname(name)
+	const stem = ext && ext !== name ? name.slice(0, -ext.length) : name
+	for (let i = 1; i < 10_000; i++) {
+		const candidate = join(dir, i === 1 ? name : `${stem}-${i}${ext}`)
+		if (!(await exists(candidate))) return candidate
+	}
+	throw new HttpError(409, 'exists')
+}
+
+async function upload(work, req, res, url) {
+	const params = url.searchParams
+	const name = params.get('name')
+	const dir = params.get('dir') ?? ''
+	if (!validName(name)) throw new HttpError(400, 'bad-name')
+	const length = req.headers['content-length']
+	if (length !== undefined && Number(length) > MAX_UPLOAD) throw new HttpError(413, 'too-large', 'Un fichier envoyé fait au plus 4 Go.')
+	if (dir === UPLOADS) {
+		const base = await workRoot(work)
+		await mkdir(join(base, UPLOADS)).catch(e => {
+			if (e.code !== 'EEXIST') throw e
+		})
+	}
+	const { real } = await resolveInside(work, dir)
+	if (!(await stat(real)).isDirectory()) throw new HttpError(400, 'not-a-dir')
+	const overwrite = params.get('overwrite') === '1'
+	// unique=1 (chat drops) : a taken name becomes name-2.ext, name-3.ext…
+	const unique = params.get('unique') === '1'
+	let target = unique ? await freeName(real, name) : join(real, name)
+	if (await exists(target)) {
+		if (!overwrite) throw new HttpError(409, 'exists')
+		if ((await lstat(target)).isDirectory()) throw new HttpError(409, 'is-a-dir')
+	}
+	const tmp = join(real, `.upload-${randomBytes(8).toString('hex')}.part`)
+	let size = 0
+	const counter = new Transform({
+		transform(chunk, _, done) {
+			size += chunk.length
+			if (size > MAX_UPLOAD) return done(new HttpError(413, 'too-large', 'Un fichier envoyé fait au plus 4 Go.'))
+			done(null, chunk)
+		},
+	})
+	try {
+		await pipeline(req, counter, createWriteStream(tmp, { flags: 'wx' }))
+		if (!overwrite && (await exists(target))) {
+			if (!unique) throw new HttpError(409, 'exists')
+			target = await freeName(real, name)
+		}
+		await rename(tmp, target)
+	} catch (e) {
+		await unlink(tmp).catch(() => {})
+		if (req.destroyed && !(e instanceof HttpError)) return res.destroy()
+		throw e
+	}
+	json(res, 201, { path: target.slice((await workRoot(work)).length + 1), size })
+}
+
+// ── dispatch ────────────────────────────────────────────────────────────
+
+const ROUTES = {
+	'GET /api/files': (work, req, res, url) => list(work, url.searchParams.get('dir') ?? '').then(body => json(res, 200, body)),
+	'GET /api/files/raw': raw,
+	'HEAD /api/files/raw': raw,
+	'GET /api/files/zip': (work, req, res, url) => zip(work, res, url),
+	'POST /api/files/upload': upload,
+}
+
+/** The request handler : true when the request was a Files API route. */
+export function createFiles({ work = process.env.WORK_DIR || '/work', log = console.error } = {}) {
+	return (req, res, path) => {
+		const route = ROUTES[`${req.method} ${path}`]
+		if (!route) return false
+		const url = new URL(req.url, 'http://x')
+		route(work, req, res, url).catch(e => {
+			if (res.headersSent) return res.destroy()
+			if (e instanceof HttpError) return json(res, e.status, { error: e.code, message: e.message })
+			if (e.code === 'ENOENT') return json(res, 404, { error: 'not-found' })
+			log(`files: ${e.message}`)
+			json(res, 500, { error: 'failed' })
+		})
+		return true
+	}
+}

@@ -6,6 +6,13 @@
 <title>anim-studio</title>
 <link rel="stylesheet" href="/style.css">
 <script src="/app.js" type="module"></script>
+<link rel="stylesheet" href="/files.css">
+<script src="/files.js" type="module"></script>
+<link rel="stylesheet" href="/vendor/xterm.css">
+<link rel="stylesheet" href="/terminal.css">
+<script src="/terminal.js" type="module"></script>
+<link rel="stylesheet" href="/gallery.css">
+<script src="/gallery.js" type="module"></script>
 <link rel="stylesheet" href="/version.css">
 <script src="/version.js" type="module"></script>
 </head>
@@ -64,10 +71,78 @@
       <button role="tab" aria-selected="false" data-tab="terminal">Terminal</button>
     </nav>
     <div class="tab-panels">
-      <section data-panel="gallery" class="placeholder">Les animations créées par Claude apparaîtront ici.</section>
-      <section data-panel="files" class="placeholder" hidden>Les fichiers du dossier de travail apparaîtront ici.</section>
-      <section data-panel="preview" class="placeholder" hidden>L'aperçu d'une animation s'affichera ici.</section>
-      <section data-panel="terminal" class="placeholder" hidden>Le terminal Claude arrivera ici.</section>
+      <section data-panel="gallery" class="gallery">
+        <div class="gallery-head">
+          <span id="gallery-count" class="muted small"></span>
+          <button id="gallery-refresh" type="button">Actualiser</button>
+        </div>
+        <p id="gallery-empty" class="placeholder" hidden>Les animations créées par Claude apparaîtront ici.</p>
+        <ul id="gallery-list" class="gallery-list"></ul>
+      </section>
+      <section data-panel="files" class="files" hidden>
+        <div class="files-bar">
+          <nav id="files-crumbs" class="crumbs" aria-label="Dossier"></nav>
+          <span class="spacer"></span>
+          <button id="files-zip" type="button">Tout télécharger (.zip)</button>
+          <label class="button">Envoyer des fichiers<input id="files-pick" type="file" multiple hidden></label>
+        </div>
+        <p id="files-msg" class="files-msg" hidden></p>
+        <ul id="files-uploads" class="uploads"></ul>
+        <div class="files-body">
+          <ul id="files-list" class="files-list"></ul>
+          <div id="files-preview" class="files-preview"><p class="muted">Clique sur un fichier pour l'afficher ici. Glisse des fichiers sur cet onglet pour les envoyer dans le dossier ouvert.</p></div>
+        </div>
+        <div class="drop-hint">Dépose ici pour envoyer dans ce dossier</div>
+      </section>
+      <section data-panel="preview" class="preview" hidden>
+        <div class="preview-bar">
+          <select id="preview-select" aria-label="Animation"></select>
+          <button id="preview-replay" type="button">Rejouer</button>
+          <button id="preview-full" type="button">Plein écran</button>
+          <span id="preview-time" class="time muted small">–</span>
+          <span class="spacer"></span>
+          <span class="seg" role="group" aria-label="Fond">
+            <button type="button" data-bg="checker" aria-pressed="true">Damier</button>
+            <button type="button" data-bg="black" aria-pressed="false">Noir</button>
+            <button type="button" data-bg="green" aria-pressed="false">Vert</button>
+            <select id="preview-reference" aria-label="Vidéo de référence"><option value="">Vidéo…</option></select>
+          </span>
+          <span class="seg" role="group" aria-label="Format">
+            <button type="button" data-aspect="16/9" aria-pressed="true">16:9</button>
+            <button type="button" data-aspect="9/16" aria-pressed="false">9:16</button>
+            <button type="button" data-aspect="1/1" aria-pressed="false">1:1</button>
+          </span>
+        </div>
+        <div class="preview-area">
+          <div id="preview-stage" class="stage" data-bg="checker">
+            <video id="preview-video" muted loop playsinline hidden></video>
+            <iframe id="preview-frame" title="Aperçu" sandbox="allow-scripts allow-same-origin"></iframe>
+            <p id="preview-empty" class="stage-empty">Choisis une animation dans la galerie.</p>
+          </div>
+        </div>
+        <div class="export-bar">
+          <select id="export-format" aria-label="Format d'export">
+            <option value="mp4">MP4 (H.264)</option>
+            <option value="webm">WebM (VP9 + transparence)</option>
+          </select>
+          <button id="export-start" type="button" class="primary">Exporter la vidéo</button>
+          <progress id="export-progress" max="1" value="0" hidden></progress>
+          <span id="export-status" class="muted small" aria-live="polite"></span>
+          <button id="export-cancel" type="button" hidden>Annuler</button>
+          <a id="export-download" class="button" hidden>Télécharger</a>
+          <button id="export-save" type="button" hidden>Enregistrer dans /work</button>
+        </div>
+      </section>
+      <section data-panel="terminal" class="terminal" hidden>
+        <div class="term-bar">
+          <button id="term-new" type="button" class="primary">Lancer claude</button>
+          <button id="term-resume" type="button" title="La session choisie dans la liste à gauche">Reprendre la session choisie</button>
+          <button id="term-stop" type="button" hidden>Fermer le terminal</button>
+          <span id="term-state" class="muted small"></span>
+        </div>
+        <p id="term-notoken" class="term-notoken" hidden>Colle ton token d'abord (bouton « Pas de token » en haut à gauche) : le terminal lance <code>claude</code> avec ce token.</p>
+        <div id="term" class="term"></div>
+      </section>
     </div>
   </main>
 </div>

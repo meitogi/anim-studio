@@ -324,6 +324,7 @@ const on = {
     if (stopping) system('Interrompu.')
     else if (m.isError) system('Le tour s\'est terminé sur une erreur.', 'msg error')
     refreshSessions()
+    document.dispatchEvent(new Event('turn-end'))
   },
   reset() {
     messages.replaceChildren()
