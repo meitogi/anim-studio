@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Exemple</title>
+</head>
+<body>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+// The sample animation : a title card on a transparent background, drawn as a
+// pure function of time. Its tiny timeline has the seek / pause / play / time
+// methods the runtime needs ; a real animation would use a GSAP timeline.
+import { register } from '/anim-runtime.js'
+
+const DURATION = 2
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+const ease = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3)
+
+function draw(t) {
+  const W = canvas.width, H = canvas.height
+  g.clearRect(0, 0, W, H)
+  // A rounded band that slides in from the left.
+  const k = ease(t / 0.6)
+  g.globalAlpha = 0.85
+  g.fillStyle = '#1f6f5c'
+  g.beginPath()
+  g.roundRect(W * 0.1 - (1 - k) * W * 0.6, H * 0.62, W * 0.62, H * 0.2, 28)
+  g.fill()
+  g.globalAlpha = 1
+  // Its title fades in, then a dot travels along the band.
+  g.fillStyle = `rgba(255,255,255,${ease((t - 0.4) / 0.5)})`
+  g.font = '700 110px system-ui, sans-serif'
+  g.textBaseline = 'middle'
+  g.fillText('Nitrites', W * 0.14, H * 0.72)
+  const d = ease((t - 0.8) / 1.0)
+  g.fillStyle = '#f2b134'
+  g.beginPath()
+  g.arc(W * 0.14 + d * W * 0.52, H * 0.86, 22, 0, Math.PI * 2)
+  g.fill()
+}
+
+const timeline = {
+  t: 0, playing: true, last: 0,
+  time() { return this.t },
+  seek(t) { this.t = t; draw(t) },
+  pause() { this.playing = false },
+  play() { if (this.t >= DURATION) this.t = 0; this.playing = true; this.last = performance.now() },
+}
+function loop(now) {
+  if (timeline.playing) {
+    timeline.t = Math.min(timeline.t + (now - timeline.last) / 1000, DURATION)
+    draw(timeline.t)
+    if (timeline.t >= DURATION) timeline.playing = false
+  }
+  timeline.last = now
+  requestAnimationFrame(loop)
+}
+draw(0)
+requestAnimationFrame(now => { timeline.last = now; loop(now) })
+
+register({ timeline, duration: DURATION, fps: 30, width: 1920, height: 1080 })
+</script>
+</body>
+</html>
