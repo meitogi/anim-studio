@@ -86,6 +86,56 @@ function textOf(message) {
 	return text
 }
 
+/** The plan windows the page shows ; `overage` is spend, not a window. */
+const WINDOWS = { five_hour: true, seven_day: true, seven_day_opus: true, seven_day_sonnet: true }
+
+/**
+ * The windows a `rate_limit_event` knows, as { key: { percent, resetsAt (ms), status } }.
+ * The bundled CLI (2.1.337, measured against a mock API) sends every window
+ * it read from the response headers in `unifiedWindows` (utilization 0-1,
+ * resetsAt in seconds), a field sdk.d.ts does not declare ; without it, the
+ * declared fields name one window.
+ */
+export function windowsFromEvent(info) {
+	const out = {}
+	const window = (utilization, resetsAt, status) => ({ percent: Math.round(utilization * 100), resetsAt: resetsAt ? resetsAt * 1000 : null, status: status || 'allowed' })
+	const all = info?.unifiedWindows
+	if (all) {
+		for (const key in all) {
+			const w = all[key]
+			if (WINDOWS[key] && typeof w?.utilization === 'number') out[key] = window(w.utilization, w.resetsAt, w.status)
+		}
+		return out
+	}
+	const type = info?.rateLimitType
+	const utilization = info?.utilization
+	if (WINDOWS[type] && typeof utilization === 'number') out[type] = window(utilization, info.resetsAt, info.status)
+	return out
+}
+
+/** The windows `usage_EXPERIMENTAL…()` knows (utilization 0-100), or null when it has none. */
+export function windowsFromUsage(usage) {
+	const limits = usage?.rate_limits_available ? usage.rate_limits : null
+	if (!limits) return null
+	const out = {}
+	for (const key in WINDOWS) {
+		const w = limits[key]
+		const utilization = w?.utilization
+		if (typeof utilization !== 'number') continue
+		const resetsAt = w.resets_at
+		out[key] = { percent: Math.round(utilization), resetsAt: resetsAt ? Date.parse(resetsAt) : null, status: utilization >= 100 ? 'rejected' : 'allowed' }
+	}
+	return out
+}
+
+/** The prompt cache's lifetime in minutes, from a result's usage ; null when it does not say. */
+function cacheTtl(usage) {
+	const c = usage?.cache_creation
+	if (c?.ephemeral_1h_input_tokens > 0) return 60
+	if (c?.ephemeral_5m_input_tokens > 0) return 5
+	return null
+}
+
 export function createChat({ query, getSessionMessages, getToken, version, cwd = '/work', log = console.log }) {
 	const clients = []
 	const pending = {}
@@ -103,6 +153,12 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 	let taskKeys = {}
 	// « Nouvelle session » : the handoff turn's text, collected until its result.
 	let handoff = null
+	// The account's 5-hour and weekly windows : kept across sessions, in memory only.
+	let limits = null
+	// True once usage_EXPERIMENTAL…() has answered with the plan's windows.
+	let usageAnswered = false
+	// This session's last reply, for the cache timer ; ttl in minutes, null when unknown.
+	let cache = null
 
 	const send = (client, msg) => client.send(JSON.stringify(msg))
 	const broadcast = msg => {
@@ -154,6 +210,34 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 				broadcast(context)
 			})
 			.catch(e => log(`context: ${e.message}`))
+	}
+
+	function mergeLimits(windows) {
+		let changed = false
+		for (const key in windows) {
+			const w = windows[key]
+			const old = limits?.[key]
+			if (old && old.percent === w.percent && old.resetsAt === w.resetsAt && old.status === w.status) continue
+			limits = { ...limits, [key]: w }
+			changed = true
+		}
+		if (changed) broadcast(limitsMessage())
+	}
+	const limitsMessage = () => ({ type: 'limits', ...limits, source: usageAnswered ? 'usage' : 'headers' })
+
+	/** The claude.ai usage endpoint, through the CLI : null with a token that lacks user:profile. */
+	function refreshUsage() {
+		const current = q
+		if (!current?.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET) return
+		Promise.resolve()
+			.then(() => current.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }))
+			.then(u => {
+				const windows = windowsFromUsage(u)
+				if (!windows) return
+				usageAnswered = true
+				mergeLimits(windows)
+			})
+			.catch(e => log(`usage: ${e.message}`))
 	}
 
 	function onTask(m) {
@@ -212,6 +296,8 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			refreshContext()
 		} else if (m.type === 'system' && m.subtype?.startsWith('task_')) {
 			onTask(m)
+		} else if (m.type === 'rate_limit_event') {
+			mergeLimits(windowsFromEvent(m.rate_limit_info))
 		} else if (m.type === 'stream_event') {
 			if (m.parent_tool_use_id) return
 			setBusy(true)
@@ -258,6 +344,11 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			streamed = false
 			broadcast({ type: 'result', subtype: m.subtype, isError: m.is_error === true })
 			setBusy(false)
+			if (m.usage) {
+				cache = { type: 'cache', at: Date.now(), ttl: cacheTtl(m.usage) ?? cache?.ttl ?? null }
+				broadcast({ ...cache, now: Date.now() })
+			}
+			refreshUsage()
 			if (handoff !== null) finishHandoff(m.is_error ? '' : handoff.trim())
 			else refreshContext()
 		}
@@ -315,6 +406,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		if (sessionId) options.resume = sessionId
 		q = query({ prompt: input, options })
 		pump(q)
+		refreshUsage()
 	}
 
 	/** Ends the running query, if any ; the next message starts a new one. */
@@ -390,6 +482,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			stopQuery()
 			sessionId = null
 			context = null
+			cache = null
 			broadcast({ type: 'reset' })
 			broadcast(state())
 		},
@@ -397,6 +490,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			if (typeof id !== 'string' || !UUID_RE.test(id)) return
 			stopQuery()
 			sessionId = id
+			cache = null
 			const messages = []
 			try {
 				for (const m of await getSessionMessages(id, { dir: cwd })) {
@@ -423,6 +517,8 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			clients.push(client)
 			send(client, state())
 			if (context) send(client, context)
+			if (limits) send(client, limitsMessage())
+			if (cache) send(client, { ...cache, now: Date.now() })
 			send(client, activity())
 		},
 		detach(client) {
