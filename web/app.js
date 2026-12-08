@@ -499,7 +499,11 @@ const on = {
  * browser suites, no token needed :
  *   (await import('/app.js')).receive({ type: 'delta', text: '…' })
  */
-export const receive = m => on[m.type]?.(m)
+export const receive = m => {
+  // activity.js (gauge, warning, Activité strip) reads every message too.
+  document.dispatchEvent(new CustomEvent('anim:server', { detail: m }))
+  return on[m.type]?.(m)
+}
 
 let ws = null
 const outbox = []
@@ -550,6 +554,10 @@ document.addEventListener('anim:prompt', e => {
   $('prompt').value = e.detail.text
   $('composer').requestSubmit()
 })
+
+// The context warning's two actions (activity.js asks, after its confirmation).
+document.addEventListener('anim:handoff', () => send({ type: 'handoff' }))
+document.addEventListener('anim:compact', () => send({ type: 'compact' }))
 
 // Text for the composer from another part of the page (Réglages' « Demander à
 // Claude… ») : added after what is already typed, on its own line, not sent.

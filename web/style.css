@@ -28,7 +28,10 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
 button, .button, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) {
   font: inherit; font-size: var(--fs-ui); min-height: var(--ctl-h); border-radius: var(--radius-ctl); border: 1px solid var(--line); color: var(--fg);
 }
-button, .button { padding: 0 .65rem; background: var(--panel); cursor: pointer; line-height: 1.2; }
+/* align-items : a control a component lays out as flex or grid (the « + » and
+   its label, an icon and its text) keeps its content on the box's middle line
+   instead of stretched from the top. */
+button, .button { padding: 0 .65rem; background: var(--panel); cursor: pointer; line-height: 1.2; align-items: center; }
 .button { display: inline-flex; align-items: center; gap: .35rem; text-decoration: none; white-space: nowrap; }
 select { height: var(--ctl-h); padding: 0 .35rem; background: var(--panel); max-width: 14rem; }
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) { height: var(--ctl-h); padding: 0 .55rem; background: var(--bg); }

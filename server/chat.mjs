@@ -57,6 +57,25 @@ function toolSummary(name, input) {
 	return `${name}${v ? ` · ${String(v).slice(0, 120)}` : ''}`
 }
 
+/** Sub-agent launchers ; `Task` is the tool's older name. */
+const AGENT_TOOLS = { Agent: true, Task: true }
+
+/** A sub-agent's last step : its last tool call, else the first words of its text. */
+function stepOf(blocks) {
+	for (let i = blocks.length - 1; i >= 0; i--) {
+		const b = blocks[i]
+		if (b.type === 'tool_use') return toolSummary(b.name, b.input)
+		if (b.type === 'text' && b.text.trim()) return b.text.trim().replace(/\s+/g, ' ').slice(0, 80)
+	}
+	return ''
+}
+
+/** Asked in the running session by « Nouvelle session » ; its reply opens the next one. */
+export const HANDOFF_PROMPT =
+	'Écris, en un seul paragraphe et sans rien d\'autre, le passage de relais pour une nouvelle session : ' +
+	'ce qui a été fait, quels fichiers de /work comptent, ce qu\'il reste à faire. ' +
+	'Il sera le premier message de la nouvelle session.'
+
 /** Text of a stored message, for the history shown on resume. */
 function textOf(message) {
 	const content = message?.content
@@ -77,6 +96,13 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 	let busy = false
 	let streamed = false
 	let queue = Promise.resolve()
+	// Last context reading, sent to a tab that opens late.
+	let context = null
+	// Sub-agents and background tasks, keyed by the tool_use id that launched them.
+	let rows = {}
+	let taskKeys = {}
+	// « Nouvelle session » : the handoff turn's text, collected until its result.
+	let handoff = null
 
 	const send = (client, msg) => client.send(JSON.stringify(msg))
 	const broadcast = msg => {
@@ -93,6 +119,58 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		if (busy === value) return
 		busy = value
 		broadcast(state())
+	}
+
+	const activity = () => {
+		const list = []
+		for (const id in rows) list.push(rows[id])
+		return { type: 'activity', rows: list }
+	}
+	const clearActivity = () => {
+		rows = {}
+		taskKeys = {}
+		broadcast(activity())
+	}
+	function addRow(id, kind, description, subagentType) {
+		if (!rows[id]) rows[id] = { id, kind, description: description || '', subagentType: subagentType || null, state: 'running', started: Date.now(), ended: null, lastStep: '' }
+		return rows[id]
+	}
+	function endRow(row, state) {
+		if (!row || row.state !== 'running') return
+		row.state = state
+		row.ended = Date.now()
+		broadcast(activity())
+	}
+
+	function refreshContext() {
+		const current = q
+		if (!current) return
+		Promise.resolve()
+			.then(() => current.getContextUsage({ detail: 'summary' }))
+			.then(u => {
+				if (q !== current) return
+				const max = u.maxTokens
+				context = { type: 'context', used: u.totalTokens, max, percent: max ? Math.round((u.totalTokens * 100) / max) : 0 }
+				broadcast(context)
+			})
+			.catch(e => log(`context: ${e.message}`))
+	}
+
+	function onTask(m) {
+		if (m.ambient || m.skip_transcript) return
+		const key = m.tool_use_id || taskKeys[m.task_id] || m.task_id
+		if (m.subtype === 'task_started') {
+			const row = rows[key] || addRow(key, m.task_type === 'local_agent' ? 'agent' : 'task', m.description, m.subagent_type)
+			if (m.subagent_type) row.subagentType = m.subagent_type
+			taskKeys[m.task_id] = key
+			broadcast(activity())
+		} else if (m.subtype === 'task_progress') {
+			if (!rows[key] || !m.summary) return
+			rows[key].lastStep = m.summary
+			broadcast(activity())
+		} else if (m.subtype === 'task_notification') {
+			endRow(rows[key], m.status === 'completed' ? 'done' : 'failed')
+		}
 	}
 
 	function ask(kind, payload, signal) {
@@ -128,6 +206,12 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		if (m.type === 'system' && m.subtype === 'init') {
 			sessionId = m.session_id
 			broadcast(state())
+		} else if (m.type === 'system' && m.subtype === 'compact_boundary') {
+			const meta = m.compact_metadata
+			broadcast({ type: 'compacted', trigger: meta.trigger, preTokens: meta.pre_tokens, postTokens: meta.post_tokens ?? null })
+			refreshContext()
+		} else if (m.type === 'system' && m.subtype?.startsWith('task_')) {
+			onTask(m)
 		} else if (m.type === 'stream_event') {
 			if (m.parent_tool_use_id) return
 			setBusy(true)
@@ -137,9 +221,15 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 				broadcast({ type: 'delta', text: e.delta.text })
 			}
 		} else if (m.type === 'assistant') {
-			if (m.parent_tool_use_id) return
-			setBusy(true)
 			const blocks = m.message?.content || []
+			if (m.parent_tool_use_id) {
+				const row = rows[m.parent_tool_use_id]
+				const step = stepOf(blocks)
+				if (!row || !step) return
+				row.lastStep = step
+				return broadcast(activity())
+			}
+			setBusy(true)
 			// A message that was not streamed (an API error, say) still shows its text.
 			if (!streamed) {
 				let text = ''
@@ -148,16 +238,40 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			}
 			streamed = false
 			broadcast({ type: 'assistant-end', error: m.error || null })
+			let launched = false
 			for (const b of blocks) {
-				if (b.type === 'tool_use' && b.name !== 'AskUserQuestion' && b.name !== 'ExitPlanMode') {
+				if (b.type === 'text' && handoff !== null) handoff += b.text
+				if (b.type !== 'tool_use') continue
+				if (b.name !== 'AskUserQuestion' && b.name !== 'ExitPlanMode') {
 					broadcast({ type: 'tool', name: b.name, summary: toolSummary(b.name, b.input) })
 				}
+				if (AGENT_TOOLS[b.name]) addRow(b.id, 'agent', b.input?.description, b.input?.subagent_type)
+				else if (b.name === 'Bash' && b.input?.run_in_background) addRow(b.id, 'task', b.input.description || b.input.command)
+				else continue
+				launched = true
 			}
+			if (launched) broadcast(activity())
+		} else if (m.type === 'user' && !m.parent_tool_use_id && Array.isArray(m.message?.content)) {
+			// A launch that failed outright never gets a task_notification.
+			for (const b of m.message.content) if (b.type === 'tool_result' && b.is_error) endRow(rows[b.tool_use_id], 'failed')
 		} else if (m.type === 'result') {
 			streamed = false
 			broadcast({ type: 'result', subtype: m.subtype, isError: m.is_error === true })
 			setBusy(false)
+			if (handoff !== null) finishHandoff(m.is_error ? '' : handoff.trim())
+			else refreshContext()
 		}
+	}
+
+	/** Opens a new session whose first message is the handoff paragraph. */
+	function finishHandoff(text) {
+		handoff = null
+		if (!text) {
+			refreshContext()
+			return broadcast({ type: 'error', message: 'Le résumé pour la nouvelle session n\'a pas pu être écrit.' })
+		}
+		handlers.new()
+		handlers.send(null, { text })
 	}
 
 	async function pump(current) {
@@ -171,7 +285,10 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 				input = null
 				dropPending()
 				busy = false
+				handoff = null
 				broadcast(state())
+				// Background tasks live in the CLI process : they ended with it.
+				clearActivity()
 			}
 		}
 	}
@@ -210,6 +327,18 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		current.close()
 		dropPending()
 		busy = false
+		handoff = null
+		clearActivity()
+	}
+
+	/** Sends `text` to Claude without showing it as the person's message. */
+	function prompt(client, text) {
+		if (!getToken()) return send(client, { type: 'error', message: 'no-token' })
+		if (busy) return send(client, { type: 'error', message: 'Attends la fin de la réponse en cours.' })
+		if (!q) start()
+		input.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })
+		setBusy(true)
+		return true
 	}
 
 	const handlers = {
@@ -220,6 +349,23 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			input.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })
 			broadcast({ type: 'user', text })
 			setBusy(true)
+			// A new turn : what ended during the last one leaves the list.
+			let ended = false
+			for (const id in rows) {
+				if (rows[id].state === 'running') continue
+				delete rows[id]
+				ended = true
+			}
+			if (ended) broadcast(activity())
+		},
+		/** « Résumer maintenant » : Claude Code's own /compact. */
+		compact(client) {
+			prompt(client, '/compact')
+		},
+		/** « Nouvelle session » : a handoff paragraph from this session, then a new one. */
+		handoff(client) {
+			if (!sessionId) return
+			if (prompt(client, HANDOFF_PROMPT)) handoff = ''
 		},
 		answer(client, { id, answers }) {
 			const p = pending[id]
@@ -243,6 +389,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		new() {
 			stopQuery()
 			sessionId = null
+			context = null
 			broadcast({ type: 'reset' })
 			broadcast(state())
 		},
@@ -262,6 +409,12 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			}
 			broadcast({ type: 'history', sessionId: id, messages })
 			broadcast(state())
+			// The gauge from the start : the CLI reads the session's size without a turn.
+			context = null
+			if (getToken()) {
+				start()
+				refreshContext()
+			}
 		},
 	}
 
@@ -269,6 +422,8 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		attach(client) {
 			clients.push(client)
 			send(client, state())
+			if (context) send(client, context)
+			send(client, activity())
 		},
 		detach(client) {
 			const i = clients.indexOf(client)

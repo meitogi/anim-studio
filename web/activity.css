@@ -1,0 +1,44 @@
+/* Above the composer (activity.js) : the Activité strip and its list, the
+   red context warning, and the gauge inside the composer's action row. */
+
+.activity, .context-warning { margin: 0 max(1rem, calc((100% - 780px) / 2)) .35rem; }
+.activity { position: relative; }
+
+.activity-strip { display: flex; align-items: center; gap: .45rem; max-width: 100%; border-color: transparent; background: transparent; color: var(--muted); font-size: var(--fs-small); padding: 0 .35rem; }
+.activity-strip #activity-strip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-dot { flex: none; width: .45rem; height: .45rem; border-radius: 50%; background: var(--muted); }
+.activity[data-running="true"] .activity-dot { background: var(--accent); animation: activity-pulse 1.2s ease-in-out infinite; }
+.activity[data-running="true"] .activity-strip { color: var(--fg); }
+@keyframes activity-pulse { 50% { opacity: .35; } }
+
+.activity-list { position: absolute; bottom: calc(100% + .25rem); left: 0; right: 0; z-index: 5; max-height: 50vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 4px 16px rgb(0 0 0 / .12); padding: .35rem .5rem .5rem; }
+.activity-list-head { display: flex; align-items: center; justify-content: space-between; }
+.activity-list ul { list-style: none; margin: 0; padding: 0; display: grid; gap: .15rem; }
+.activity-row { padding: .35rem .25rem; border-top: 1px solid var(--line); display: grid; gap: .1rem; transition: opacity .4s; }
+.activity-row.faded { opacity: .45; }
+.activity-head { display: flex; gap: .5rem; align-items: baseline; }
+.activity-desc { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-state, .activity-time, .activity-kind { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
+.activity-row[data-state="running"] .activity-state { color: var(--accent); }
+.activity-row[data-state="done"] .activity-state { color: var(--ok); }
+.activity-row[data-state="failed"] .activity-state { color: var(--danger); }
+.activity-step { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-small); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Not dismissable : it stays while the context is at WARN_AT % or more. */
+.context-warning { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .4rem .6rem; border: 1px solid var(--danger); border-radius: var(--radius); background: color-mix(in srgb, var(--danger) 12%, var(--panel)); color: var(--danger); }
+.context-warning p { margin: 0; flex: 1; min-width: 12rem; }
+
+.context-gauge { font-size: var(--fs-small); color: var(--muted); white-space: nowrap; position: relative; cursor: pointer; }
+.context-gauge:hover::after, .context-gauge:focus-visible::after, .context-gauge.open::after {
+  content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20;
+  width: min(20rem, 80vw); white-space: pre-line; padding: .5rem .65rem; border-radius: var(--radius-ctl);
+  background: var(--panel); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 16px rgb(0 0 0 / .18);
+  font-size: var(--fs-small); line-height: 1.45; font-weight: normal;
+}
+.context-gauge.danger { color: var(--danger); font-weight: 600; }
+
+/* Narrow : the strip stays one line, the list becomes a bottom sheet. */
+@media (max-width: 820px) {
+  .activity-list { position: fixed; left: 0; right: 0; bottom: 0; max-height: 70vh; border-radius: 12px 12px 0 0; padding-bottom: calc(.5rem + env(safe-area-inset-bottom, 0px)); }
+  .context-warning p { min-width: 100%; }
+}
