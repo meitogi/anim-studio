@@ -1,0 +1,21 @@
+# Hosts the app container may reach through the gateway's CONNECT proxy.
+#
+# One host per line ; everything after `#` is the reason it is here.
+# `*.example.org` matches every subdomain of example.org, not example.org
+# itself. Only port 443 is ever forwarded.
+#
+# Each host widens what Claude can send out through a URL, so every line
+# must say why it is needed. The proxy sees host names only (TLS is not
+# intercepted) : a path limit cannot be enforced here, so a host is either
+# fully allowed or not at all.
+#
+# Hosts added from the Network page are stored in the gateway-data volume,
+# not in this file ; this is the base list shipped with the image.
+
+api.anthropic.com        # Claude itself : the Messages API and the token checks (/api/oauth/validate, /profile)
+registry.npmjs.org       # npm installs inside /work (animation libraries)
+api.polyhaven.com        # Poly Haven API (CC0 HDRIs, textures, 3D models) : search and metadata
+dl.polyhaven.org         # Poly Haven downloads (the files the API points to)
+raw.githubusercontent.com # Khronos glTF Sample Assets (CC0/CC-BY 3D models) ; host-wide, a path limit needs TLS interception
+kenney.nl                # Kenney game assets (CC0 models, sprites, sounds)
+api.openverse.org        # Openverse search (CC images, licence in the metadata) ; its image hosts are added from logged refusals

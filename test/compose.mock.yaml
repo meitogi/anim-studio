@@ -1,0 +1,16 @@
+# Test override : points Claude Code at a scripted mock of the Messages API,
+# so the chat can be exercised end to end without a real token.
+#   docker compose -p anim-studio -f compose.yaml -f test/compose.mock.yaml up -d
+# Back to normal : docker compose -p anim-studio up -d --remove-orphans
+services:
+  mock:
+    image: node:26-slim
+    command: ["node", "/mock/mock.mjs"]
+    volumes:
+      - ./test/mock-api:/mock:ro
+    networks: [internal]
+  app:
+    environment:
+      ANTHROPIC_BASE_URL: http://mock:8080
+      NO_PROXY: localhost,127.0.0.1,mock
+      no_proxy: localhost,127.0.0.1,mock

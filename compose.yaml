@@ -1,0 +1,52 @@
+# anim-studio : two containers.
+#   gateway — the only one on both networks : page reverse proxy, egress
+#             allowlist (CONNECT proxy), Network page.
+#   app     — server + Claude Code, on an internal network with no way out
+#             except the gateway's proxy.
+#
+# Ports : 26300 page · 26301 preview · 26302 Network page, on 127.0.0.1.
+# ANIM_STUDIO_PORTS=27000-27002 moves the three together.
+
+services:
+  gateway:
+    build: ./gateway
+    restart: unless-stopped
+    networks: [internal, external]
+    ports:
+      - "127.0.0.1:${ANIM_STUDIO_PORTS:-26300-26302}:26300-26302"
+    volumes:
+      - gateway-data:/data
+    cap_drop: [ALL]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on: [gateway]
+    networks: [internal]
+    volumes:
+      - ./work:/work
+      - claude-home:/home/node/.claude
+    cap_drop: [ALL]
+    read_only: true
+    # Claude Code runs every command in a bubblewrap sandbox (own PID and user
+    # namespaces, fresh /proc) so the token in its env is invisible to them
+    # (CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1). Docker's default seccomp profile
+    # forbids creating user namespaces, and its masked /proc paths forbid
+    # mounting a fresh /proc : with either in place, no command runs at all.
+    # Both are lifted for this container only ; it keeps uid 1000, no
+    # capabilities, no-new-privileges, a read-only root and no network but
+    # the gateway's allowlisted proxy.
+    security_opt: ["no-new-privileges:true", "seccomp=unconfined", "systempaths=unconfined"]
+    tmpfs: [/tmp]
+
+networks:
+  internal:
+    internal: true
+  external: {}
+
+volumes:
+  claude-home:
+  gateway-data:

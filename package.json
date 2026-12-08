@@ -1,0 +1,19 @@
+{
+  "name": "anim-studio",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Claude Code in an isolated container, driven from a local web page, to create 2D/3D animations that illustrate a video.",
+  "author": "meitogi",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "0.3.337",
+    "ws": "8.23.1"
+  }
+}

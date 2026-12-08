@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>anim-studio</title>
+<link rel="stylesheet" href="/style.css">
+<script src="/app.js" type="module"></script>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">anim-studio <span id="version" class="muted"></span></div>
+    <button id="token-badge" class="badge" type="button" data-state="absent">Pas de token</button>
+    <span class="spacer"></span>
+    <span id="link-state" class="link-state" title="Connexion au serveur"></span>
+    <a id="network-link" class="network" target="_blank" rel="noopener">Réseau <span id="network-count" class="count" hidden></span></a>
+  </header>
+
+  <aside class="side">
+    <section id="token-panel" class="card token-panel" hidden>
+      <h2>Token Claude Code</h2>
+      <p class="muted">Colle le token donné par <code>claude setup-token</code>. Il reste en mémoire dans le conteneur : rien n'est écrit sur le disque, et il faudra le recoller après un redémarrage.</p>
+      <form id="token-form" autocomplete="off">
+        <input id="token-input" type="password" placeholder="sk-ant-oat01-…" spellcheck="false" autocomplete="off" aria-label="Token">
+        <button type="submit" class="primary">Valider</button>
+      </form>
+      <label class="issued">Date de création du token
+        <input id="token-issued" type="date">
+      </label>
+      <p id="token-detail" class="muted small"></p>
+    </section>
+
+    <section class="sessions">
+      <div class="section-head">
+        <h2>Sessions</h2>
+        <button id="new-session" type="button">Nouvelle</button>
+      </div>
+      <ul id="session-list" class="session-list"></ul>
+    </section>
+
+    <section class="chat">
+      <div id="messages" class="messages" aria-live="polite"></div>
+      <form id="composer" class="composer">
+        <textarea id="prompt" rows="3" placeholder="Décris l'animation que tu veux…"></textarea>
+        <div class="composer-actions">
+          <button id="stop" type="button" class="danger" hidden>Stop</button>
+          <button id="send" type="submit" class="primary">Envoyer</button>
+        </div>
+      </form>
+    </section>
+  </aside>
+
+  <main class="workspace">
+    <nav class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="gallery">Galerie</button>
+      <button role="tab" aria-selected="false" data-tab="files">Fichiers</button>
+      <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
+      <button role="tab" aria-selected="false" data-tab="terminal">Terminal</button>
+    </nav>
+    <div class="tab-panels">
+      <section data-panel="gallery" class="placeholder">Les animations créées par Claude apparaîtront ici.</section>
+      <section data-panel="files" class="placeholder" hidden>Les fichiers du dossier de travail apparaîtront ici.</section>
+      <section data-panel="preview" class="placeholder" hidden>L'aperçu d'une animation s'affichera ici.</section>
+      <section data-panel="terminal" class="placeholder" hidden>Le terminal Claude arrivera ici.</section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

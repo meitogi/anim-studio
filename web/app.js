@@ -1,0 +1,398 @@
+// anim-studio page — no framework. The token is sent once to the server and
+// never kept here : not in a variable, not in storage.
+
+const $ = id => document.getElementById(id)
+const DAY = 86_400_000
+const ISSUED_KEY = 'anim-studio.tokenIssued'
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text !== undefined) e.textContent = text
+  return e
+}
+
+const dateFr = d => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
+const whenFr = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+
+async function api(path, body) {
+  const init = body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
+  const res = await fetch(path, init)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
+}
+
+// ── header : version, Network link + refusal counter ─────────────────────
+
+const ports = { page: Number(location.port) || 80 }
+$('network-link').href = `${location.protocol}//${location.hostname}:${ports.page + 2}/`
+api('/api/info').then(info => ($('version').textContent = info.version)).catch(() => {})
+
+async function pollNetwork() {
+  try {
+    const res = await fetch('/_gateway/status')
+    if (!res.ok) throw new Error()
+    const { refusals } = await res.json()
+    const count = $('network-count')
+    count.textContent = String(refusals)
+    count.hidden = refusals === 0
+    $('network-link').title = refusals ? `${refusals} site(s) bloqué(s) — ouvre Réseau pour décider` : 'Sites que Claude peut joindre'
+  } catch {
+    $('network-count').hidden = true
+  }
+}
+pollNetwork()
+setInterval(pollNetwork, 10_000)
+
+// ── token ────────────────────────────────────────────────────────────────
+
+function issuedDate() {
+  let v = null
+  try {
+    v = localStorage.getItem(ISSUED_KEY)
+  } catch {}
+  return v ? new Date(`${v}T12:00:00`) : new Date()
+}
+
+/** [badge state, badge text, panel detail] */
+export function validity(status, now = new Date(), issued = issuedDate()) {
+  switch (status.state) {
+    case 'absent': return ['absent', 'Pas de token', '']
+    case 'checking': return ['checking', 'Vérification du token…', '']
+    case 'refused': return ['refused', 'Token refusé', `Anthropic a refusé ce token (${status.reason}). Colle un autre token.`]
+    case 'unknown': return ['unknown', 'Token non vérifié', `La vérification n'a pas abouti (${status.reason}). Le chat peut quand même marcher.`]
+  }
+  let expires = status.expiresAt ? new Date(status.expiresAt) : null
+  const estimate = !expires
+  if (estimate) expires = new Date(issued.getTime() + 365 * DAY)
+  const days = Math.floor((expires - now) / DAY)
+  const who = [status.account, status.plan].filter(Boolean).join(' · ')
+  if (days < 0) return ['expired', 'Token expiré', who]
+  const text = estimate
+    ? `Token valide · expire vers le ${dateFr(expires)} (estimation)`
+    : `Token valide encore ${days} j`
+  const detail = estimate
+    ? `Anthropic ne donne pas de date d'expiration : créé le ${dateFr(issued)}, il expire vers le ${dateFr(expires)} (1 an, estimation).${who ? ` ${who}.` : ''}`
+    : `Expire le ${dateFr(expires)}.${who ? ` ${who}.` : ''}`
+  return [days < 14 ? 'warn' : 'valid', days < 14 ? `Token : expire dans ${days} j` : text, detail]
+}
+
+let tokenStatus = { state: 'absent' }
+
+function renderToken() {
+  const [state, text, detail] = validity(tokenStatus)
+  const badge = $('token-badge')
+  badge.dataset.state = state
+  badge.textContent = text
+  $('token-detail').textContent = detail
+  if (state === 'absent' || state === 'refused' || state === 'expired') $('token-panel').hidden = false
+}
+
+async function refreshToken() {
+  try {
+    tokenStatus = await api('/api/token')
+  } catch {}
+  renderToken()
+}
+
+$('token-badge').addEventListener('click', () => ($('token-panel').hidden = !$('token-panel').hidden))
+$('token-issued').value = issuedDate().toISOString().slice(0, 10)
+$('token-issued').addEventListener('change', e => {
+  try {
+    localStorage.setItem(ISSUED_KEY, e.target.value)
+  } catch {}
+  renderToken()
+})
+$('token-form').addEventListener('submit', async e => {
+  e.preventDefault()
+  const input = $('token-input')
+  const value = input.value.trim()
+  input.value = ''
+  if (!value) return
+  tokenStatus = { state: 'checking' }
+  renderToken()
+  try {
+    tokenStatus = await api('/api/token', { token: value })
+  } catch (err) {
+    tokenStatus = { state: 'unknown', reason: err.message }
+  }
+  renderToken()
+  if (tokenStatus.state === 'valid') $('token-panel').hidden = true
+})
+refreshToken()
+setInterval(refreshToken, 60_000)
+
+// ── sessions ─────────────────────────────────────────────────────────────
+
+let currentSession = null
+
+async function refreshSessions() {
+  let list = []
+  try {
+    list = await api('/api/sessions')
+  } catch {}
+  const ul = $('session-list')
+  ul.replaceChildren()
+  if (!list.length) ul.append(el('li', 'empty', 'Aucune session pour l\'instant.'))
+  for (const s of list) {
+    const li = el('li')
+    const b = el('button')
+    b.type = 'button'
+    b.dataset.id = s.id
+    b.setAttribute('aria-current', String(s.id === currentSession))
+    b.append(el('span', 'title', s.title || 'Sans titre'), el('span', 'when', whenFr(s.lastModified)))
+    b.addEventListener('click', () => {
+      if (s.id !== currentSession) send({ type: 'resume', sessionId: s.id })
+    })
+    li.append(b)
+    ul.append(li)
+  }
+}
+refreshSessions()
+$('new-session').addEventListener('click', () => send({ type: 'new' }))
+
+// ── chat ─────────────────────────────────────────────────────────────────
+
+const messages = $('messages')
+let bubble = null
+let stopping = false
+const cards = {}
+
+function add(node) {
+  const atBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 40
+  messages.append(node)
+  if (atBottom) messages.scrollTop = messages.scrollHeight
+  return node
+}
+const system = (text, cls = 'system') => add(el('div', `msg ${cls}`, text))
+
+function appendText(text) {
+  if (!bubble) bubble = add(el('div', 'msg assistant', ''))
+  bubble.textContent += text
+  messages.scrollTop = messages.scrollHeight
+}
+
+function setBusy(busy) {
+  $('stop').hidden = !busy
+  if (!busy) stopping = false
+}
+
+function askCard(msg) {
+  const card = el('div', 'ask')
+  card.dataset.id = msg.id
+  const answers = {}
+  const questions = msg.questions || []
+  const submit = el('button', 'primary', 'Répondre')
+  submit.type = 'button'
+  submit.disabled = true
+  const ready = () => {
+    for (const q of questions) if (!answers[q.question]) return false
+    return true
+  }
+  const finish = () => {
+    if (!ready()) return
+    send({ type: 'answer', id: msg.id, answers })
+    lock(card)
+  }
+  const single = questions.length === 1 && !questions[0].multiSelect
+  for (const q of questions) {
+    const box = el('div', 'q')
+    if (q.header) box.append(el('span', 'chip', q.header))
+    box.append(el('div', '', q.question))
+    const opts = el('div', 'options')
+    const picked = []
+    for (const o of q.options || []) {
+      const b = el('button', 'option')
+      b.type = 'button'
+      b.setAttribute('aria-pressed', 'false')
+      b.append(el('span', '', o.label))
+      if (o.description) b.append(el('span', 'desc', o.description))
+      b.addEventListener('click', () => {
+        if (q.multiSelect) {
+          const i = picked.indexOf(o.label)
+          if (i === -1) picked.push(o.label)
+          else picked.splice(i, 1)
+          b.setAttribute('aria-pressed', String(i === -1))
+          answers[q.question] = picked.join(', ')
+        } else {
+          for (const other of opts.children) other.setAttribute('aria-pressed', String(other === b))
+          answers[q.question] = o.label
+        }
+        submit.disabled = !ready()
+        if (single) finish()
+      })
+      opts.append(b)
+    }
+    const other = el('form', 'other')
+    const input = el('input')
+    input.placeholder = 'Autre réponse…'
+    other.append(input)
+    other.addEventListener('submit', e => {
+      e.preventDefault()
+      if (!input.value.trim()) return
+      answers[q.question] = input.value.trim()
+      for (const b of opts.children) b.setAttribute('aria-pressed', 'false')
+      submit.disabled = !ready()
+      if (single) finish()
+    })
+    input.addEventListener('input', () => {
+      if (input.value.trim()) answers[q.question] = input.value.trim()
+      submit.disabled = !ready()
+    })
+    box.append(opts, other)
+    card.append(box)
+  }
+  if (!single) {
+    submit.addEventListener('click', finish)
+    card.append(submit)
+  }
+  return card
+}
+
+function planCard(msg) {
+  const card = el('div', 'ask plan')
+  card.dataset.id = msg.id
+  card.append(el('span', 'chip', 'Plan'), el('div', 'plan-text', msg.plan))
+  const feedback = el('input')
+  feedback.placeholder = 'Ce qu\'il faut changer (si tu refuses)…'
+  const row = el('div', 'row')
+  const ok = el('button', 'primary', 'Approuver')
+  const no = el('button', '', 'Refuser')
+  ok.type = no.type = 'button'
+  ok.addEventListener('click', () => {
+    send({ type: 'plan', id: msg.id, approve: true })
+    lock(card)
+  })
+  no.addEventListener('click', () => {
+    send({ type: 'plan', id: msg.id, approve: false, feedback: feedback.value })
+    lock(card)
+  })
+  row.append(ok, no)
+  card.append(feedback, row)
+  return card
+}
+
+function lock(card) {
+  card.classList.add('done')
+  for (const c of card.querySelectorAll('button, input')) c.disabled = true
+}
+
+function showCard(msg, make) {
+  if (cards[msg.id]) return
+  bubble = null
+  cards[msg.id] = add(make(msg))
+}
+
+let hadState = false
+const on = {
+  state(m) {
+    setBusy(m.busy)
+    if (m.sessionId !== currentSession) {
+      currentSession = m.sessionId
+      refreshSessions()
+    }
+    for (const p of m.pending) on[p.type]?.(p)
+    // A reload loses the chat on screen : fetch the history back when idle.
+    if (!hadState && m.sessionId && !m.busy && !messages.children.length) send({ type: 'resume', sessionId: m.sessionId })
+    if (!hadState && m.busy) system('Une réponse est en cours…')
+    hadState = true
+  },
+  user(m) {
+    bubble = null
+    add(el('div', 'msg user', m.text))
+  },
+  delta(m) {
+    appendText(m.text)
+  },
+  'assistant-end'() {
+    bubble = null
+  },
+  tool(m) {
+    bubble = null
+    add(el('div', 'tool', m.summary))
+  },
+  ask(m) {
+    showCard(m, askCard)
+  },
+  plan(m) {
+    showCard(m, planCard)
+  },
+  answered(m) {
+    if (cards[m.id]) lock(cards[m.id])
+  },
+  result(m) {
+    bubble = null
+    if (stopping) system('Interrompu.')
+    else if (m.isError) system('Le tour s\'est terminé sur une erreur.', 'msg error')
+    refreshSessions()
+  },
+  reset() {
+    messages.replaceChildren()
+    bubble = null
+  },
+  history(m) {
+    messages.replaceChildren()
+    bubble = null
+    for (const h of m.messages) add(el('div', `msg ${h.role}`, h.text))
+    system('Session reprise : la suite de la conversation continue ici.')
+  },
+  error(m) {
+    if (m.message === 'no-token') {
+      $('token-panel').hidden = false
+      system('Colle d\'abord ton token Claude Code (en haut à gauche).', 'msg error')
+    } else system(m.message, 'msg error')
+  },
+}
+
+let ws = null
+const outbox = []
+
+function send(msg) {
+  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
+  else outbox.push(msg)
+}
+
+function connect() {
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
+  ws.addEventListener('open', () => {
+    $('link-state').dataset.up = 'true'
+    while (outbox.length) ws.send(JSON.stringify(outbox.shift()))
+  })
+  ws.addEventListener('message', e => {
+    const m = JSON.parse(e.data)
+    on[m.type]?.(m)
+  })
+  ws.addEventListener('close', () => {
+    $('link-state').dataset.up = 'false'
+    hadState = false
+    setTimeout(connect, 2000)
+  })
+}
+connect()
+
+$('composer').addEventListener('submit', e => {
+  e.preventDefault()
+  const text = $('prompt').value
+  if (!text.trim()) return
+  $('prompt').value = ''
+  send({ type: 'send', text })
+})
+$('prompt').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+    e.preventDefault()
+    $('composer').requestSubmit()
+  }
+})
+$('stop').addEventListener('click', () => {
+  stopping = true
+  send({ type: 'stop' })
+})
+
+// ── workspace tabs (contents arrive with the next features) ──────────────
+
+for (const tab of document.querySelectorAll('.tabs [data-tab]')) {
+  tab.addEventListener('click', () => {
+    for (const t of document.querySelectorAll('.tabs [data-tab]')) t.setAttribute('aria-selected', String(t === tab))
+    for (const p of document.querySelectorAll('.tab-panels [data-panel]')) p.hidden = p.dataset.panel !== tab.dataset.tab
+  })
+}

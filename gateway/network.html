@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Réseau — anim-studio</title>
+<link rel="stylesheet" href="/network.css">
+<script src="/network.js" defer></script>
+</head>
+<body>
+<main>
+  <h1>Réseau</h1>
+  <p class="lead">Claude ne peut joindre que les sites de la liste ci-dessous. Quand il essaie d'en joindre un autre, la tentative est bloquée et apparaît ici. Autorise un site seulement si tu lui fais confiance : Claude pourra y envoyer des données.</p>
+
+  <section>
+    <h2>Sites bloqués</h2>
+    <p id="no-refusals" class="empty">Aucun site bloqué pour l'instant.</p>
+    <ul id="refusals" class="rows"></ul>
+  </section>
+
+  <section>
+    <h2>Sites autorisés</h2>
+    <ul id="allowed" class="rows"></ul>
+  </section>
+  <p id="error" class="error" hidden></p>
+</main>
+</body>
+</html>
