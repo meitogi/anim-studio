@@ -1,6 +1,10 @@
 // Preview tab : one animation in an iframe on the preview origin (page port
 // + 1), with its background, format, replay, fullscreen and current time.
 // It also talks the anim-runtime protocol, for the export and the Réglages tab.
+// « Comme la vidéo » plays it as the export will : stepped at the export's
+// frame rate, with its motion blur.
+
+import { blender, subTimes } from './blur.js'
 
 const $ = id => document.getElementById(id)
 export const PREVIEW = `${location.protocol}//${location.hostname}:${(Number(location.port) || 80) + 1}`
@@ -12,6 +16,9 @@ const video = $('preview-video')
 const select = $('preview-select')
 const reference = $('preview-reference')
 const timeEl = $('preview-time')
+const asVideoBtn = $('preview-asvideo')
+const fpsSelect = $('export-fps')
+const blurSelect = $('export-blur')
 
 let current = null
 let info = null
@@ -20,6 +27,12 @@ let values = {}
 let background = 'checker'
 let seq = 0
 const waiting = {}
+// « Comme la vidéo » : on or off, the run of the stepping loop (a new run stops
+// the previous one), the time last shown, the canvas showing blurred frames.
+let asVideo = false
+let run = 0
+let shown = 0
+let overlay = null
 
 export const animationUrl = (name, query = '') => `${PREVIEW}/animations/${encodeURIComponent(name)}/${query}`
 export const state = () => ({ name: current, info, values, background })
@@ -75,10 +88,12 @@ window.addEventListener('message', e => {
     values = { ...m.values }
     if (fresh) setAspect(naturalAspect(info.width, info.height))
     if (m.type === 'anim:ready') showTime(0)
+    if (asVideo) step(m.type === 'anim:ready' ? 0 : shown)
     document.dispatchEvent(new Event('preview-ready'))
     // The Réglages tab (params.js) : the definitions and the saved values the animation loaded with.
     if (m.type === 'anim:ready') document.dispatchEvent(new CustomEvent('preview-params', { detail: { params: m.params || {}, values: m.values || {} } }))
   } else if (m.type === 'anim:time') {
+    shown = m.t
     showTime(m.t)
   } else if (m.type === 'anim:error') {
     document.dispatchEvent(new CustomEvent('preview-params-error', { detail: m.message }))
@@ -86,6 +101,8 @@ window.addEventListener('message', e => {
 })
 
 export function open(name) {
+  run++
+  shown = 0
   current = name
   info = null
   values = {}
@@ -133,9 +150,85 @@ export function setReferences(names) {
   }
 }
 
+// ── « Comme la vidéo » ──────────────────────────────────────────────────
+// The stage shows the frames the video will have : each one seeked at
+// i / fps (the export bar's frame rate), held until the next. Without blur
+// the clock is the screen's : a frame not ready in time is skipped. With
+// blur each frame is the average of its sub-frames (blur.js), drawn on a
+// canvas over the animation ; none is skipped, so it plays slower than the
+// video. It stops on the last frame, like a video.
+
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+
+function draw(canvas) {
+  if (!overlay) {
+    overlay = document.createElement('canvas')
+    overlay.className = 'stage-blur'
+    stage.append(overlay)
+  }
+  if (overlay.width !== canvas.width) overlay.width = canvas.width
+  if (overlay.height !== canvas.height) overlay.height = canvas.height
+  const g = overlay.getContext('2d')
+  g.clearRect(0, 0, canvas.width, canvas.height)
+  g.drawImage(canvas, 0, 0)
+}
+
+/** Steps the animation from `from` seconds until the end, another run or « Comme la vidéo » off. */
+async function step(from) {
+  const id = ++run
+  const { duration, width, height } = info
+  const fps = Number(fpsSelect.value) || info.fps
+  const blur = Number(blurSelect.value) || 0
+  const count = Math.max(1, Math.round(duration * fps))
+  const mix = blur > 1 ? blender(width, height) : null
+  stage.toggleAttribute('data-blurred', Boolean(mix))
+  if (overlay && !mix) overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height)
+  let i = Math.min(count - 1, Math.floor(from * fps))
+  let start = performance.now() - (i / fps) * 1000
+  while (id === run) {
+    const t = i / fps
+    try {
+      if (mix) {
+        const image = await mix.frame(subTimes(t, fps, blur), frameAt)
+        if (id === run) draw(image)
+      } else (await frameAt(t)).close()
+    } catch {
+      return
+    }
+    if (id !== run) return
+    shown = t
+    showTime(t)
+    let next = i + 1
+    const now = performance.now()
+    if (mix) start = Math.max(start, now - (next / fps) * 1000)
+    else next = Math.max(next, Math.floor(((now - start) * fps) / 1000))
+    if (next >= count) return
+    await sleep(start + (next / fps) * 1000 - now)
+    i = next
+  }
+}
+
+/** « Comme la vidéo » off : the live stage again, playing on from the frame shown. */
+function stopStepping() {
+  run++
+  stage.removeAttribute('data-blurred')
+  if (current) frame.contentWindow.postMessage({ type: 'anim:play', t: shown }, PREVIEW)
+}
+
+asVideoBtn.addEventListener('click', () => {
+  asVideo = !asVideo
+  asVideoBtn.setAttribute('aria-pressed', String(asVideo))
+  if (!info) return
+  if (asVideo) step(shown)
+  else stopStepping()
+})
+// The export's frame rate or blur changed : the stage follows it.
+for (const s of [fpsSelect, blurSelect]) s.addEventListener('change', () => asVideo && info && step(shown))
+
 select.addEventListener('change', () => select.value && open(select.value))
 $('preview-replay').addEventListener('click', () => {
-  if (current) frame.contentWindow.postMessage({ type: 'anim:play', t: 0 }, PREVIEW)
+  if (current && asVideo && info) step(0)
+  else if (current) frame.contentWindow.postMessage({ type: 'anim:play', t: 0 }, PREVIEW)
   if (background === 'video') {
     video.currentTime = 0
     video.play().catch(() => {})
