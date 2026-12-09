@@ -1,5 +1,5 @@
 // Version in the header, the update check (from this browser, never from the
-// containers) and the « Lancer / mettre à jour » panel.
+// containers) and the « Lancer / mettre à jour » tab of Aide (help.js).
 //
 // COMMANDS is the one table of PowerShell commands : the panel renders it,
 // and the READMEs reuse it (`import { COMMANDS } from './web/version.js'`
@@ -135,18 +135,9 @@ async function copy(text, button) {
   setTimeout(() => (button.textContent = 'Copier'), 2000)
 }
 
-function buildPanel() {
-  const dialog = el('dialog', 'launch-panel')
-  dialog.id = 'launch-panel'
-  dialog.setAttribute('aria-labelledby', 'launch-title')
-  const head = el('div', 'launch-head')
-  const title = el('h2', '', 'Lancer / mettre à jour')
-  title.id = 'launch-title'
-  const close = el('button', '', 'Fermer')
-  close.type = 'button'
-  close.addEventListener('click', () => dialog.close())
-  head.append(title, close)
-
+/** Fills Aide › « Lancer / mettre à jour ». */
+function buildLaunch() {
+  const box = $('help-launch')
   const intro = el('p', 'muted', 'À lancer dans PowerShell, dans le dossier anim-studio. Les conteneurs ne peuvent pas se mettre à jour eux-mêmes : c\'est toi qui lances la commande.')
   const status = el('p', 'update-status')
   status.id = 'update-status'
@@ -154,11 +145,11 @@ function buildPanel() {
   news.href = TAGS_PAGE
   news.target = '_blank'
   news.rel = 'noopener'
-  dialog.append(head, intro, status, news)
+  box.append(intro, status, news)
 
   const port = Number(location.port) || 80
   if (port !== PAGE_PORT) {
-    dialog.append(el('p', 'launch-note', `Tes ports sont décalés : dans la même fenêtre PowerShell, tape d'abord $env:ANIM_STUDIO_PORTS="${port}-${port + 2}" et ouvre http://localhost:${port}.`))
+    box.append(el('p', 'launch-note', `Tes ports sont décalés : dans la même fenêtre PowerShell, tape d'abord $env:ANIM_STUDIO_PORTS="${port}-${port + 2}" et ouvre http://localhost:${port}.`))
   }
 
   const list = el('ul', 'launch-commands')
@@ -172,7 +163,7 @@ function buildPanel() {
     item.append(el('span', 'launch-label', label), row)
     list.append(item)
   }
-  dialog.append(list)
+  box.append(list)
 
   const token = el('section', 'launch-token')
   token.append(
@@ -182,22 +173,17 @@ function buildPanel() {
   const paste = el('button', 'primary', 'Coller ou changer le token')
   paste.type = 'button'
   paste.addEventListener('click', () => {
-    dialog.close()
+    box.closest('dialog').close()
     $('token-badge').click()
   })
   token.append(paste)
-  dialog.append(token)
-  document.body.append(dialog)
-  return dialog
+  box.append(token)
 }
 
 async function start() {
-  const panel = buildPanel()
-  const open = () => {
-    renderUpdate()
-    panel.showModal()
-  }
-  $('launch-open').addEventListener('click', open)
+  buildLaunch()
+  renderUpdate()
+  const open = () => document.dispatchEvent(new CustomEvent('anim:help', { detail: 'launch' }))
   $('update-available').addEventListener('click', open)
   $('version-note').addEventListener('click', open)
 

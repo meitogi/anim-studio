@@ -1,14 +1,10 @@
-/* Header version line, update button and the « Lancer / mettre à jour » panel. */
+/* Header version line, update button and Aide › « Lancer / mettre à jour ». */
 .version-warn { color: var(--warn); }
 .version-note { border: none; background: none; padding: 0 .3rem; color: var(--warn); font-size: var(--fs-small); text-decoration: underline; }
 .update-available { border-color: var(--accent); color: var(--accent); background: transparent; border-radius: 999px; font-size: var(--fs-small); padding: 0 .65rem; }
 
-.launch-panel { width: min(44rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--fg); padding: .9rem 1.1rem; }
-.launch-panel::backdrop { background: rgb(0 0 0 / .45); }
-.launch-panel p { margin: .4rem 0; font-size: var(--fs-ui); }
-.launch-panel a { color: var(--accent); font-size: var(--fs-ui); }
-.launch-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
-.launch-head h2 { font-size: 15px; }
+.help-launch p { margin: .4rem 0; font-size: var(--fs-ui); }
+.help-launch a { color: var(--accent); font-size: var(--fs-ui); }
 .launch-note { color: var(--warn); }
 .launch-commands { list-style: none; margin: .7rem 0; padding: 0; display: grid; gap: .55rem; }
 .launch-label { display: block; font-size: var(--fs-small); color: var(--muted); margin-bottom: .2rem; }

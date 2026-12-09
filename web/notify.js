@@ -1,5 +1,5 @@
-// Desktop notifications, behind the « Notifications » switch of the Exports
-// popover (off by default, remembered in this browser). Two kinds only : an
+// Desktop notifications, behind the « Notifications » switch of Paramètres
+// › Notifications (off by default, remembered in this browser). Two kinds only : an
 // export ended (queue.js calls notify()), and Claude has finished working
 // while the tab is not in front — a `result` with no sub-agent or background
 // task still running. Nothing in between (no question, no step).

@@ -83,7 +83,8 @@ export function validity(status, now = new Date(), issued = issuedDate()) {
 
 let tokenStatus = { state: 'absent' }
 let tokenAsked = false
-const tokenWindow = $('token-panel')
+// The token window is Paramètres › Token (settings.js opens it on anim:settings).
+const tokenWindow = $('settings')
 const missing = state => state === 'absent' || state === 'refused' || state === 'expired'
 
 function renderToken() {
@@ -102,7 +103,7 @@ function tokenError(text) {
 
 /** The token window, over the dimmed page. */
 function askToken() {
-  if (!tokenWindow.open) tokenWindow.showModal()
+  document.dispatchEvent(new CustomEvent('anim:settings', { detail: 'token' }))
   $('token-input').focus()
 }
 
