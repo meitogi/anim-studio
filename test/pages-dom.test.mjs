@@ -39,12 +39,13 @@ function studio() {
 	w.resultCard = () => w.document.createElement('div')
 	const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
 	for (const file of ['copy.js', 'app.js']) w.eval(source(file))
-	w.pages = w.eval(module('pages.js', 'frame, currentPage, openPage, pageUrl, refresh'))
+	// `frame` is a live binding in the browser : the getter keeps it live here.
+	w.pages = w.eval(module('pages.js', 'get frame() { return frame }, currentPage, openPage, pageUrl, refresh'))
 	const layout = w.eval(module('layout.js', 'resultCard, openPage'))
 	return { w, layout }
 }
 
-test('« Page prête » card : no live thumbnail, opens the page in the Pages tab of the side panel', async () => {
+test('« Page prête » card : no live thumbnail, opens the page in its own tab of the side panel', async () => {
 	const { w, layout } = studio()
 	const card = layout.resultCard({ type: 'page', title: 'Carnet', name: 'notes' })
 	w.document.getElementById('messages').append(card)
@@ -55,15 +56,15 @@ test('« Page prête » card : no live thumbnail, opens the page in the Pages ta
 	await new Promise(r => setTimeout(r, 0))
 	assert.equal(button.textContent, 'Ouvrir à côté ›')
 	button.click()
-	const frame = w.document.getElementById('pages-frame')
+	const frame = w.document.querySelector('iframe.page-frame[data-page="notes"]')
 	assert.equal(w.document.getElementById('side-panel').hidden, false)
-	assert.equal(w.document.querySelector('.tabs [data-tab="pages"]').hidden, false)
-	assert.equal(frame.hidden, false)
+	assert.equal(w.document.querySelector('.tabs [data-tab="page:notes"]').getAttribute('aria-selected'), 'true')
+	assert.equal(frame.parentElement.hidden, false)
 	assert.equal(frame.src, `${PREVIEW}/pages/notes/`)
 	assert.equal(frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-forms allow-downloads')
 	assert.equal(button.textContent, 'Ouvert à côté')
-	w.document.getElementById('pages-back').click()
-	assert.equal(frame.hidden, true)
+	w.document.querySelector('.page-tab .tab-close').click()
+	assert.equal(frame.isConnected, false)
 	assert.equal(button.textContent, 'Ouvrir à côté ›')
 })
 
@@ -76,6 +77,6 @@ test('Pages tab : the list from /api/pages, a click opens the page', async () =>
 	assert.match(items[0].textContent, /pages\/notes\//)
 	items[0].click()
 	assert.equal(w.pages.currentPage(), 'notes')
-	assert.equal(w.document.getElementById('pages-title').textContent, 'Carnet')
-	assert.equal(w.document.getElementById('pages-list').hidden, true)
+	assert.equal(w.document.querySelector('.tabs [data-tab="page:notes"]').textContent, 'Carnet')
+	assert.equal(w.document.getElementById('pages-list').hidden, false, 'the list stays : the page has its own tab')
 })

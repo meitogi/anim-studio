@@ -116,7 +116,10 @@ async function call(s, fn, ...args) {
 test('bridge : a call from another frame, another origin or an unmarked frame is ignored', async () => {
 	const s = studio()
 	const other = s.w.document.getElementById('preview-frame').contentWindow
-	const legacy = s.w.document.getElementById('pages-frame').contentWindow
+	// An iframe without the page-frame mark (#pages-frame is gone since the page tabs).
+	const unmarked = s.w.document.createElement('iframe')
+	s.w.document.body.append(unmarked)
+	const legacy = unmarked.contentWindow
 	const msg = { type: 'pages:call', id: 1, fn: 'listAnimations', args: [] }
 	post(s.w, msg, 'http://127.0.0.1:26300', s.frame.contentWindow)
 	post(s.w, msg, 'https://example.com', s.frame.contentWindow)
