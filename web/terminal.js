@@ -111,7 +111,13 @@ function start(t, resume) {
 
 $('term-new').addEventListener('click', () => current && start(current, null))
 $('term-resume').addEventListener('click', () => current && start(current, selectedSession()))
-$('term-stop').addEventListener('click', () => current?.ws?.close())
+// « Fermer le terminal » : the process stops and the screen is cleared.
+$('term-stop').addEventListener('click', () => {
+  if (!current) return
+  current.ws?.close()
+  current.term.reset()
+  setState(current, '')
+})
 
 document.addEventListener('anim:tab', e => {
   const { tab, keep } = e.detail
