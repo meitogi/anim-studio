@@ -4,26 +4,61 @@ Release notes are written in French, the language of the studio's users.
 
 ## 0.1.0 — 2026-12-09
 
+Première version : tout ce que fait le studio.
+
 ### Installation
-- L'installation et la mise à jour tiennent en une seule ligne PowerShell, qui prépare le dossier anim-studio, télécharge les images et ouvre la page.
-- La commande d'installation est en tête de l'Aide.
+- Une seule ligne PowerShell installe le studio ou le met à jour, puis ouvre la page ; `work\` et `claude\` restent tels quels.
+- Deux images publiées (amd64 et arm64), téléchargées par l'installation.
+- La version s'affiche sous le titre ; un bouton signale une version plus récente (vérifiée par le navigateur sur GitHub).
+- Aide › « Lancer / mettre à jour » : la ligne d'installation en tête, puis ouvrir, arrêter, voir les journaux et Claude en console, chacune avec « Copier ».
+- Les trois ports se déplacent ensemble avec `ANIM_STUDIO_PORTS`.
 
 ### Le studio
-- Le panneau de droite est fait d'onglets : un par animation, terminal, dossier ou page ouvert, avec « + » pour en ouvrir, « ⌄ » pour tous les voir, et des flèches ← → en haut à gauche pour revenir sur ses pas (même sur un onglet fermé).
-- Les onglets portent le nom de l'animation et sont marqués d'un point s'ils ne sont pas enregistrés.
-- La rangée d'onglets se pilote au clavier ; fermer ou choisir un onglet garde le focus sur la rangée, même quand un terminal s'affiche.
-- Chaque vue du panneau peut s'afficher en grand ou à côté du chat.
-- Repliée, la barre des sessions ne montre que › et +.
-- Une timeline sous l'aperçu permet d'aller à n'importe quelle image.
-- Dans les fenêtres Paramètres et Aide, seul le contenu de l'onglet défile ; l'en-tête reste en place.
-- Les boutons et les champs se voient nettement en clair comme en sombre.
+- Le chat d'abord, le panneau à côté ; chaque vue du panneau peut s'afficher en grand ou à côté du chat.
+- Le panneau est fait d'onglets : un par animation, terminal, dossier ou page, avec « + » pour en ouvrir, « ⌄ » pour tous les voir, un × pour fermer, et la rangée se pilote au clavier.
+- Les onglets portent le nom de l'animation et un point quand un fichier n'est pas enregistré.
+- Sessions : la barre de gauche liste les sessions passées, qu'on reprend d'un clic ; repliée, elle ne montre que › et +.
+- Projets : les sessions se rangent par projet, chacun avec son propre `CLAUDE.md` ; « Uniquement du projet en cours » filtre Galerie, Pages et Vidéos.
+- Deux dossiers : `work\` pour ton travail, `claude\` pour l'historique et la mémoire de Claude, avec ton propre `CLAUDE.md`.
+- Galerie : une image fixe par animation, recherche, tri par date ou par nom, « Afficher plus », « Ajouter au prompt », suppression.
+- Fichiers : les deux dossiers, aperçu des images, vidéos et textes, éditeur de texte, envoi par glisser-déposer avec progression, téléchargement en `.zip`.
+- `@` dans le chat propose les fichiers et dossiers de `work\` ; un glisser depuis la Galerie ou Fichiers les cite aussi.
+- Vidéos : chaque `PLAN.md` s'affiche en séquences avec timecodes, « Créer cette animation » et « Voir l'animation ».
+- Pages : les mini-applications que Claude fait pour toi, chacune dans son onglet, qui écrivent dans leur propre dossier.
+- Terminal : Claude Code en console dans la page, sur les mêmes sessions que le chat.
+- Sites autorisés : les sites refusés à Claude, à autoriser pour la session ou toujours.
+- Paramètres : le token, les raccourcis clavier (tous modifiables, « Échanger » sur une touche prise), les notifications du bureau.
+- Chaque endroit a son adresse : ← → en haut à gauche, Alt+← / Alt+→ et les boutons du navigateur reviennent sur tes pas, même sur un onglet fermé.
+- Thème clair et sombre selon le système, contrastes vérifiés ; dans Paramètres et Aide, seul le contenu de l'onglet défile.
+
+### Aperçu
+- Lecture, pause, rejouer, plein écran, et une timeline sous l'aperçu pour aller à n'importe quelle image.
+- Des boutons ◀ ▶ pour avancer image par image, et le temps et le numéro d'image se tapent directement pour aller où l'on veut.
+- Fonds damier, noir, vert ou ta vidéo de référence (`work\reference\`) ; formats 16:9, 9:16 et 1:1.
+- « Comme la vidéo » joue l'animation comme sera l'export, à sa cadence et avec son flou.
+- Réglages : textes, couleurs et durées que l'animation propose, modifiés en direct, enregistrés avec « Enregistrer ».
 
 ### Export
-- Un export file visiblement vers « Exports ».
+- MP4 (H.264) ou WebM transparent, encodés par le navigateur, à la cadence choisie (24 à 60 i/s).
+- Flou de mouvement léger, fort ou film, pour des mouvements plus fluides.
+- Les exports font la queue dans « Exports », avec leur avancement ; ils arrivent dans `work\exports\` ou se téléchargent tout de suite.
+- Une notification du bureau à la fin d'un export, si tu l'actives.
 - Un avertissement s'affiche si tu quittes la page pendant un export.
 
 ### Claude
-- Les pages créées par Claude peuvent utiliser toutes les fonctions du studio : galerie, exports, fichiers, plans, sessions.
+- Claude répond en Markdown, en direct ; ses questions s'affichent en boutons à cliquer ; Stop l'interrompt.
+- On peut déposer ou joindre des fichiers dans le chat (images, CSV, PDF, vidéos).
+- La jauge de contexte, les pourcentages des limites 5 h et semaine et la durée du cache s'affichent à côté de « Envoyer » ; au-delà de 80 % de contexte, un bandeau propose de continuer dans une nouvelle session.
+- La liste des sous-agents et des tâches de fond de Claude, avec leur dernière étape.
+- Une boîte à outils d'animation préinstallée (Three.js, GSAP, PixiJS, D3, icônes Lucide…), ffmpeg, et un guide qui apprend à Claude à faire des animations exportables.
+- `/planifier-video` prépare une vidéo entière par quelques questions à cliquer, puis écrit son `PLAN.md`.
+- Aucun chiffre ni aucune affirmation de santé inventés : sans source, l'animation affiche « [À VÉRIFIER] ».
+- Les pages créées par Claude peuvent utiliser les fonctions du studio : galerie, exports, fichiers, plans, sessions.
 
 ### Sécurité
+- Le token n'est gardé qu'en mémoire, jamais écrit ; il se recolle après une mise à jour ou un redémarrage.
+- Les commandes de Claude tournent dans un bac à sable sans le token, grâce à un profil seccomp sur mesure et sans aucune capability.
+- Claude ne sort que par une liste de sites autorisés ; tout autre site est refusé et affiché dans Sites autorisés.
+- Claude ne peut modifier ni ses réglages, ni ses hooks, ni les fichiers de son dossier personnel, sauf sa mémoire.
+- La page refuse les requêtes venues d'un autre site ; les ports ne sont ouverts que sur l'ordinateur.
 - Une page te laisse toujours le dernier mot : un prompt qu'elle prépare arrive sans être envoyé, et une suppression demande confirmation.
