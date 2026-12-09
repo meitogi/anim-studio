@@ -1,0 +1,16 @@
+/* The composer's « @ » list (mentions.js places it at the caret) and the chips
+   the chat's @paths become. */
+.mention-list { position: fixed; z-index: 40; width: min(30rem, calc(100vw - 1rem)); max-height: min(22rem, 50vh); overflow: auto; margin: 0; padding: .25rem; list-style: none; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px rgb(0 0 0 / .2); font-size: var(--fs-ui); }
+.mention-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .5rem; padding: .3rem .45rem; border-radius: var(--radius-ctl); cursor: pointer; }
+.mention-row:hover { background: var(--hover); }
+.mention-row[aria-selected="true"] { background: var(--user); }
+.mention-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mention-hint { color: var(--muted); font-size: var(--fs-small); white-space: nowrap; }
+.mention-empty { padding: .35rem .5rem; color: var(--muted); }
+.mention-icon { flex: none; color: var(--muted); }
+.mention-row[data-type="animation"] .mention-icon, .mention-chip[data-type="animation"] .mention-icon { color: var(--accent); }
+.mention-row[data-type="page"] .mention-icon, .mention-chip[data-type="page"] .mention-icon { color: var(--ok); }
+
+.mention-chip { display: inline-flex; align-items: center; gap: .3rem; min-height: 0; max-width: 100%; vertical-align: baseline; padding: 0 .4rem; border: 1px solid var(--line); border-radius: 999px; background: var(--panel); color: var(--fg); font: inherit; font-size: .92em; line-height: 1.5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mention-chip:hover { background: var(--hover); border-color: var(--accent); }
+.mention-chip span { overflow: hidden; text-overflow: ellipsis; }

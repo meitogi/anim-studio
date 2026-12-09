@@ -64,6 +64,8 @@ Page prête : [<titre lisible>](/pages/<nom-du-dossier>/)
 
 `<name>` : lowercase, digits and `-` only (`nitrites-titre`, `s03-echelle`).
 
+A path after `@` in a message (`@animations/<name>/`, `@"uploads/a b.png"`) is relative to `/work` ; write paths to the person's files the same way, the page turns them into links.
+
 ## An animation
 
 Everything is drawn in **one `<canvas>`** — no DOM elements on top, no CSS

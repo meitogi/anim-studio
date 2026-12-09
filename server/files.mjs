@@ -536,6 +536,126 @@ async function writeText(work, req, res, url) {
 	json(res, 200, { path: target.slice(base.length + 1), mtime: st.mtimeMs, size: st.size })
 }
 
+// ── search (the composer's @ list) ──────────────────────────────────────
+
+/** Entries looked at per search, at most : a huge /work answers partly, never slowly. */
+export const SEARCH_VISIT_MAX = 20_000
+const SEARCH_LIMIT_MAX = 50
+/** Not offered : dot folders and files, the toolkit. */
+const searchHidden = name => name[0] === '.' || name === 'node_modules'
+/** Case- and accent-insensitive. */
+const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/**
+ * One entry of `dir` (real path) as { path, kind, real, size, mtime }, null
+ * when hidden or outside /work. `times` false : size and mtime only for a
+ * symlink (stat is what makes a walk slow).
+ */
+async function searchEntry(base, dir, at, d, times) {
+	if (searchHidden(d.name)) return null
+	const path = at + d.name
+	const abs = join(dir, d.name)
+	try {
+		if (!d.isSymbolicLink() && !times) {
+			const kind = d.isDirectory() ? 'dir' : d.isFile() ? 'file' : null
+			return kind && { path, kind, real: abs }
+		}
+		const real = d.isSymbolicLink() ? await realpath(abs) : abs
+		if (!isInside(base, real)) return null
+		const st = await stat(real)
+		const kind = st.isDirectory() ? 'dir' : st.isFile() ? 'file' : null
+		return kind && { path, kind, real, size: kind === 'file' ? st.size : null, mtime: st.mtimeMs }
+	} catch {
+		return null
+	}
+}
+
+/** `e` with its size and mtime ; null when it went away. */
+async function withTimes(e) {
+	if (e.mtime !== undefined) return e
+	try {
+		const st = await stat(e.real)
+		e.size = e.kind === 'file' ? st.size : null
+		e.mtime = st.mtimeMs
+		return e
+	} catch {
+		return null
+	}
+}
+
+/**
+ * `q` ending with « / » (or empty) : that folder's content. Otherwise every
+ * path under /work holding the segments of `q` in order (« nitr » finds
+ * animations/nitrites-s01-titre), the ones whose name holds the last segment
+ * first ; then the most recent first.
+ */
+async function search(work, url) {
+	const params = url.searchParams
+	const q = params.get('q') ?? ''
+	const limit = Math.min(Math.max(Number(params.get('limit')) || 12, 1), SEARCH_LIMIT_MAX)
+	const slash = q.lastIndexOf('/')
+	const found = []
+	let truncated = false
+	if (slash === q.length - 1) {
+		const { base, real, rel } = await resolveInside(work, q.slice(0, -1))
+		if (!(await stat(real)).isDirectory()) throw new HttpError(400, 'not-a-dir')
+		const at = rel ? `${rel}/` : ''
+		for (const d of await readdir(real, { withFileTypes: true })) {
+			const e = await searchEntry(base, real, at, d, true)
+			if (e) found.push(e)
+		}
+		found.sort((a, b) => b.mtime - a.mtime || a.path.localeCompare(b.path))
+	} else {
+		const segments = []
+		for (const s of fold(q).split('/')) if (s) segments.push(s)
+		const last = segments[segments.length - 1]
+		const base = await workRoot(work)
+		const seen = { [base]: true }
+		const queue = [{ real: base, at: '' }]
+		let visited = 0
+		for (let i = 0; i < queue.length && !truncated; i++) {
+			const { real, at } = queue[i]
+			let dirents
+			try {
+				dirents = await readdir(real, { withFileTypes: true })
+			} catch {
+				continue
+			}
+			for (const d of dirents) {
+				if (++visited > SEARCH_VISIT_MAX) {
+					truncated = true
+					break
+				}
+				const e = await searchEntry(base, real, at, d, false)
+				if (!e) continue
+				if (e.kind === 'dir' && !seen[e.real]) {
+					seen[e.real] = true
+					queue.push({ real: e.real, at: `${e.path}/` })
+				}
+				const path = fold(e.path)
+				let from = 0
+				for (const s of segments) {
+					const k = path.indexOf(s, from)
+					from = k === -1 ? -1 : k + s.length
+					if (from === -1) break
+				}
+				if (from === -1) continue
+				if (!(await withTimes(e))) continue
+				e.rank = fold(d.name).includes(last) ? 0 : 1
+				found.push(e)
+			}
+		}
+		found.sort((a, b) => a.rank - b.rank || b.mtime - a.mtime || a.path.localeCompare(b.path))
+	}
+	const entries = []
+	const n = Math.min(found.length, limit)
+	for (let i = 0; i < n; i++) {
+		const { path, kind, size, mtime } = found[i]
+		entries.push({ path, kind, size, mtime })
+	}
+	return { entries, truncated }
+}
+
 // ── dispatch ────────────────────────────────────────────────────────────
 
 const ROUTES = {
@@ -543,6 +663,7 @@ const ROUTES = {
 	'GET /api/files/raw': raw,
 	'HEAD /api/files/raw': raw,
 	'GET /api/files/zip': (work, req, res, url) => zip(work, res, url),
+	'GET /api/files/search': (work, req, res, url) => search(work, url).then(body => json(res, 200, body)),
 	'POST /api/files/upload': upload,
 	'DELETE /api/files': remove,
 	'GET /api/files/text': (work, req, res, url) => readText(work, res, url),

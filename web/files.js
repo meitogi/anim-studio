@@ -6,6 +6,7 @@
 
 import { confirmBox, deletePath } from './confirm.js'
 import { openPanel, closePanel } from './layout.js'
+import { mentionText } from './messages.js'
 
 const $ = id => document.getElementById(id)
 const GB4 = 4 * 1024 ** 3
@@ -565,8 +566,17 @@ async function dropInChat(file) {
 
 // « Ajouter au prompt » (gallery cards, Fichiers rows, Aperçu) : the same @mention as a drop.
 document.addEventListener('anim:mention', e => {
-  insertAtCaret(`@${e.detail.path}`)
+  insertAtCaret(mentionText(e.detail.path))
   composerText.focus()
+})
+
+// A chip of the chat (mentions.js) on a file or folder with no view of its own : Fichiers, at that place.
+document.addEventListener('anim:files', async e => {
+  const { path, kind, size } = e.detail
+  const slash = path.lastIndexOf('/')
+  openPanel('files')
+  await openDir(kind === 'dir' ? path : slash < 0 ? '' : path.slice(0, slash))
+  if (kind === 'file') preview(path, { name: path.slice(slash + 1), size })
 })
 
 /** Asks for the @mention of `path` in the composer (anim:mention). */
@@ -591,7 +601,7 @@ side.addEventListener('drop', e => {
   if (hasMention(e)) {
     e.preventDefault()
     side.classList.remove('dragging')
-    insertAtCaret(`@${e.dataTransfer.getData(MENTION_TYPE)}`)
+    insertAtCaret(mentionText(e.dataTransfer.getData(MENTION_TYPE)))
     composerText.focus()
     return
   }
