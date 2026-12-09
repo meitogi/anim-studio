@@ -134,7 +134,7 @@ test('aide : the header icon opens « Lancer / mettre à jour » ; « H » too ;
 	assert.equal(p.dialog.hasAttribute('open'), true)
 	assert.equal(p.tab(), 'launch')
 	assert.equal(p.$('help-launch').hidden, false)
-	assert.equal(p.$('help-launch').querySelectorAll('.launch-commands li').length, 8, 'version.js fills it')
+	assert.equal(p.$('help-launch').querySelectorAll('.launch-commands li').length, 5, 'version.js fills it')
 	let badge = 0
 	p.$('token-badge').addEventListener('click', () => badge++)
 	p.dialog.close = () => p.dialog.removeAttribute('open')

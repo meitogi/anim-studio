@@ -1,0 +1,46 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync } from 'node:fs'
+import { RAW_URL, INSTALL_URL, COMPOSE_URL, INSTALL_DIR, PAGE_PORT, COMMANDS } from '../web/version.js'
+
+const SCRIPT = readFileSync(new URL('../install.ps1', import.meta.url), 'utf8')
+const code = SCRIPT.split('\n').filter(line => !line.trim().startsWith('#')).join('\n')
+
+test('install.ps1 : downloads files that exist in this repo, from the URLs the panel names', () => {
+	const urls = [...code.matchAll(/'(https:\/\/raw\.githubusercontent\.com\/[^']+)'/g)].map(m => m[1])
+	assert.deepEqual(urls, [COMPOSE_URL, `${RAW_URL}/seccomp.json`])
+	for (const url of [...urls, INSTALL_URL]) {
+		assert.ok(url.startsWith(`${RAW_URL}/`), url)
+		const file = url.slice(RAW_URL.length + 1)
+		assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), `${file} is in the repo`)
+	}
+	assert.ok(SCRIPT.includes(`irm ${INSTALL_URL} | iex`), 'the header shows the install line')
+	assert.equal(COMMANDS[0].command, `irm ${INSTALL_URL} | iex`)
+})
+
+test('install.ps1 : the folder, files and port the panel\'s commands expect', () => {
+	assert.equal(INSTALL_DIR, '$HOME\\anim-studio')
+	assert.match(code, /\$dir = Join-Path \$HOME 'anim-studio'/)
+	assert.match(code, /\$compose = Join-Path \$dir 'compose\.yaml'/)
+	assert.match(code, /Join-Path \$dir 'seccomp\.json'/)
+	assert.match(code, /Join-Path \$dir 'work'\), \(Join-Path \$dir 'claude'\)/)
+	assert.match(code, new RegExp(`\\$port = ${PAGE_PORT}\\b`))
+	assert.match(code, /\$page = "http:\/\/127\.0\.0\.1:\$port"/)
+	for (const { id, command } of COMMANDS.slice(1)) {
+		if (command.includes('docker compose')) assert.ok(command.includes(`-f "${INSTALL_DIR}\\compose.yaml"`), id)
+	}
+})
+
+test('install.ps1 : Windows PowerShell 5.1 syntax, no exit (it runs inside the caller\'s session)', () => {
+	// `irm | iex` runs the script in the person's own PowerShell : `exit` would close it.
+	assert.doesNotMatch(code, /\bexit\b/i)
+	// PowerShell 7 only : ?? / ??= , && / || between commands, ?. member access, ternary.
+	assert.doesNotMatch(code, /\?\?|&&|\|\||\?\.|\s\?\s/)
+	// Invoke-WebRequest without -UseBasicParsing fails on 5.1 machines where IE never ran.
+	const iwr = code.match(/Invoke-WebRequest[^\n]*/g)
+	assert.ok(iwr.length >= 3)
+	for (const line of iwr) assert.match(line, /-UseBasicParsing/)
+	// every docker command is checked
+	assert.match(code, /docker compose -f \$compose pull\n\s+if \(\$LASTEXITCODE -ne 0\)/)
+	assert.match(code, /docker compose -f \$compose up -d\n\s+if \(\$LASTEXITCODE -ne 0\)/)
+})

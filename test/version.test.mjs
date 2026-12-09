@@ -28,14 +28,11 @@ test('semver : numeric per part, v prefix accepted, pre-releases ignored', () =>
 test('commands : the published install and update commands, word for word', () => {
 	// Copied from the project's Distribution decision ; a change there is a change here.
 	const expected = {
-		folder: 'mkdir anim-studio; cd anim-studio',
-		start: 'docker compose -f oci://ghcr.io/meitogi/anim-studio-compose:latest up -d',
-		open: 'start http://localhost:26300',
-		update: 'docker compose -f oci://ghcr.io/meitogi/anim-studio-compose:latest pull; docker compose -f oci://ghcr.io/meitogi/anim-studio-compose:latest up -d',
-		stop: 'docker compose -f oci://ghcr.io/meitogi/anim-studio-compose:latest down',
-		'fallback-start': 'iwr https://raw.githubusercontent.com/meitogi/anim-studio/main/compose.yaml -OutFile compose.yaml; docker compose up -d',
-		'fallback-update': 'iwr https://raw.githubusercontent.com/meitogi/anim-studio/main/compose.yaml -OutFile compose.yaml; docker compose pull; docker compose up -d',
-		'fallback-stop': 'docker compose down',
+		install: 'irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex',
+		open: 'start http://127.0.0.1:26300',
+		stop: 'docker compose -f "$HOME\\anim-studio\\compose.yaml" down',
+		logs: 'docker compose -f "$HOME\\anim-studio\\compose.yaml" logs --tail 100',
+		console: '$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\\anim-studio\\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude',
 	}
 	const actual = {}
 	for (const { id, label, command } of COMMANDS) {
@@ -43,6 +40,7 @@ test('commands : the published install and update commands, word for word', () =
 		actual[id] = command
 	}
 	assert.deepEqual(actual, expected)
+	assert.deepEqual(Object.keys(actual), Object.keys(expected), 'install first, in this order')
 })
 
 test('gateway : answers its baked version on the page origin only', async () => {

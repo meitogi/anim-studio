@@ -1,0 +1,121 @@
+name: Images
+
+# Builds the two containers and pushes them to this repository's own container registry :
+#   ghcr.io/<owner>/anim-studio          (Dockerfile at the root : server + Claude Code)
+#   ghcr.io/<owner>/anim-studio-gateway  (gateway/Dockerfile, plus package.json from the root)
+# for amd64 and arm64 (a Windows PC, an Apple-silicon Mac), tagged `latest`, `sha-<short>` and the
+# version (tag v0.1.0 → 0.1.0). compose.release.yaml and install.ps1 pull these.
+#
+# A release : set `version` in package.json, commit, then push the tag `v<that version>`. The run
+# refuses a tag that differs from package.json (the page shows package.json's version).
+# Run by hand (Actions › Images › Run workflow) on a tag : the same as a push of that tag ; on a
+# branch : `sha-<short>` only, a test build that moves nothing people pull.
+#
+# Once, after the first run : both packages start private on GitHub. Make each one public (the
+# package's settings, « Change visibility » → Public), or `docker compose pull` asks for a login.
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # the registry wants a lower-case name ; a fork's owner may not be
+      - name: Image names and version
+        id: name
+        run: |
+          owner="${GITHUB_REPOSITORY_OWNER,,}"
+          echo "app=ghcr.io/$owner/anim-studio" >> "$GITHUB_OUTPUT"
+          echo "gateway=ghcr.io/$owner/anim-studio-gateway" >> "$GITHUB_OUTPUT"
+          v=$(node -p "require('./package.json').version")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            if [ "$GITHUB_REF_NAME" != "v$v" ]; then
+              echo "::error::Tag $GITHUB_REF_NAME but package.json says $v : tag v$v, or set the version in package.json first."
+              exit 1
+            fi
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to ghcr.io
+        uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tags and labels (app)
+        id: app
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.name.outputs.app }}
+          tags: |
+            type=raw,value=latest,enable=${{ steps.name.outputs.release }}
+            type=sha,prefix=sha-
+            type=raw,value=${{ steps.name.outputs.version }},enable=${{ steps.name.outputs.release }}
+          labels: |
+            org.opencontainers.image.title=anim-studio
+            org.opencontainers.image.version=${{ steps.name.outputs.version }}
+            org.opencontainers.image.description=Claude Code in an isolated container, driven from a local web page
+
+      - name: Tags and labels (gateway)
+        id: gateway
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.name.outputs.gateway }}
+          tags: |
+            type=raw,value=latest,enable=${{ steps.name.outputs.release }}
+            type=sha,prefix=sha-
+            type=raw,value=${{ steps.name.outputs.version }},enable=${{ steps.name.outputs.release }}
+          labels: |
+            org.opencontainers.image.title=anim-studio-gateway
+            org.opencontainers.image.version=${{ steps.name.outputs.version }}
+            org.opencontainers.image.description=anim-studio's gateway : page reverse proxy, egress allowlist, Network page
+
+      - name: Build and push (app)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.app.outputs.tags }}
+          labels: ${{ steps.app.outputs.labels }}
+
+      # the gateway reads its version from the root's package.json (compose's `repo` context)
+      - name: Build and push (gateway)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: gateway
+          build-contexts: repo=.
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.gateway.outputs.tags }}
+          labels: ${{ steps.gateway.outputs.labels }}
+
+      - name: Say what was published
+        run: |
+          {
+            echo "### anim-studio ${{ steps.name.outputs.version }}${{ steps.name.outputs.release != 'true' && ' (test build : sha- only)' || '' }}"
+            echo '```'
+            echo "${{ steps.app.outputs.tags }}"
+            echo "${{ steps.gateway.outputs.tags }}"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
