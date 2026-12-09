@@ -14,6 +14,7 @@ import { createTokenStore } from './token.mjs'
 import { createChat } from './chat.mjs'
 import { listPlans } from './plans.mjs'
 import { createFiles } from './files.mjs'
+import { createProjects } from './projects.mjs'
 import { createTerminal } from './terminal.mjs'
 import { bootstrapGallery, handleGallery, pageCsp, startPreview } from './gallery.mjs'
 import { handleParams } from './params.mjs'
@@ -159,7 +160,7 @@ function json(res, status, body) {
 	res.end(JSON.stringify(body))
 }
 
-export function createServer({ tokens, chat, sessions, work = WORK, files = createFiles({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
+export function createServer({ tokens, chat, sessions, work = WORK, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
 		// A page's call, relayed by the studio (web/page-bridge.js) : page-guard.mjs decides.
@@ -192,6 +193,7 @@ export function createServer({ tokens, chat, sessions, work = WORK, files = crea
 				if (path === '/api/sessions' && req.method === 'GET') return json(res, 200, await sessions())
 				if (path === '/api/plans' && req.method === 'GET') return json(res, 200, listPlans(WORK))
 				if (files(req, res, path)) return
+				if (projects.handle(req, res, path)) return
 			} catch (e) {
 				return json(res, 400, { error: 'bad request' })
 			}
@@ -265,12 +267,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	prepareClaudeConfig()
 	bootstrapWork().catch(e => console.error(`bootstrap : the toolkit copy failed (${e.message}) ; it is retried at the next start.`))
 	const tokens = createTokenStore()
+	// A session moved to another project : the chat reloads its CLAUDE.md.
+	const projects = createProjects({ work: WORK, onSessionMoved: (id, nom) => chat.sessionMoved(id, nom) })
 	const chat = createChat({
 		query,
 		getSessionMessages,
 		getToken: tokens.get,
 		version: VERSION,
 		cwd: WORK,
+		projects,
 	})
 	const sessions = async () => {
 		const list = await listSessions({ dir: WORK }).catch(() => [])
@@ -279,7 +284,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		out.sort((a, b) => b.lastModified - a.lastModified)
 		return out
 	}
-	createServer({ tokens, chat, sessions }).listen(PAGE_PORT, () => console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`))
+	createServer({ tokens, chat, sessions, projects }).listen(PAGE_PORT, () => console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`))
 	startPreview({ work: WORK, port: PREVIEW_PORT }).catch(e => console.error(`preview: ${e.message}`))
 	process.on('SIGTERM', () => process.exit(0))
 }

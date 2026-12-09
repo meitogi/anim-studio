@@ -28,6 +28,7 @@ const ANSWERS = {
 	'/api/sessions': [{ id: 's1', title: 'Une session', lastModified: 1 }],
 	'/api/pages': [{ name: 'outil', title: 'Outil', mtime: 1 }],
 	'/api/info': { version: '0.1.0' },
+	'/api/projects': [{ nom: 'nitrites', title: 'Nitrites', sessions: ['s1'], animations: [], pages: [], plans: [] }],
 }
 
 function studio({ confirm = async () => true } = {}) {
@@ -275,4 +276,46 @@ test('bridge : pages-runtime 1\'s two messages still work, from a page frame onl
 	assert.equal(s.w.document.getElementById('prompt').value, 'Bonjour')
 	assert.equal(s.w.document.getElementById('messages').children.length, 0, 'never sent')
 	assert.deepEqual(s.replies, [], 'no answer to a fire-and-forget message')
+})
+
+test('bridge : projects — list, create, move a session (in, out), tag, untag, delete after the person\'s « Supprimer », startSession in a project', async () => {
+	const s = studio()
+	const ok = async (fn, ...args) => {
+		const r = await call(s, fn, ...args)
+		assert.equal(r.ok, true, `${fn} : ${r.error}`)
+		return r.value
+	}
+	assert.deepEqual(await ok('listProjects'), ANSWERS['/api/projects'])
+	await ok('createProject', 'Shrinkflation')
+	assert.deepEqual(s.calls.at(-1), { path: '/api/projects', method: 'POST', page: 'outil', body: '{"title":"Shrinkflation"}' })
+	await ok('moveSession', 's2', 'nitrites')
+	assert.deepEqual(s.calls.at(-1), { path: '/api/projects/nitrites/sessions/s2', method: 'PUT', page: 'outil', body: undefined })
+	await ok('moveSession', 's1', null)
+	assert.deepEqual(s.calls.slice(-2).map(c => `${c.method} ${c.path}`), ['GET /api/projects', 'DELETE /api/projects/nitrites/sessions/s1'], 'out : removed from the project that holds it')
+	await ok('tagItem', 'nitrites', 'animation', 'intro')
+	assert.deepEqual(s.calls.at(-1), { path: '/api/projects/nitrites/animations/intro', method: 'PUT', page: 'outil', body: undefined })
+	await ok('untagItem', 'nitrites', 'plan', 'nitrites')
+	assert.deepEqual(s.calls.at(-1), { path: '/api/projects/nitrites/plans/nitrites', method: 'DELETE', page: 'outil', body: undefined })
+	assert.match((await call(s, 'tagItem', 'nitrites', 'session', 'x')).error, /animation, page ou plan/)
+	assert.match((await call(s, 'tagItem', '../x', 'animation', 'intro')).error, /projet invalide/)
+	await ok('deleteProject', 'nitrites')
+	assert.match(s.asked.at(-1), /^Supprimer le projet « nitrites » \? La page « outil » le demande\./)
+	assert.deepEqual(s.calls.at(-1), { path: '/api/projects/nitrites', method: 'DELETE', page: 'outil', body: undefined })
+	await ok('writeWork', 'projects/nitrites/CLAUDE.md', '# texte', { mtime: 12.5 })
+	assert.deepEqual(s.calls.at(-1), { path: '/api/files/text?path=projects%2Fnitrites%2FCLAUDE.md&mtime=12.5', method: 'PUT', page: 'outil', body: '# texte' })
+	assert.match((await call(s, 'writeWork', '.claude/settings.json', '{}', { mtime: 1 })).error, /ne peut pas modifier/)
+	const n = s.calls.length
+	s.sent.length = 0
+	await ok('startSession', 'Crée le titre', { project: 'nitrites' })
+	assert.deepEqual(s.sent, [{ type: 'new', project: 'nitrites' }], 'a new session in that project, nothing sent')
+	assert.match((await call(s, 'startSession', 'x', { project: 'Pas Bon' })).error, /projet invalide/)
+	assert.equal(s.calls.length, n)
+})
+
+test('bridge : a deleteProject the person cancels sends nothing', async () => {
+	const s = studio({ confirm: async () => false })
+	const r = await call(s, 'deleteProject', 'nitrites')
+	assert.equal(r.ok, false)
+	assert.equal(r.error, 'La personne a annulé.')
+	assert.deepEqual(s.calls, [])
 })

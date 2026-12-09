@@ -45,7 +45,7 @@ const store = {
 const tab = view => [...document.querySelectorAll('.tabs [data-tab]')].find(t => t.dataset.tab === view)
 const currentView = () => document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab || null
 
-/** Opens the panel on `view` : preview, gallery, files, videos, terminal, pages or a page tab (`page:<nom>`). */
+/** Opens the panel on `view` : preview, gallery, files, videos, terminal, pages, editor or a page tab (`page:<nom>`). */
 export function openPanel(view) {
   for (const t of document.querySelectorAll('.tabs .extra')) t.hidden = t.dataset.tab !== view
   // The chat keeps its room : the rail folds to icons while the panel is open.
@@ -201,7 +201,7 @@ $('menu-toggle').addEventListener('click', () => {
 })
 // The drawer closes once a session is picked ; the menu once an item is.
 $('rail').addEventListener('click', e => {
-  if (narrow.matches && e.target.closest('#session-list button, #new-session')) app.dataset.railDrawer = 'closed'
+  if (narrow.matches && e.target.closest('#session-list .session-open, #session-list .project-new, #session-list .project-claude, #new-session')) app.dataset.railDrawer = 'closed'
 })
 $('menu').addEventListener('click', e => {
   if (e.target.closest('button, a') && !e.target.closest('#pages-toggle')) {

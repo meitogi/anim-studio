@@ -97,7 +97,7 @@ test('bootstrap : runtime copied when absent or older, kept when newer ; sample 
 
 // ── listing ─────────────────────────────────────────────────────────────
 
-test('listAnimations : index.html required, meta.json read, CREDITS.md seen, newest first', () => {
+test('listAnimations : index.html required, meta.json read, CREDITS.md seen, its <title>, newest first', () => {
 	const work = tmp()
 	assert.deepEqual(listAnimations(work), [], 'no animations folder yet')
 	const make = (name, files, when) => {
@@ -108,13 +108,14 @@ test('listAnimations : index.html required, meta.json read, CREDITS.md seen, new
 		}
 	}
 	make('old', { 'index.html': '<canvas>' }, 1000)
-	make('new', { 'index.html': '<canvas>', 'meta.json': '{"duration":3,"fps":60}', 'CREDITS.md': 'x' }, 2000)
+	make('new', { 'index.html': '<title>Nitrites &amp;\n  titre</title><canvas>', 'meta.json': '{"duration":3,"fps":60}', 'CREDITS.md': 'x' }, 2000)
 	make('broken-meta', { 'index.html': '<canvas>', 'meta.json': '{nope' }, 1500)
 	make('no-index', { 'main.js': '' }, 3000)
 	make('.hidden', { 'index.html': '' }, 3000)
 	const list = listAnimations(work)
 	assert.deepEqual(list.map(a => a.name), ['new', 'broken-meta', 'old'])
-	assert.deepEqual(list[0], { name: 'new', mtime: 2_000_000, credits: true, duration: 3, fps: 60 })
+	assert.deepEqual(list[0], { name: 'new', title: 'Nitrites & titre', mtime: 2_000_000, credits: true, duration: 3, fps: 60 })
+	assert.equal(list[2].title, '', 'no <title>')
 	assert.equal(list[1].duration, undefined)
 	mkdirSync(join(work, 'reference'))
 	for (const f of ['b.mp4', 'a.webm', 'notes.txt', '.x.mp4']) writeFileSync(join(work, 'reference', f), '')

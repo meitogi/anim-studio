@@ -1,4 +1,4 @@
-// pages-runtime 2
+// pages-runtime 3
 // Helpers for a page : a mini-app in /work/pages/<nom>/, opened beside the
 // chat in anim-studio. Import it from the page :
 //
@@ -21,15 +21,21 @@
 //     values, toDisk, fill }) → the job, queued in « Exports » (values : the
 //     saved settings when left out) ; listExports() → this page's jobs
 //     [{ id, state, progress, text, … }] ; cancelExport(id) ; listReferences()
-//   Files of /work : writeWork(path, data, { overwrite }) → text, Blob or
-//     ArrayBuffer, into an existing folder ; uploadWork(file, { dir = 'uploads',
+//   Files of /work : writeWork(path, data, { overwrite, mtime }) → text, Blob or
+//     ArrayBuffer, into an existing folder (mtime : a text file's mtime from
+//     listWork ; refused if it changed since — Fichiers' editor check) ; uploadWork(file, { dir = 'uploads',
 //     name }) → { path } (a taken name gets -2, -3…) ; deleteWork(path) ;
 //     downloadFile(path) ; downloadFolder(dir) (a zip) ; mention(path) → @path
 //     in the message box
-//   Sessions : listPlans() (Vidéos) ; listSessions() ; startSession(prompt) →
-//     a new session, the prompt in the message box, NOT sent : the person
-//     presses Envoyer ; openSession(id) ; insertInPrompt(text) → after what is
-//     typed, not sent
+//   Sessions : listPlans() (Vidéos) ; listSessions() ; startSession(prompt,
+//     { project }) → a new session (in that project when given), the prompt in
+//     the message box, NOT sent : the person presses Envoyer ; openSession(id) ;
+//     insertInPrompt(text) → after what is typed, not sent
+//   Projets : listProjects() → [{ nom, title, sessions, animations, pages,
+//     plans }] ; createProject(title) → { nom, … } ; moveSession(id, nom | null) ;
+//     tagItem(nom, 'animation' | 'page' | 'plan', name) ; untagItem(…) ;
+//     deleteProject(nom) (refused when its folder holds more than an unwritten
+//     CLAUDE.md)
 //   Pages and views : listPages() ; openPage(nom) ; openView('preview' |
 //     'gallery' | 'files' | 'videos' | 'pages') ; studioInfo() → { version }
 // A deletion shows the person a confirmation naming the page and the path ;
@@ -128,8 +134,14 @@ export const downloadFolder = (dir = '') => ask('downloadFolder', dir)
 export const mention = path => ask('mention', path)
 export const listPlans = () => ask('listPlans')
 export const listSessions = () => ask('listSessions')
-export const startSession = prompt => ask('startSession', String(prompt))
+export const startSession = (prompt, options = {}) => ask('startSession', String(prompt), options)
 export const openSession = id => ask('openSession', id)
+export const listProjects = () => ask('listProjects')
+export const createProject = title => ask('createProject', title)
+export const deleteProject = nom => ask('deleteProject', nom)
+export const moveSession = (id, nom) => ask('moveSession', id, nom ?? null)
+export const tagItem = (nom, kind, name) => ask('tagItem', nom, kind, name)
+export const untagItem = (nom, kind, name) => ask('untagItem', nom, kind, name)
 export const listPages = () => ask('listPages')
 export const openPage = nom => ask('openPage', nom)
 export const openView = view => ask('openView', view)

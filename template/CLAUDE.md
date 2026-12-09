@@ -54,6 +54,7 @@ Page prête : [<titre lisible>](/pages/<nom-du-dossier>/)
 │   └── assets/                its images, models, data
 ├── pages/<name>/index.html    your mini-apps (Pages, below)
 ├── pages-runtime.js           the pages' helpers (do not edit)
+├── projects/<name>/           projects (below) : CLAUDE.md + project.json
 ├── videos/<topic>/PLAN.md     video plans (skill planifier-video)
 ├── reference/                 the person's reference videos
 ├── uploads/                   files dropped in the chat
@@ -380,7 +381,8 @@ insertInPrompt('Refais la séquence 3')       // into the message box ; the pers
 | Fichiers : list, read, write, upload, delete, download, zip | `listWork`, `readWork`, `writeWork(path, data, { overwrite })`, `uploadWork(file, { dir, name })`, `deleteWork(path)`, `downloadFile(path)`, `downloadFolder(dir)` |
 | « Ajouter au prompt » (@path) | `mention(path)` |
 | Vidéos : plans, « Créer cette animation » | `listPlans()`, `startSession(prompt)` |
-| Sessions : list, new with a prompt, reopen | `listSessions()`, `startSession(prompt)`, `openSession(id)` |
+| Sessions : list, new with a prompt, reopen | `listSessions()`, `startSession(prompt, { project })`, `openSession(id)` |
+| Projets : list, create, move a session, tag an item, delete | `listProjects()`, `createProject(title)`, `moveSession(id, nom \| null)`, `tagItem(nom, 'animation' \| 'page' \| 'plan', name)`, `untagItem(…)`, `deleteProject(nom)` |
 | Pages, the side panel's views | `listPages()`, `openPage(nom)`, `openView('preview' \| 'gallery' \| 'files' \| 'videos' \| 'pages')` |
 | Version | `studioInfo()` |
 
@@ -401,6 +403,23 @@ insertInPrompt('Refais la séquence 3')       // into the message box ; the pers
   (`./data.json`).
 - End with `Page prête : [<titre>](/pages/<name>/)`. `pages/exemple/` is a
   small notes app to start from (it also lists the animations).
+
+## Projets
+
+The person groups sessions in **projects** (the left rail). A project is
+`/work/projects/<name>/` holding its own `CLAUDE.md` and a `project.json`
+(its title, its sessions, and the animations, pages and plans made in it).
+
+- In a session of a project, that project's `CLAUDE.md` is loaded **in
+  addition to** this file : its rules (colours, fonts, tone, format,
+  sources) win for that project. The top of the chat names the project.
+- Edit a project's `CLAUDE.md` when the person asks (« retiens pour ce
+  projet que… ») ; it is read again at the project's next session.
+- **Never write `project.json` by hand** : the studio keeps it. Your
+  « Animation prête » / « Page prête » / « Plan prêt » lines add the item
+  to the project on their own.
+- Other files may live in the project's folder (notes, sources) ; the
+  animations themselves stay in `animations/`.
 
 ## Skills
 

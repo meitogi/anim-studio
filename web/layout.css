@@ -26,15 +26,15 @@ button.link, a.link { border: 0; background: none; color: var(--muted); padding:
 button.link:hover, a.link:hover { color: var(--fg); background: none; }
 
 /* ── sessions rail ── */
-.rail { width: 13.5rem; flex: none; display: flex; flex-direction: column; gap: .35rem; padding: .5rem .45rem; border-right: 1px solid var(--line); background: var(--bg); min-height: 0; }
+.rail { width: 15rem; flex: none; display: flex; flex-direction: column; gap: .35rem; padding: .5rem .45rem; border-right: 1px solid var(--line); background: var(--bg); min-height: 0; }
 .rail-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem; padding-left: .35rem; }
 .rail-head h2 { font-size: var(--fs-small); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .rail-collapse { border-color: transparent; background: transparent; color: var(--muted); }
 .new-session { display: flex; justify-content: center; gap: .4rem; }
 .session-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; display: grid; gap: .15rem; align-content: start; }
-.session-list li button { width: 100%; text-align: left; border: 0; border-radius: var(--radius-ctl); padding: .3rem .5rem; display: grid; gap: 0; background: transparent; }
-.session-list li button:hover { background: var(--hover); }
-.session-list li button[aria-current="true"] { background: var(--user); }
+.session-list .session-open { width: 100%; text-align: left; border: 0; border-radius: var(--radius-ctl); padding: .3rem .5rem; display: grid; gap: 0; background: transparent; }
+.session-list .session-open:hover { background: var(--hover); }
+.session-list .session-open[aria-current="true"] { background: var(--user); }
 .session-list .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-list .when { color: var(--muted); font-size: 11px; }
 .session-list .initial { display: none; }
@@ -46,6 +46,7 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
   .app[data-rail="collapsed"] .rail { width: 2.75rem; padding-inline: .3rem; align-items: center; }
   .app[data-rail="collapsed"] .rail-head h2,
   .app[data-rail="collapsed"] .new-session .label,
+  .app[data-rail="collapsed"] .new-project,
   .app[data-rail="collapsed"] .session-list { display: none; }
   .app[data-rail="collapsed"] .rail-head { padding: 0; }
   .app[data-rail="collapsed"] .new-session, .app[data-rail="collapsed"] .rail-collapse { width: var(--ctl-h); padding-inline: 0; }

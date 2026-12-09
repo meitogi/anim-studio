@@ -5,6 +5,15 @@
 //   ENV  → a Bash tool call running env, /proc/*/environ and ls / ; its
 //          output is echoed back as text and logged here
 //   SLOW → a long, slow stream (to test Stop)
+//   MARKS? → replies with the MARK-… words found anywhere in the request
+//          (system prompt, CLAUDE.md reminders, messages) : which CLAUDE.md
+//          files Claude Code sent, and whether /work/CLAUDE.md (the
+//          template's « # anim-studio — your workspace ») was in it
+//   a request holding « termine chacune de tes réponses par le mot X » (a
+//          project's CLAUDE.md, suites/live-projects.mjs) → the plain reply
+//          ends with X, as a model following that rule would
+//   PRETE → a reply ending with an « Animation prête » line (MOCK_ANIM, else
+//          nitrites-s01-titre)
 //   else → a short streamed reply
 // Every request is logged (method, path, whether a bearer was present, and
 // every tool_result in full) so a test can grep for a leaked token.
@@ -37,7 +46,11 @@ function lastUser(body) {
 	return { text, said, toolResult }
 }
 
-function plan(body) {
+/** The distinct MARK-… words of a raw request body, sorted. */
+const marksIn = raw => [...new Set(raw.match(/MARK-[A-Z0-9-]+/g) || [])].sort()
+const hasWorkGuide = raw => /anim-studio (—|\\u2014) your workspace/.test(raw)
+
+function plan(body, raw = '') {
 	const { text, said, toolResult } = lastUser(body)
 	if (toolResult) {
 		console.log(JSON.stringify({ event: 'tool_result', id: toolResult.id, content: toolResult.content }))
@@ -79,10 +92,16 @@ function plan(body) {
 			},
 		}
 	}
+	if (/\bMARKS\?/.test(said || text)) {
+		const marks = marksIn(raw).filter(m => !(said || text).includes(m))
+		return { text: `Marqueurs vus : ${marks.join(', ') || 'aucun'} ; /work/CLAUDE.md : ${hasWorkGuide(raw) ? 'oui' : 'non'}` }
+	}
+	if (/\bPRETE\b/.test(said || text)) return { text: `C'est fait.\nAnimation prête : [Mock](/animations/${process.env.MOCK_ANIM || 'nitrites-s01-titre'}/)` }
 	const run = /\bRUN: (.+)$/s.exec(text)
 	if (run) return { tool: { id: `toolu_env_${++n}`, name: 'Bash', input: { command: run[1], description: 'Run a command' } } }
 	if (/\bSLOW\b/.test(text)) return { text: Array.from({ length: 120 }, (_, i) => `mot${i} `).join(''), delay: 250 }
-	return { text: `Bonjour ! Réponse simulée à : ${said.slice(0, 80)}` }
+	const rule = /termine chacune de tes réponses par le mot (\p{L}+)/u.exec(raw)
+	return { text: `Bonjour ! Réponse simulée à : ${said.slice(0, 80)}${rule ? ` ${rule[1]}` : ''}` }
 }
 
 function sse(res, event, data) {
@@ -127,7 +146,8 @@ http
 				try {
 					body = JSON.parse(raw)
 				} catch {}
-				const p = plan(body)
+				console.log(JSON.stringify({ event: 'marks', marks: marksIn(raw), workGuide: hasWorkGuide(raw) }))
+				const p = plan(body, raw)
 				if (body.stream) return stream(res, p)
 				res.writeHead(200, { 'content-type': 'application/json' })
 				const content = p.tool ? [{ type: 'tool_use', ...p.tool }] : [{ type: 'text', text: p.text }]

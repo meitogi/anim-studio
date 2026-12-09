@@ -18,7 +18,9 @@
 .anim-card button { grid-column: 1 / -1; justify-self: start; }
 .anim-card .actions { grid-column: 1 / -1; display: flex; gap: .3rem; align-items: center; margin-top: .15rem; }
 .anim-card .actions .delete { margin-left: auto; }
-.anim-card .delete { color: var(--muted); border-color: transparent; background: transparent; }
+.anim-card .delete, .anim-card .tag-project { color: var(--muted); border-color: transparent; background: transparent; }
+.anim-card .tag-project { width: var(--ctl-h); padding: 0; display: inline-grid; place-items: center; }
+.anim-card .tag-project:hover { color: var(--accent); border-color: var(--accent); }
 .anim-card .delete:hover { color: var(--danger); border-color: var(--danger); }
 .gallery-msg { margin: 0 .6rem .4rem; font-size: var(--fs-ui); color: var(--muted); }
 .gallery.dragging { outline: 2px dashed var(--accent); outline-offset: -6px; }

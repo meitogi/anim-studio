@@ -1,9 +1,11 @@
 // Files tab : browse /work, preview, download, delete, zip a folder,
-// drag-and-drop upload. Also the chat's drop zone and « Joindre » : a file dropped there goes to
+// drag-and-drop upload, and a plain text editor (also the panel's « editor »
+// view, where a project's CLAUDE.md opens). Also the chat's drop zone and « Joindre » : a file dropped there goes to
 // /work/uploads and an @uploads/<name> reference is typed into the composer
 // at the caret — nothing is attached or sent by itself.
 
 import { confirmBox, deletePath } from './confirm.js'
+import { openPanel, closePanel } from './layout.js'
 
 const $ = id => document.getElementById(id)
 const GB4 = 4 * 1024 ** 3
@@ -11,6 +13,8 @@ const IMAGE_EXT = /\.(png|jpe?g|gif|webp|avif|svg)$/i
 const VIDEO_EXT = /\.(mp4|m4v|webm|mov|ogv)$/i
 const TEXT_EXT = /\.(txt|md|json|csv|html|css|js|mjs|ts|ya?ml|log|srt|vtt)$/i
 const TEXT_MAX = 1024 * 1024
+/** What opens in the editor (server/files.mjs's TEXT_EDIT), up to TEXT_MAX. */
+const EDIT_EXT = /\.(md|txt|json|csv|js|css|html|ya?ml)$/i
 export const TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6"/></svg>'
 
 function el(tag, cls, text) {
@@ -182,8 +186,15 @@ async function remove(path, kind) {
 
 async function preview(path, entry) {
   const box = $('files-preview')
+  if (filesEditor && !(await leaveEditor(filesEditor))) return
+  filesEditor = null
   box.replaceChildren()
   const name = entry.name
+  if (EDIT_EXT.test(name) && entry.size <= TEXT_MAX) {
+    filesEditor = textEditor(path)
+    box.append(filesEditor.node)
+    return
+  }
   box.append(el('div', 'preview-title', name))
   if (IMAGE_EXT.test(name)) {
     const img = el('img')
@@ -213,6 +224,209 @@ async function preview(path, entry) {
   dl.download = name
   box.append(dl)
 }
+
+// ── text editor ──────────────────────────────────────────────────────────
+
+/** What the editor says under a file Claude reads at the start of a session. */
+export function hintFor(path) {
+  if (path === 'CLAUDE.md') return 'Lu par Claude au début de chaque session.'
+  if (/^projects\/[^/]+\/CLAUDE\.md$/.test(path)) return 'Pris en compte à la prochaine session du projet.'
+  return ''
+}
+
+const editors = []
+let filesEditor = null
+let viewEditor = null
+
+/** Asks before dropping unsaved changes ; true when the editor may go. */
+async function leaveEditor(editor) {
+  if (!editor.dirty()) return true
+  return confirmBox(`Quitter ${editor.path.split('/').pop()} sans enregistrer ?`, 'Tes modifications non enregistrées seront perdues.', 'Quitter sans enregistrer')
+}
+
+/**
+ * A plain <textarea> editor on the /work file `path` : « Enregistrer » or
+ * Ctrl/Cmd+S, an unsaved mark, and a conflict bar when the file changed
+ * elsewhere since it was opened (Recharger / Écraser).
+ * { node, path, dirty(), save(force), load() }
+ */
+export function textEditor(path) {
+  const node = el('div', 'editor')
+  const head = el('div', 'editor-head')
+  const mark = el('span', 'editor-dirty', 'Non enregistré')
+  mark.hidden = true
+  head.append(el('span', 'editor-path', path), mark)
+  const conflict = el('div', 'editor-conflict')
+  conflict.setAttribute('role', 'alert')
+  conflict.hidden = true
+  const reload = el('button', '', 'Recharger')
+  const overwrite = el('button', 'danger', 'Écraser')
+  reload.type = overwrite.type = 'button'
+  conflict.append(el('span', '', 'Modifié ailleurs depuis l\'ouverture — recharger (tes modifications sont perdues) ou écraser (la version d\'ailleurs est perdue) ?'), reload, overwrite)
+  const area = el('textarea', 'editor-text')
+  area.spellcheck = false
+  area.setAttribute('aria-label', `Contenu de ${path}`)
+  area.disabled = true
+  const foot = el('div', 'editor-foot')
+  const status = el('span', 'editor-state muted small', 'Chargement…')
+  const save = el('button', 'primary', 'Enregistrer')
+  save.type = 'button'
+  foot.append(el('span', 'muted small', hintFor(path)), el('span', 'spacer'), status, save)
+  node.append(head, conflict, area, foot)
+
+  let saved = ''
+  let mtime = null
+  const dirty = () => !area.disabled && area.value !== saved
+  const refresh = () => {
+    mark.hidden = !dirty()
+    save.disabled = area.disabled || !dirty()
+  }
+
+  async function load() {
+    conflict.hidden = true
+    area.disabled = true
+    status.textContent = 'Chargement…'
+    try {
+      const res = await fetch(`/api/files/text?path=${encodeURIComponent(path)}`)
+      const body = await res.json()
+      if (!res.ok) throw new Error(body.message || body.error)
+      saved = area.value = body.text
+      mtime = body.mtime
+      area.disabled = false
+      status.textContent = ''
+    } catch (e) {
+      status.textContent = `Lecture impossible (${e.message || 'erreur réseau'}).`
+    }
+    refresh()
+  }
+
+  /** Saves ; resolves true when the file on disk now holds the text. */
+  async function write(force) {
+    if (area.disabled) return false
+    const text = area.value
+    save.disabled = true
+    status.textContent = 'Enregistrement…'
+    const q = `path=${encodeURIComponent(path)}${mtime === null ? '' : `&mtime=${mtime}`}${force ? '&force=1' : ''}`
+    try {
+      const res = await fetch(`/api/files/text?${q}`, { method: 'PUT', headers: { 'content-type': 'text/plain; charset=utf-8' }, body: text })
+      const body = await res.json().catch(() => ({}))
+      if (res.status === 409) {
+        conflict.hidden = false
+        status.textContent = ''
+        refresh()
+        return false
+      }
+      if (!res.ok) throw new Error(body.message || body.error || `HTTP ${res.status}`)
+      saved = text
+      mtime = body.mtime
+      conflict.hidden = true
+      status.textContent = `Enregistré à ${new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`
+      refresh()
+      return true
+    } catch (e) {
+      status.textContent = `Pas enregistré : ${e.message || 'erreur réseau'}.`
+    }
+    refresh()
+    return false
+  }
+
+  area.addEventListener('input', refresh)
+  node.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 's') {
+      e.preventDefault()
+      write(false)
+    }
+  })
+  save.addEventListener('click', () => write(false))
+  reload.addEventListener('click', load)
+  overwrite.addEventListener('click', () => write(true))
+  const editor = { node, path, dirty, save: write, load }
+  for (let i = editors.length - 1; i >= 0; i--) if (!editors[i].node.isConnected) editors.splice(i, 1)
+  editors.push(editor)
+  load()
+  return editor
+}
+
+// Leaving the studio with unsaved text : the browser's own warning.
+window.addEventListener('beforeunload', e => {
+  for (const ed of editors) {
+    if (!ed.node.isConnected || !ed.dirty()) continue
+    e.preventDefault()
+    e.returnValue = ''
+    return
+  }
+})
+
+const editorSection = document.querySelector('[data-panel="editor"]')
+const editorTab = document.querySelector('.tabs [data-tab="editor"]')
+const editorEmpty = $('editor-empty')
+// The panel tab shown before the editor, where its × goes back ; null : the panel was closed.
+let returnTo = null
+
+const panelView = () => ($('side-panel').hidden ? null : document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab || null)
+
+/** The panel's editor view on `path` (a project's « CLAUDE.md », the chat band's link). */
+export async function editInPanel(path) {
+  const from = panelView()
+  if (from !== 'editor') returnTo = from
+  if (!(viewEditor?.path === path && viewEditor.node.isConnected)) {
+    if (viewEditor && !(await leaveEditor(viewEditor))) return openPanel('editor')
+    viewEditor = textEditor(path)
+    editorSection.replaceChildren(viewEditor.node)
+    editorTab.textContent = path.split('/').pop()
+    editorTab.title = path
+    $('editor-close').setAttribute('aria-label', `Fermer ${path}`)
+  }
+  openPanel('editor')
+}
+document.addEventListener('anim:edit', e => editInPanel(e.detail.path))
+
+/** « Fermer sans enregistrer ? » : resolves 'save', 'discard' or null (Annuler, Escape). */
+export function closeBox(name) {
+  const dialog = el('dialog', 'confirm-dialog')
+  const save = el('button', 'primary', 'Enregistrer')
+  const discard = el('button', 'danger', 'Fermer sans enregistrer')
+  const cancel = el('button', '', 'Annuler')
+  save.type = discard.type = cancel.type = 'button'
+  const row = el('div', 'row')
+  row.append(cancel, discard, save)
+  dialog.append(el('h2', '', 'Fermer sans enregistrer ?'), el('p', 'muted', `Tes modifications de ${name} ne sont pas enregistrées.`), row)
+  document.body.append(dialog)
+  return new Promise(resolve => {
+    let answer = null
+    const pick = value => () => {
+      answer = value
+      dialog.close()
+    }
+    save.addEventListener('click', pick('save'))
+    discard.addEventListener('click', pick('discard'))
+    cancel.addEventListener('click', pick(null))
+    dialog.addEventListener('close', () => {
+      dialog.remove()
+      resolve(answer)
+    })
+    dialog.showModal()
+    save.focus()
+  })
+}
+
+/** The editor tab's × : asks first when unsaved, then back to the tab shown before (or the panel closes). */
+export async function closeEditor() {
+  if (viewEditor?.dirty()) {
+    const choice = await closeBox(viewEditor.path.split('/').pop())
+    if (!choice) return false
+    if (choice === 'save' && !(await viewEditor.save(false))) return false
+  }
+  viewEditor = null
+  editorSection.replaceChildren(editorEmpty)
+  let back = null
+  for (const t of document.querySelectorAll('.tabs [data-tab]')) if (t.dataset.tab === returnTo) back = returnTo
+  returnTo = null
+  if (back) openPanel(back)
+  else closePanel()
+  return true
+}
+$('editor-close').addEventListener('click', closeEditor)
 
 $('files-zip').addEventListener('click', async () => {
   const q = `dir=${encodeURIComponent(cwd)}`

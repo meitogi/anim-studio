@@ -86,6 +86,13 @@ function writeTarget(req, path) {
 	const key = `${req.method} ${path}`
 	if (key === 'POST /api/files/upload') return `${q.get('dir') ?? ''}/${q.get('name') ?? ''}`
 	if (key === 'DELETE /api/files') return q.get('path') ?? ''
+	if (key === 'PUT /api/files/text') return q.get('path') ?? ''
+	// Projects : their project.json (a create writes under projects/ too).
+	if (key === 'POST /api/projects') return 'projects/project.json'
+	const p = /^\/api\/projects\/([^/]+)(?:\/(sessions|animations|pages|plans)\/[^/]+)?$/.exec(path)
+	if (p && (req.method === 'PATCH' || req.method === 'DELETE' || (req.method === 'PUT' && p[2]))) {
+		return decode(p[1]) === null ? null : `projects/${decode(p[1])}/project.json`
+	}
 	let m = /^\/api\/animations\/([^/]+)\/params$/.exec(path)
 	if (m && req.method === 'PUT') return decode(m[1]) === null ? null : `animations/${decode(m[1])}/params.json`
 	m = /^\/api\/exports\/([^/]+)$/.exec(path)

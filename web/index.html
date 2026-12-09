@@ -27,6 +27,8 @@
 <script src="/activity.js" type="module"></script>
 <link rel="stylesheet" href="/queue.css">
 <script src="/queue.js" type="module"></script>
+<link rel="stylesheet" href="/projects.css">
+<script src="/projects.js" type="module"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -78,10 +80,12 @@
         <button id="rail-collapse" class="rail-collapse" type="button" title="Replier" aria-label="Replier les sessions">‹</button>
       </div>
       <button id="new-session" class="new-session" type="button" title="Nouvelle session"><span class="plus">+</span><span class="label">Nouvelle session</span></button>
+      <button id="new-project" class="new-project" type="button" title="Nouveau projet : un groupe de sessions avec son propre CLAUDE.md">+ Nouveau projet</button>
       <ul id="session-list" class="session-list"></ul>
     </aside>
 
     <section class="chat">
+      <div id="project-band" class="project-band" hidden><span id="project-band-text" class="project-band-text"></span><button id="project-band-edit" class="link" type="button">CLAUDE.md</button></div>
       <div id="messages" class="messages" aria-live="polite"></div>
       <div id="activity" class="activity" hidden>
         <button id="activity-strip" class="activity-strip" type="button" aria-expanded="false" aria-controls="activity-list"><span class="activity-dot"></span><span id="activity-strip-text"></span></button>
@@ -124,6 +128,7 @@
           <button role="tab" aria-selected="false" data-tab="videos" class="extra" hidden>Vidéos</button>
           <button role="tab" aria-selected="false" data-tab="terminal" class="extra" hidden>Terminal</button>
           <button role="tab" aria-selected="false" data-tab="pages" class="extra" hidden>Pages</button>
+          <span class="editor-tab"><button role="tab" aria-selected="false" data-tab="editor" class="extra" hidden>CLAUDE.md</button><button id="editor-close" class="tab-close" type="button" title="Fermer ce fichier" aria-label="Fermer le fichier">×</button></span>
         </nav>
         <button id="panel-wide" class="panel-wide" type="button" title="Afficher en grand" aria-label="Afficher en grand"><svg class="to-wide" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="to-beside" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 6.5h-4v-4M9.5 6.5 14 2M2.5 9.5h4v4M6.5 9.5 2 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="panel-close" class="panel-close" type="button" title="Fermer le panneau" aria-label="Fermer le panneau">×</button>
@@ -132,6 +137,7 @@
         <section data-panel="gallery" class="gallery">
           <div class="gallery-head">
             <span id="gallery-count" class="muted small"></span>
+            <label class="only-project" data-view="gallery" hidden><input type="checkbox"> Uniquement du projet en cours</label>
             <span class="spacer"></span>
             <span class="muted small hint">ou glisse des fichiers ici</span>
             <label class="button" title="Envoie des fichiers dans work/uploads">+ Ajouter des fichiers<input id="gallery-pick" type="file" multiple hidden></label>
@@ -227,8 +233,12 @@
           <div id="term" class="term"></div>
         </section>
         <section data-panel="videos" hidden></section>
+        <section data-panel="editor" class="editor-view" hidden>
+          <p id="editor-empty" class="placeholder">Ouvre un fichier texte depuis Fichiers, ou le CLAUDE.md d'un projet.</p>
+        </section>
         <section data-panel="pages" class="pages" hidden>
           <div class="pages-bar">
+            <label class="only-project" data-view="pages" hidden><input type="checkbox"> Uniquement du projet en cours</label>
             <span class="spacer"></span>
             <button id="pages-refresh" type="button">Actualiser</button>
           </div>
