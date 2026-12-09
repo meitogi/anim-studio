@@ -6,11 +6,25 @@
 .gallery { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
 .gallery-head { display: flex; align-items: center; justify-content: space-between; gap: .4rem; padding: .4rem .6rem; flex-wrap: wrap; }
 .gallery-head .spacer { flex: 1; }
+.gallery-add { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+@media (max-width: 480px) {
+  .gallery-head .spacer { display: none; }
+  .gallery-head .view-search { flex: 1 1 8rem; }
+}
 .gallery > .placeholder { flex: 1; margin: 0; }
 .gallery-list { list-style: none; margin: 0; padding: 0 .6rem .6rem; display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: .5rem; }
 .anim-card { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--bg); display: flex; flex-direction: column; }
-.anim-card .thumb { aspect-ratio: 16 / 9; cursor: pointer; background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 16px 16px; }
-.anim-card .thumb iframe { width: 100%; height: 100%; border: 0; display: block; pointer-events: none; }
+.anim-card .thumb { position: relative; aspect-ratio: 16 / 9; cursor: pointer; background: repeating-conic-gradient(var(--checker-a) 0 25%, var(--checker-b) 0 50%) 0 0 / 16px 16px; }
+/* The still picture, and over it while hovered or focused, the animation playing. */
+.anim-card .thumb img, .anim-card .thumb iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; object-fit: contain; pointer-events: none; }
+.anim-card .thumb-note { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-small); color: var(--muted); }
+.anim-card .thumb[data-state="done"] .thumb-note { display: none; }
+.anim-card .thumb[data-state="error"] .thumb-note { color: var(--danger); background: color-mix(in srgb, var(--bg) 80%, transparent); }
+/* Beyond « Afficher plus » : not drawn. */
+.gallery-list > .beyond { display: none; }
+.more-items { align-self: center; margin: 0 .6rem .8rem; }
+/* A thumbnail's capture frame : invisible but on screen (thumbs.js). */
+.thumb-frame { position: fixed; right: 0; bottom: 0; width: 2px; height: 2px; border: 0; opacity: 0; pointer-events: none; }
 .anim-card .meta { padding: .4rem .5rem .45rem .6rem; display: grid; grid-template-columns: 1fr auto; gap: .15rem .4rem; align-items: center; }
 .anim-card .name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .anim-card .chip { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--ok); border: 1px solid var(--ok); border-radius: 999px; padding: 0 .4rem; }
