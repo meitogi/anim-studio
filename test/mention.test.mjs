@@ -9,7 +9,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
-import { markdown, parseMessage } from '../web/messages.js'
+import { markdown, parseMessage, mentionText } from '../web/messages.js'
 
 const web = new URL('../web/', import.meta.url)
 const windows = []
@@ -41,6 +41,7 @@ function page() {
 	}
 	w.parseMessage = parseMessage
 	w.markdown = markdown
+	w.mentionText = mentionText
 	w.resultCard = () => w.document.createElement('div')
 	w.confirmBox = async () => false
 	w.deletePath = async () => ''

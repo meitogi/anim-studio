@@ -320,3 +320,38 @@ function inline(s) {
 export function markdown(text) {
   return blocks(String(text).split('\n'))
 }
+
+// ── @mentions ───────────────────────────────────────────────────────────────
+// The form Claude Code 2.1.337 attaches (measured) : « @ » at the start or
+// after whitespace, then a path up to the next whitespace, or « @"…" » for a
+// path holding spaces (a backslash escape is not read). A trailing « . » is
+// not part of the path.
+
+/** The mention of the /work path `path`, as Claude Code reads it. */
+export const mentionText = path => (/\s/.test(path) ? `@"${path}"` : `@${path}`)
+
+const MENTION = /(^|\s)@(?:"([^"\n]+)"|([^\s"]+))/g
+const TRAILING = /[.,;:!?]+$/
+
+/** `text` split into { type: 'text', text } and { type: 'mention', path, text } parts, in order. */
+export function splitMentions(text) {
+  const s = String(text)
+  const parts = []
+  let at = 0
+  for (const m of s.matchAll(MENTION)) {
+    const start = m.index + m[1].length
+    let raw = m[0].slice(m[1].length)
+    let path = m[2]
+    if (path === undefined) {
+      const cut = TRAILING.exec(m[3])
+      path = cut ? m[3].slice(0, cut.index) : m[3]
+      raw = `@${path}`
+      if (!path) continue
+    }
+    if (start > at) parts.push({ type: 'text', text: s.slice(at, start) })
+    parts.push({ type: 'mention', path, text: raw })
+    at = start + raw.length
+  }
+  if (at < s.length) parts.push({ type: 'text', text: s.slice(at) })
+  return parts
+}
