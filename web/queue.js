@@ -35,8 +35,40 @@ export function add(spec) {
   jobs.push(job)
   list.prepend(row(job))
   paint(job)
+  fly(spec.name)
   next()
   return job
+}
+
+// The job « goes up » : a chip with the animation's name flies from
+// « Exporter » to the header's « Exports » (450 ms, transform and opacity
+// only), then the counter pulses once. Reduced motion : the pulse alone.
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+function pulse() {
+  // The job may already be done (a short animation) : then « Exports » itself pulses.
+  const target = countEl.hidden ? toggle : countEl
+  if (typeof target.animate === 'function') target.animate([{ transform: 'scale(1)' }, { transform: `scale(${target === countEl ? 1.4 : 1.1})` }, { transform: 'scale(1)' }], { duration: 400, easing: 'ease-out', id: 'export-pulse' })
+}
+
+function fly(name) {
+  const from = $('export-start')
+  if (reducedMotion() || typeof document.body.animate !== 'function' || !from?.getClientRects().length || !toggle.getClientRects().length) return pulse()
+  const chip = document.createElement('div')
+  chip.className = 'export-flight'
+  chip.textContent = name
+  chip.setAttribute('aria-hidden', 'true')
+  document.body.append(chip)
+  const a = from.getBoundingClientRect()
+  const b = toggle.getBoundingClientRect()
+  const c = chip.getBoundingClientRect()
+  const at = (r, scale) => `translate(${r.left + r.width / 2 - c.width / 2}px, ${r.top + r.height / 2 - c.height / 2}px) scale(${scale})`
+  const flight = chip.animate([{ transform: at(a, 1), opacity: 1 }, { transform: at(b, 0.6), opacity: 0.35 }], { duration: 450, easing: 'ease-in-out', fill: 'forwards', id: 'export-flight' })
+  flight.onfinish = () => {
+    chip.remove()
+    pulse()
+  }
+  flight.oncancel = () => chip.remove()
 }
 
 /** Cancels a waiting job, or stops the one running. */

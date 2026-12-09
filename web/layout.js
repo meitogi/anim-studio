@@ -99,9 +99,24 @@ export function setWide(on) {
   changed()
 }
 
+// The view shown before the current one : where a tab's × goes back.
+let shownView = null
+let previousView = null
+
+/** The × of Fichiers, Vidéos, Terminal or Pages : back to the view shown before, else Galerie (a running terminal keeps running). */
+export function closeTab(view) {
+  openPanel(previousView && previousView !== view && tab(previousView) ? previousView : 'gallery')
+  // The closed tab is no place to come back to.
+  previousView = null
+}
+
 function changed() {
   const open = !panel.hidden
   const view = open ? currentView() : null
+  if (view !== shownView) {
+    if (shownView) previousView = shownView
+    shownView = view
+  }
   app.dataset.panel = !open ? 'closed' : wide && !narrow.matches ? 'wide' : 'beside'
   wideButton.hidden = narrow.matches
   const label = wide ? 'Revenir à côté du chat' : 'Afficher en grand'
@@ -140,6 +155,16 @@ document.querySelector('.tabs').addEventListener('click', e => {
 document.addEventListener('preview-open', changed)
 document.addEventListener('pages-open', changed)
 $('panel-close').addEventListener('click', closePanel)
+for (const b of document.querySelectorAll('.tabs [data-close-tab]')) b.addEventListener('click', () => closeTab(b.dataset.closeTab))
+// Middle-click on a tab that has a × closes it (and never starts the autoscroll).
+const closeOf = e => (e.button === 1 ? e.target.closest('.tabs [role="tab"]')?.parentElement.querySelector(':scope > .tab-close') : null)
+document.querySelector('.tabs').addEventListener('mousedown', e => closeOf(e) && e.preventDefault())
+document.querySelector('.tabs').addEventListener('auxclick', e => {
+  const x = closeOf(e)
+  if (!x) return
+  e.preventDefault()
+  x.click()
+})
 wideButton.addEventListener('click', () => {
   wide = !wide
   store.set(MODE_KEY, wide ? 'wide' : 'beside')

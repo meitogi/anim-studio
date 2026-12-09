@@ -281,3 +281,25 @@ test('export : the frame check sentences', () => {
 	assert.equal(warning({ still: false, empty: 40, firstEmpty: 1 }, 60), 'Attention : 40 images sur 60 sont vides (image vide à 1,0 s).')
 	assert.equal(warning({ still: false, empty: 10, firstEmpty: 0 }, 60), '', 'a fade-in from nothing is normal')
 })
+
+test('« Exporter » : the job is queued whatever the motion setting ; the chip flies only without reduced motion, the counter pulses', async () => {
+	for (const reduce of [false, true]) {
+		const p = queue()
+		const ids = []
+		p.w.matchMedia = q => ({ matches: reduce && q === '(prefers-reduced-motion: reduce)' })
+		p.w.Element.prototype.animate = function (frames, o) {
+			ids.push(o.id)
+			const a = { onfinish: null, oncancel: null }
+			if (o.id === 'export-flight') queueMicrotask(() => a.onfinish?.())
+			return a
+		}
+		// jsdom lays nothing out : « Exporter » and « Exports » are given a box.
+		for (const id of ['export-start', 'exports-toggle']) p.$(id).getClientRects = () => [{}]
+		p.add('exemple')
+		await settle()
+		assert.deepEqual(p.rows().map(r => r.name), ['exemple'], `queued (reduced motion : ${reduce})`)
+		assert.equal(p.encoded.length, 1, 'and started')
+		assert.deepEqual(ids, reduce ? ['export-pulse'] : ['export-flight', 'export-pulse'])
+		assert.equal(p.w.document.querySelector('.export-flight'), null, 'the chip is gone once landed')
+	}
+})

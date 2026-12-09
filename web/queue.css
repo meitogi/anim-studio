@@ -5,6 +5,9 @@
 #exports-toggle { display: inline-flex; align-items: center; gap: .35rem; }
 .exports-count { background: var(--accent); color: var(--accent-fg); border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px; padding: 0 .35rem; min-width: 16px; text-align: center; }
 
+/* « Exporter » : the chip that flies to « Exports » (queue.js). */
+.export-flight { position: fixed; left: 0; top: 0; z-index: 100; pointer-events: none; max-width: 12rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: .15rem .6rem; border-radius: 999px; background: var(--accent); color: var(--accent-fg); font-size: var(--fs-small); font-weight: 600; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }
+
 .exports-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(24rem, calc(100vw - 1rem)); max-height: min(36rem, 75vh); overflow: auto; display: grid; gap: .55rem; padding: .6rem .7rem .7rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
 .exports-pop p { margin: 0; }
 .exports-head { display: flex; align-items: center; justify-content: space-between; }
@@ -26,7 +29,7 @@
 
 .notify { display: grid; gap: .3rem; padding-top: .55rem; border-top: 1px solid var(--line); }
 .notify-switch { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; cursor: pointer; justify-self: start; }
-.notify-switch input { appearance: none; margin: 0; width: 32px; height: 18px; border-radius: 999px; background: var(--line); position: relative; cursor: pointer; transition: background .15s; }
+.notify-switch input { appearance: none; margin: 0; width: 32px; height: 18px; border-radius: 999px; background: var(--line-strong); position: relative; cursor: pointer; transition: background .15s; }
 .notify-switch input::before { content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / .3); transition: transform .15s; }
 .notify-switch input:checked { background: var(--accent); }
 .notify-switch input:checked::before { transform: translateX(14px); }

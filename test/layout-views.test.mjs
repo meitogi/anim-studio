@@ -206,3 +206,46 @@ test('folded rail : only « › » and « + », no session list', async () => {
 	layout.closePanel()
 	assert.equal(shown('#session-list'), true, 'back as it was before the panel')
 })
+
+test('Fichiers, Vidéos, Terminal, Pages : a × reachable by Tab closes the tab back to the view before, else Galerie ; middle-click too ; Aperçu and Galerie have none', () => {
+	const { w, layout, $, shown } = studio()
+	const tabOf = v => w.document.querySelector(`.tabs [data-tab="${v}"]`)
+	const closeOf = v => tabOf(v).parentElement.querySelector(':scope > .tab-close')
+	const current = () => w.document.querySelector('.tabs [aria-selected="true"]').dataset.tab
+	for (const v of ['preview', 'gallery']) assert.equal(closeOf(v), null, `${v} has no ×`)
+	for (const v of ['files', 'videos', 'terminal', 'pages']) {
+		const x = closeOf(v)
+		assert.ok(x, `${v} has a ×`)
+		assert.equal(x.tagName, 'BUTTON')
+		assert.equal(x.tabIndex, 0, 'in the Tab order')
+		assert.match(x.getAttribute('aria-label'), /^Fermer l'onglet /)
+		assert.equal(shown(`.tabs [data-close-tab="${v}"]`), false, 'hidden with its tab')
+		// From Aperçu : the × goes back to Aperçu, and the tab goes away.
+		layout.openPanel('preview')
+		layout.openPanel(v)
+		assert.equal(shown(`.tabs [data-close-tab="${v}"]`), true, 'shown with its tab')
+		x.click()
+		assert.equal(current(), 'preview', `${v} × back to Aperçu`)
+		assert.equal(tabOf(v).hidden, true, `${v} tab gone`)
+		assert.equal(shown(`.tabs [data-close-tab="${v}"]`), false)
+	}
+	assert.equal(closeOf('terminal').title, 'Fermer (le terminal continue)')
+	// Opened straight from a closed panel : back to Galerie.
+	layout.closePanel()
+	layout.openPanel('terminal')
+	layout.closePanel()
+	layout.openPanel('files')
+	closeOf('files').click()
+	assert.equal(current(), 'terminal', 'the view shown before, even across a closed panel')
+	closeOf('terminal').click()
+	assert.equal(current(), 'gallery', 'nothing else before : Galerie')
+	// Middle-click on the tab itself.
+	layout.openPanel('videos')
+	tabOf('videos').dispatchEvent(new w.MouseEvent('auxclick', { button: 1, bubbles: true }))
+	assert.equal(current(), 'gallery')
+	assert.equal(tabOf('videos').hidden, true)
+	// A middle-click on Galerie does nothing.
+	tabOf('gallery').dispatchEvent(new w.MouseEvent('auxclick', { button: 1, bubbles: true }))
+	assert.equal(current(), 'gallery')
+	assert.equal($('side-panel').hidden, false)
+})
