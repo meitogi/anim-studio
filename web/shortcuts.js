@@ -43,6 +43,7 @@ export const SHORTCUTS = [
   { id: 'play-pause', label: 'Lecture / pause', key: 'Space', scope: 'preview' },
   { id: 'replay', label: 'Rejouer', key: 'R', scope: 'preview' },
   { id: 'export', label: 'Exporter', key: 'Shift+E', scope: 'preview' },
+  { id: 'goto-image', label: 'Aller à une image', key: 'I', scope: 'preview' },
   { id: 'frame-prev', label: 'Image précédente', key: 'ArrowLeft', scope: 'stage' },
   { id: 'frame-next', label: 'Image suivante', key: 'ArrowRight', scope: 'stage' },
   { id: 'second-prev', label: '1 seconde en arrière', key: 'Shift+ArrowLeft', scope: 'stage' },
