@@ -4,6 +4,7 @@
 import { markdown, parseMessage } from './messages.js'
 import { copyIcon, copyOnClick } from './copy.js'
 import { resultCard } from './layout.js'
+import './page-bridge.js'
 
 const $ = id => document.getElementById(id)
 const DAY = 86_400_000
@@ -554,6 +555,17 @@ document.addEventListener('anim:prompt', e => {
   $('prompt').value = e.detail.text
   $('composer').requestSubmit()
 })
+
+// What page-bridge.js needs to start or resume a session for a page.
+export function newSession() {
+  send({ type: 'new' })
+}
+export function resumeSession(id) {
+  send({ type: 'resume', sessionId: id })
+}
+export function busy() {
+  return !$('stop').hidden
+}
 
 // The context warning's two actions (activity.js asks, after its confirmation).
 document.addEventListener('anim:handoff', () => send({ type: 'handoff' }))

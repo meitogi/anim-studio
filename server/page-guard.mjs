@@ -1,0 +1,110 @@
+// What a page (a mini-app Claude made) may not do through the studio.
+//
+// The studio's page relays a page's calls to /api (web/page-bridge.js) and
+// marks each one with `X-Anim-Page: <name>`. Such a request is refused when it
+// touches the token, or writes / deletes / uploads where Claude's own Edit is
+// denied by the image's managed settings (Dockerfile) : a page is code Claude
+// wrote, so it must not hand Claude back what the denies took away (a file
+// there runs outside the sandbox, where the token is readable).
+//
+// Reads stay open : they are what the person sees in Fichiers. Any write route
+// not listed here is refused to a page, so a new route starts closed.
+
+import { realpath } from 'node:fs/promises'
+import { join, posix, resolve } from 'node:path'
+
+/** The managed denies' paths, as globs on absolute paths (a test compares them with the Dockerfile). */
+export const PROTECTED = ['/work/.claude/settings*.json', '/work/.claude/agents/**', '/work/.mcp.json', '/home/node/.claude/**']
+
+export const PAGE_HEADER = 'x-anim-page'
+
+/**
+ * One path segment as a case-insensitive file system with Windows rules sees
+ * it (a /work bind-mounted from Windows) : lower case, no trailing dots or
+ * spaces, no `:stream` suffix.
+ */
+const fold = segment => segment.toLowerCase().split(':')[0].replace(/[. ]+$/, '')
+
+const segments = path => path.split('/').filter(Boolean).map(fold)
+
+const globSegment = pattern => new RegExp(`^${pattern.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')}$`)
+const RULES = PROTECTED.map(p => segments(p).map(s => (s === '**' ? s : globSegment(s))))
+
+/**
+ * True when the absolute `path` is protected, or holds a protected path
+ * (deleting /work/.claude would take its settings with it).
+ */
+export function isProtected(path) {
+	const parts = segments(path)
+	const n = parts.length
+	for (const rule of RULES) {
+		let i = 0
+		for (; i < rule.length && i < n; i++) {
+			if (rule[i] === '**') return true
+			if (!rule[i].test(parts[i])) break
+		}
+		// Every segment of `path` matched : it is the rule's path, or one of its folders.
+		if (i === n) return true
+	}
+	return false
+}
+
+/** `rel` (relative to /work) resolved through the links that exist, then given back as a /work path. */
+async function realTarget(work, rel) {
+	const base = await realpath(work).catch(() => resolve(work))
+	const lexical = resolve(base, rel)
+	let existing = lexical
+	const rest = []
+	for (;;) {
+		try {
+			existing = await realpath(existing)
+			break
+		} catch {
+			const up = posix.dirname(existing)
+			if (up === existing) break
+			rest.unshift(posix.basename(existing))
+			existing = up
+		}
+	}
+	const real = join(existing, ...rest)
+	const asWork = p => (p === base ? '/work' : p.startsWith(`${base}/`) ? `/work/${p.slice(base.length + 1)}` : p)
+	return [asWork(lexical), asWork(real)]
+}
+
+const decode = s => {
+	try {
+		return decodeURIComponent(s)
+	} catch {
+		return null
+	}
+}
+
+/** The /work-relative path a page's write request would change, or null for a route pages may not write through. */
+function writeTarget(req, path) {
+	const url = new URL(req.url || '/', 'http://x')
+	const q = url.searchParams
+	const key = `${req.method} ${path}`
+	if (key === 'POST /api/files/upload') return `${q.get('dir') ?? ''}/${q.get('name') ?? ''}`
+	if (key === 'DELETE /api/files') return q.get('path') ?? ''
+	let m = /^\/api\/animations\/([^/]+)\/params$/.exec(path)
+	if (m && req.method === 'PUT') return decode(m[1]) === null ? null : `animations/${decode(m[1])}/params.json`
+	m = /^\/api\/exports\/([^/]+)$/.exec(path)
+	if (m && req.method === 'POST') return decode(m[1]) === null ? null : `exports/${decode(m[1])}`
+	return null
+}
+
+/**
+ * Why the studio refuses this request from a page, or '' to let it through.
+ * Only requests carrying X-Anim-Page are asked about.
+ */
+export async function pageRefusal(req, path, work) {
+	if (path === '/api/token') return 'Une page ne touche pas au token.'
+	if (req.method === 'GET' || req.method === 'HEAD') return ''
+	const rel = writeTarget(req, path)
+	if (rel === null) return 'Une page ne peut pas faire ça.'
+	if (rel.includes('\0')) return 'Chemin invalide.'
+	for (const p of await realTarget(work, rel.replace(/^\/+/, ''))) {
+		if (isProtected(p)) return `Une page ne peut pas modifier ${p} : ce fichier règle ce que Claude a le droit de faire.`
+	}
+	return ''
+}

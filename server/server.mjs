@@ -18,6 +18,7 @@ import { createTerminal } from './terminal.mjs'
 import { bootstrapGallery, handleGallery, pageCsp, startPreview } from './gallery.mjs'
 import { handleParams } from './params.mjs'
 import { bootstrapPages, handlePagesList } from './pages.mjs'
+import { PAGE_HEADER, pageRefusal } from './page-guard.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -158,9 +159,17 @@ function json(res, status, body) {
 	res.end(JSON.stringify(body))
 }
 
-export function createServer({ tokens, chat, sessions, files = createFiles({ work: WORK }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
+export function createServer({ tokens, chat, sessions, work = WORK, files = createFiles({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
+		// A page's call, relayed by the studio (web/page-bridge.js) : page-guard.mjs decides.
+		if (req.headers[PAGE_HEADER] !== undefined && path.startsWith('/api/')) {
+			const refusal = await pageRefusal(req, path, work).catch(() => 'Refusé.')
+			if (refusal) {
+				res.shouldKeepAlive = false
+				return json(res, 403, { error: 'page-refused', message: refusal })
+			}
+		}
 		if (handleGallery(req, res, path)) return
 		if (handleParams(req, res, path)) return
 		if (handlePagesList(req, res, path)) return

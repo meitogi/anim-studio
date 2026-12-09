@@ -1,7 +1,6 @@
 // The studio side of pages, run in jsdom with the page's own layout.js and
-// pages.js : the « Page prête » card opens the page beside the chat, and the
-// page's two messages (open an animation, put text in the composer) are
-// accepted from that frame only, on the preview origin.
+// pages.js : the « Page prête » card opens the page beside the chat. The
+// page's messages to the studio : test/page-bridge.test.mjs.
 
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -24,9 +23,8 @@ function studio() {
 	const w = dom.window
 	windows.push(w)
 	w.fetch = path => (path === '/api/pages' ? Promise.resolve({ ok: true, json: async () => [{ name: 'notes', title: 'Carnet', mtime: 1_765_000_000_000 }] }) : new Promise(() => {}))
-	const opened = []
 	// preview.js's members that layout.js uses, nothing more.
-	w.preview = { PREVIEW, state: () => ({ name: null }), open: name => opened.push(name), animationUrl: name => `${PREVIEW}/animations/${name}/` }
+	w.preview = { PREVIEW, state: () => ({ name: null }), open: () => {}, animationUrl: name => `${PREVIEW}/animations/${name}/` }
 	w.PREVIEW = PREVIEW
 	w.matchMedia = () => ({ matches: false })
 	w.formatLabel = () => ''
@@ -43,12 +41,8 @@ function studio() {
 	for (const file of ['copy.js', 'app.js']) w.eval(source(file))
 	w.pages = w.eval(module('pages.js', 'frame, currentPage, openPage, pageUrl, refresh'))
 	const layout = w.eval(module('layout.js', 'resultCard, openPage'))
-	const composed = []
-	w.document.addEventListener('anim:compose', e => composed.push(e.detail.text))
-	return { w, layout, opened, composed }
+	return { w, layout }
 }
-
-const post = (w, data, origin, source) => w.dispatchEvent(new w.MessageEvent('message', { data, origin, source }))
 
 test('« Page prête » card : no live thumbnail, opens the page in the Pages tab of the side panel', async () => {
 	const { w, layout } = studio()
@@ -71,34 +65,6 @@ test('« Page prête » card : no live thumbnail, opens the page in the Pages ta
 	w.document.getElementById('pages-back').click()
 	assert.equal(frame.hidden, true)
 	assert.equal(button.textContent, 'Ouvrir à côté ›')
-})
-
-test('page messages : accepted from the page frame on the preview origin only, checked, never sent', () => {
-	const { w, layout, opened, composed } = studio()
-	layout.openPage('notes')
-	const frame = w.document.getElementById('pages-frame').contentWindow
-	post(w, { type: 'pages:insert', text: 'Refais la séquence 3' }, PREVIEW, frame)
-	post(w, { type: 'pages:open-animation', name: 'nitrites-titre' }, PREVIEW, frame)
-	assert.deepEqual(composed, ['Refais la séquence 3'])
-	assert.deepEqual(opened, ['nitrites-titre'])
-
-	const other = w.document.getElementById('preview-frame').contentWindow
-	for (const [label, data, origin, source] of [
-		['the studio origin', { type: 'pages:insert', text: 'a' }, 'http://127.0.0.1:26300', frame],
-		['a site', { type: 'pages:insert', text: 'b' }, 'https://example.com', frame],
-		['another frame (an animation)', { type: 'pages:insert', text: 'c' }, PREVIEW, other],
-		['no source', { type: 'pages:open-animation', name: 'x' }, PREVIEW, null],
-		['a name leaving its folder', { type: 'pages:open-animation', name: '../CLAUDE.md' }, PREVIEW, frame],
-		['the name ..', { type: 'pages:open-animation', name: '..' }, PREVIEW, frame],
-		['too long a text', { type: 'pages:insert', text: 'x'.repeat(20001) }, PREVIEW, frame],
-		['not a string', { type: 'pages:insert', text: { a: 1 } }, PREVIEW, frame],
-	]) {
-		post(w, data, origin, source)
-		assert.deepEqual(composed, ['Refais la séquence 3'], label)
-		assert.deepEqual(opened, ['nitrites-titre'], label)
-	}
-	assert.equal(w.document.getElementById('prompt').value, 'Refais la séquence 3', 'in the message box (app.js compose)')
-	assert.equal(w.document.getElementById('messages').children.length, 0, 'not sent : the person sends it')
 })
 
 test('Pages tab : the list from /api/pages, a click opens the page', async () => {

@@ -183,7 +183,7 @@ test('pages-runtime.js : copied into /work when absent or older, never downgrade
 	assert.equal(pagesRuntimeVersion(readFileSync(new URL('../template/pages-runtime.js', import.meta.url), 'utf8')) > 0, true, 'the shipped runtime has a version line')
 })
 
-test('pages-runtime.js against the real preview server : own folder read/write/list/delete, /work read, the two studio messages', async () => {
+test('pages-runtime.js against the real preview server : own folder read/write/list/delete, /work read, the two studio messages, the studio calls', async () => {
 	// What the browser gives a page at /pages/notes/ : its location, fetch with
 	// its Origin on writes and the same-origin mark on reads, and its parent.
 	const base = `http://${host}`
@@ -221,9 +221,35 @@ test('pages-runtime.js against the real preview server : own folder read/write/l
 			[{ type: 'pages:open-animation', name: 'nitrites' }, studio],
 			[{ type: 'pages:insert', text: 'Bonjour' }, studio],
 		])
+
+		// pages-runtime 2 : calls answered by the studio page (web/page-bridge.js).
+		posted.length = 0
+		const listening = []
+		globalThis.addEventListener = (type, fn) => listening.push([type, fn])
+		const list = rt.listAnimations()
+		const save = rt.writeWork('notes/a.json', { a: 1 }, { overwrite: true })
+		assert.deepEqual(listening.map(l => l[0]), ['message'], 'one listener, added on the first call')
+		const onMessage = listening[0][1]
+		assert.deepEqual(posted, [
+			[{ type: 'pages:call', id: 1, fn: 'listAnimations', args: [] }, studio],
+			[{ type: 'pages:call', id: 2, fn: 'writeWork', args: ['notes/a.json', '{\n\t"a": 1\n}', { overwrite: true }] }, studio],
+		])
+		// Only the studio, on its origin, settles a call.
+		onMessage({ source: {}, origin: studio, data: { type: 'pages:result', id: 1, ok: true, value: ['faux'] } })
+		onMessage({ source: globalThis.parent, origin: base, data: { type: 'pages:result', id: 1, ok: true, value: ['faux'] } })
+		onMessage({ source: globalThis.parent, origin: studio, data: { type: 'pages:result', id: 2, ok: false, error: 'La personne a annulé.' } })
+		onMessage({ source: globalThis.parent, origin: studio, data: { type: 'pages:result', id: 1, ok: true, value: [{ name: 'intro' }] } })
+		assert.deepEqual(await list, [{ name: 'intro' }])
+		await assert.rejects(save, /La personne a annulé/)
+		rt.startSession('Crée la séquence 2')
+		assert.deepEqual(posted.at(-1), [{ type: 'pages:call', id: 3, fn: 'startSession', args: ['Crée la séquence 2'] }, studio])
+		// Opened alone (not in the studio), a call fails at once instead of waiting forever.
+		globalThis.parent = globalThis
+		await assert.rejects(rt.listPages(), /pas ouverte dans anim-studio/)
 	} finally {
 		globalThis.fetch = realFetch
 		delete globalThis.location
 		delete globalThis.parent
+		delete globalThis.addEventListener
 	}
 })
