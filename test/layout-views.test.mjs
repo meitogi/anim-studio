@@ -319,7 +319,9 @@ test('keyboard in the tab row and a terminal : Suppr or Entrée onto a terminal 
 	w.Terminal = class {
 		cols = 80
 		rows = 24
+		resets = 0
 		open(box) {
+			w.lastTerm = this
 			this.input = w.document.createElement('textarea')
 			this.input.className = 'xterm-helper-textarea'
 			box.append(this.input)
@@ -330,7 +332,9 @@ test('keyboard in the tab row and a terminal : Suppr or Entrée onto a terminal 
 		loadAddon() {}
 		onData() {}
 		onResize() {}
-		reset() {}
+		reset() {
+			this.resets++
+		}
 		dispose() {}
 	}
 	w.FitAddon = class {
@@ -369,6 +373,11 @@ test('keyboard in the tab row and a terminal : Suppr or Entrée onto a terminal 
 	await tick()
 	await tick()
 	assert.equal(where(), 'xterm-helper-textarea', 'a mouse click : the terminal')
+	// « Fermer le terminal » clears the screen (reset) as well as closing the process.
+	const term = w.lastTerm
+	const before = term.resets
+	w.document.getElementById('term-stop').click()
+	assert.equal(term.resets, before + 1, '« Fermer le terminal » clears the screen')
 })
 
 test('tab row cut : the cut edge says so (tabs.css fades it), none when everything shows', () => {
