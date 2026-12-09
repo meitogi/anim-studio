@@ -52,3 +52,23 @@
 .attachments .state { color: var(--muted); }
 .attachments .remove { border: 0; padding: 0 .35rem; min-height: 20px; background: transparent; border-radius: 999px; }
 .attachments[hidden] { display: none; }
+
+/* Text editor : in Fichiers' preview column, and the panel's « editor » view. */
+.editor { display: flex; flex-direction: column; gap: .45rem; width: 100%; flex: 1; min-height: 0; }
+.files-preview:has(> .editor) { align-items: stretch; }
+.editor-head { display: flex; align-items: baseline; gap: .6rem; flex-wrap: wrap; }
+.editor-path { font: var(--fs-small)/1.4 ui-monospace, Consolas, monospace; color: var(--muted); overflow-wrap: anywhere; }
+.editor-dirty { font-size: var(--fs-small); font-weight: 600; color: var(--warn); }
+.editor-conflict { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; padding: .45rem .6rem; border: 1px solid var(--warn); border-radius: var(--radius-ctl); background: color-mix(in srgb, var(--warn) 10%, var(--panel)); font-size: var(--fs-ui); }
+.editor-conflict span { flex: 1 1 14rem; }
+.editor-text { flex: 1; min-height: 16rem; width: 100%; resize: none; font: var(--fs-small)/1.5 ui-monospace, Consolas, monospace; tab-size: 4; }
+.editor-foot { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.editor-foot .spacer { flex: 1; }
+.editor-view { display: flex; flex-direction: column; min-height: 0; padding: .6rem; }
+.editor-view[hidden] { display: none; }
+/* The editor's panel tab (index.html) : a page tab's look (pages.css), its × hidden with it. */
+.editor-tab { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-ctl); }
+.editor-tab [role="tab"] { max-width: 11rem; padding-right: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tabs .editor-tab .tab-close { width: 1.4rem; min-height: 0; height: 1.4rem; padding: 0; display: inline-grid; place-items: center; font-size: 14px; }
+.tabs .editor-tab .tab-close:hover { background: var(--hover); }
+.editor-tab:has(> [role="tab"][hidden]) { display: none; }

@@ -1,4 +1,4 @@
-// The pages' way into the studio (pages-runtime.js, « pages-runtime 2 »).
+// The pages' way into the studio (pages-runtime.js, « pages-runtime 3 »).
 //
 // A page — Claude's mini-app, shown in an <iframe class="page-frame"
 // data-page="<nom>"> on the preview origin — sends { type: 'pages:call', id,
@@ -22,6 +22,14 @@ import { busy, newSession, resumeSession } from './app.js'
 const TEXT_MAX = 20000
 const VIEWS = { preview: true, gallery: true, files: true, videos: true, pages: true }
 const FORMATS = { mp4: true, webm: true }
+/** tagItem's kinds → project.json's arrays. */
+const TAG_KINDS = { animation: 'animations', page: 'pages', plan: 'plans' }
+const NOM_RE = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/
+const nomOf = v => {
+  if (typeof v !== 'string' || !NOM_RE.test(v)) throw new Refused(`projet invalide : ${v}`)
+  return v
+}
+const projectPath = (nom, kind, item) => `/api/projects/${encodeURIComponent(nom)}${kind ? `/${kind}/${encodeURIComponent(item)}` : ''}`
 
 // ── what a page may not write (server/page-guard.mjs is the authority) ────
 
@@ -157,6 +165,11 @@ const FNS = {
   // Files of /work
   writeWork: (page, path, data, options = {}) => {
     const rel = writable(text(path, 'chemin'))
+    // { mtime } : a text file replaced only if nobody changed it since (Fichiers' editor route).
+    if (options.mtime !== undefined) {
+      if (typeof data !== 'string' || typeof options.mtime !== 'number') throw new Refused('mtime : un nombre, avec un texte')
+      return api(page, `/api/files/text?${q({ path: rel, mtime: String(options.mtime) })}`, { method: 'PUT', body: data })
+    }
     const cut = rel.lastIndexOf('/')
     const raw = typeof data === 'string' || data instanceof Blob || data instanceof ArrayBuffer || ArrayBuffer.isView(data)
     if (!raw) throw new Refused('données : texte, Blob ou ArrayBuffer')
@@ -187,10 +200,11 @@ const FNS = {
   // Vidéos, sessions, the message box
   listPlans: page => api(page, '/api/plans'),
   listSessions: page => api(page, '/api/sessions'),
-  startSession: (page, prompt) => {
+  startSession: (page, prompt, options = {}) => {
     text(prompt, 'prompt', TEXT_MAX)
+    const project = options?.project == null ? null : nomOf(options.project)
     startable()
-    newSession()
+    newSession(project)
     compose(prompt)
   },
   openSession: (page, id) => {
@@ -199,6 +213,31 @@ const FNS = {
     resumeSession(id)
   },
   insertInPrompt: (page, value) => compose(text(value, 'texte', TEXT_MAX)),
+
+  // Projets
+  listProjects: page => api(page, '/api/projects'),
+  createProject: (page, title) => api(page, '/api/projects', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: text(title, 'titre', 120) }) }),
+  deleteProject: async (page, nom) => {
+    nomOf(nom)
+    await confirmed(page, `Supprimer le projet « ${nom} » ?`, `Le dossier projects/${nom}/ sera effacé ; ses sessions passent dans « Sans projet ».`)
+    return api(page, projectPath(nom), { method: 'DELETE' })
+  },
+  /** Moves session `id` to project `nom`, or out of any project with null. */
+  moveSession: async (page, id, nom) => {
+    text(id, 'session', 100)
+    if (nom != null) return api(page, projectPath(nomOf(nom), 'sessions', id), { method: 'PUT' })
+    for (const p of await api(page, '/api/projects')) {
+      if (p.sessions.includes(id)) await api(page, projectPath(p.nom, 'sessions', id), { method: 'DELETE' })
+    }
+  },
+  tagItem: (page, nom, kind, item) => {
+    if (!Object.hasOwn(TAG_KINDS, kind)) throw new Refused(`type : animation, page ou plan, pas ${kind}`)
+    return api(page, projectPath(nomOf(nom), TAG_KINDS[kind], name(item)), { method: 'PUT' })
+  },
+  untagItem: (page, nom, kind, item) => {
+    if (!Object.hasOwn(TAG_KINDS, kind)) throw new Refused(`type : animation, page ou plan, pas ${kind}`)
+    return api(page, projectPath(nomOf(nom), TAG_KINDS[kind], name(item)), { method: 'DELETE' })
+  },
 
   // Pages, views, info
   listPages: page => api(page, '/api/pages'),

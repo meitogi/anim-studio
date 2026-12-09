@@ -136,13 +136,26 @@ function cacheTtl(usage) {
 	return null
 }
 
-export function createChat({ query, getSessionMessages, getToken, version, cwd = '/work', log = console.log }) {
+/** A project's sessions load its CLAUDE.md through additionalDirectories (bundled CLI 2.1.337, measured on the mock API). */
+export const PROJECT_CLAUDE_MD_ENV = 'CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD'
+const NOM_RE = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/
+
+/** No projects : every session is « Sans projet ». */
+const NO_PROJECTS = { projectOf: async () => null, add: async () => {}, record: async () => {} }
+
+export function createChat({ query, getSessionMessages, getToken, version, cwd = '/work', projects = NO_PROJECTS, log = console.log }) {
 	const clients = []
 	const pending = {}
 	let seq = 0
 	let q = null
 	let input = null
 	let sessionId = null
+	// The project (its folder name) the session runs in, or null.
+	let project = null
+	// The main thread's text of the running turn : its « … prête » lines tag the project.
+	let turnText = ''
+	// The session changed project during a turn : `claude` restarts once it ends.
+	let restartAfterTurn = false
 	let busy = false
 	let streamed = false
 	let queue = Promise.resolve()
@@ -170,7 +183,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		for (const id in pending) out.push({ type: pending[id].kind, id, ...pending[id].payload })
 		return out
 	}
-	const state = () => ({ type: 'state', busy, sessionId, pending: pendingList() })
+	const state = () => ({ type: 'state', busy, sessionId, project, pending: pendingList() })
 	const setBusy = value => {
 		if (busy === value) return
 		busy = value
@@ -289,6 +302,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 	function onMessage(m) {
 		if (m.type === 'system' && m.subtype === 'init') {
 			sessionId = m.session_id
+			if (project) projects.add(project, 'sessions', sessionId).then(() => broadcast({ type: 'projects' }), e => log(`project ${project}: ${e.message}`))
 			broadcast(state())
 		} else if (m.type === 'system' && m.subtype === 'compact_boundary') {
 			const meta = m.compact_metadata
@@ -326,6 +340,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			broadcast({ type: 'assistant-end', error: m.error || null })
 			let launched = false
 			for (const b of blocks) {
+				if (b.type === 'text') turnText += `${b.text}\n`
 				if (b.type === 'text' && handoff !== null) handoff += b.text
 				if (b.type !== 'tool_use') continue
 				if (b.name !== 'AskUserQuestion' && b.name !== 'ExitPlanMode') {
@@ -342,6 +357,8 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			for (const b of m.message.content) if (b.type === 'tool_result' && b.is_error) endRow(rows[b.tool_use_id], 'failed')
 		} else if (m.type === 'result') {
 			streamed = false
+			if (project && turnText) projects.record(project, turnText).then(() => broadcast({ type: 'projects' }), e => log(`project ${project}: ${e.message}`))
+			turnText = ''
 			broadcast({ type: 'result', subtype: m.subtype, isError: m.is_error === true })
 			setBusy(false)
 			if (m.usage) {
@@ -351,6 +368,11 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			refreshUsage()
 			if (handoff !== null) finishHandoff(m.is_error ? '' : handoff.trim())
 			else refreshContext()
+			if (restartAfterTurn) {
+				restartAfterTurn = false
+				stopQuery()
+				broadcast(state())
+			}
 		}
 	}
 
@@ -361,7 +383,8 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			refreshContext()
 			return broadcast({ type: 'error', message: 'Le résumé pour la nouvelle session n\'a pas pu être écrit.' })
 		}
-		handlers.new()
+		// The next session stays in the same project.
+		handlers.new(null, { project })
 		handlers.send(null, { text })
 	}
 
@@ -393,9 +416,10 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 
 	function start() {
 		input = inputQueue()
+		const env = childEnv(getToken(), version)
 		const options = {
 			cwd,
-			env: childEnv(getToken(), version),
+			env,
 			permissionMode: 'bypassPermissions',
 			allowDangerouslySkipPermissions: true,
 			includePartialMessages: true,
@@ -404,6 +428,12 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			stderr: line => log(`[claude] ${line.trimEnd()}`),
 		}
 		if (sessionId) options.resume = sessionId
+		// A project's CLAUDE.md, loaded in addition to /work/CLAUDE.md.
+		if (project) {
+			options.additionalDirectories = [`${cwd}/projects/${project}`]
+			env[PROJECT_CLAUDE_MD_ENV] = '1'
+		}
+		turnText = ''
 		q = query({ prompt: input, options })
 		pump(q)
 		refreshUsage()
@@ -418,6 +448,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		input = null
 		current.close()
 		dropPending()
+		restartAfterTurn = false
 		busy = false
 		handoff = null
 		clearActivity()
@@ -478,8 +509,11 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		async stop() {
 			if (q) await q.interrupt().catch(e => broadcast({ type: 'error', message: e.message }))
 		},
-		new() {
+		/** A new session ; `project` : the project it starts in (its folder name), else none. */
+		new(client, msg) {
+			const nom = msg?.project
 			stopQuery()
+			project = typeof nom === 'string' && NOM_RE.test(nom) ? nom : null
 			sessionId = null
 			context = null
 			cache = null
@@ -490,6 +524,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			if (typeof id !== 'string' || !UUID_RE.test(id)) return
 			stopQuery()
 			sessionId = id
+			project = await projects.projectOf(id).catch(() => null)
 			cache = null
 			const messages = []
 			try {
@@ -531,6 +566,18 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			if (!h) return Promise.resolve()
 			queue = queue.then(() => h(client, msg)).catch(e => log(`chat: ${e.message}`))
 			return queue
+		},
+		/**
+		 * Session `id` changed project : when it is the open one, the next
+		 * message restarts `claude` with the new project's CLAUDE.md (a running
+		 * answer is not cut : it restarts when the turn ends).
+		 */
+		sessionMoved(id, nom) {
+			if (id !== sessionId || project === nom) return
+			project = nom
+			if (busy) restartAfterTurn = true
+			else stopQuery()
+			broadcast(state())
 		},
 		/** The token changed : the next message restarts `claude` with it, same session. */
 		tokenChanged() {

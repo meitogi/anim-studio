@@ -242,7 +242,7 @@ test('pages-runtime.js against the real preview server : own folder read/write/l
 		assert.deepEqual(await list, [{ name: 'intro' }])
 		await assert.rejects(save, /La personne a annulé/)
 		rt.startSession('Crée la séquence 2')
-		assert.deepEqual(posted.at(-1), [{ type: 'pages:call', id: 3, fn: 'startSession', args: ['Crée la séquence 2'] }, studio])
+		assert.deepEqual(posted.at(-1), [{ type: 'pages:call', id: 3, fn: 'startSession', args: ['Crée la séquence 2', {}] }, studio])
 		// Opened alone (not in the studio), a call fails at once instead of waiting forever.
 		globalThis.parent = globalThis
 		await assert.rejects(rt.listPages(), /pas ouverte dans anim-studio/)

@@ -8,7 +8,7 @@
 
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, copyFileSync } from 'node:fs'
+import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, copyFileSync, openSync, readSync, closeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { hostAllowed, originAllowed } from './origin.mjs'
@@ -122,6 +122,26 @@ function json(res, status, body) {
 	res.end(JSON.stringify(body))
 }
 
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", apos: "'" }
+
+/** The text of the first <title> in the first 16 KB of `file` (Galerie's search), '' if none. */
+function titleOf(file) {
+	const buf = Buffer.alloc(16 * 1024)
+	let n = 0
+	try {
+		const fd = openSync(file, 'r')
+		try {
+			n = readSync(fd, buf, 0, buf.length, 0)
+		} finally {
+			closeSync(fd)
+		}
+	} catch {
+		return ''
+	}
+	const m = /<title[^>]*>([^<]*)<\/title>/i.exec(buf.toString('utf8', 0, n))
+	return m ? m[1].replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, e) => ENTITIES[e]).replace(/\s+/g, ' ').trim() : ''
+}
+
 /** work/animations/<name>/index.html, newest first. */
 export function listAnimations(work = WORK) {
 	const dir = join(work, 'animations')
@@ -141,7 +161,7 @@ export function listAnimations(work = WORK) {
 		for (const f of readdirSync(base, { withFileTypes: true })) {
 			if (f.isFile()) mtime = Math.max(mtime, statSync(join(base, f.name)).mtimeMs)
 		}
-		const item = { name: e.name, mtime, credits: existsSync(join(base, 'CREDITS.md')) }
+		const item = { name: e.name, title: titleOf(join(base, 'index.html')), mtime, credits: existsSync(join(base, 'CREDITS.md')) }
 		try {
 			const meta = JSON.parse(readFileSync(join(base, 'meta.json'), 'utf8'))
 			if (meta.duration > 0) item.duration = Number(meta.duration)

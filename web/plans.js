@@ -55,6 +55,7 @@ function sequenceItem(seq) {
 
 function planCard(plan) {
   const card = el('article', 'plan card')
+  card.dataset.topic = plan.topic
   const head = el('div', 'plan-head')
   head.append(el('h3', null, plan.title), el('code', 'muted small', `videos/${plan.topic}/PLAN.md`))
   card.append(head)
@@ -82,7 +83,14 @@ async function refresh() {
     shown = null
     refresh()
   })
-  bar.append(el('h2', null, 'Plans de vidéo'), again)
+  // projects.js shows it when the open session is in a project, and filters.
+  const only = el('label', 'only-project')
+  only.dataset.view = 'videos'
+  only.hidden = true
+  const box = el('input')
+  box.type = 'checkbox'
+  only.append(box, ' Uniquement du projet en cours')
+  bar.append(el('h2', null, 'Plans de vidéo'), only, again)
   let plans
   try {
     const res = await fetch('/api/plans')

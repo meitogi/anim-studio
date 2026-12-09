@@ -4,6 +4,7 @@
 import { markdown, parseMessage } from './messages.js'
 import { copyIcon, copyOnClick } from './copy.js'
 import { resultCard } from './layout.js'
+import { refreshProjects, setCurrent, setSessions } from './projects.js'
 import './page-bridge.js'
 
 const $ = id => document.getElementById(id)
@@ -18,7 +19,6 @@ function el(tag, cls, text) {
 }
 
 const dateFr = d => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
-const whenFr = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
 async function api(path, body) {
   const init = body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }
@@ -171,46 +171,18 @@ setInterval(refreshToken, 60_000)
 // ── sessions ─────────────────────────────────────────────────────────────
 
 let currentSession = null
+let currentProject = null
 
+/** The rail (projects.js draws it, grouped by project). */
 async function refreshSessions() {
   let list = []
   try {
     list = await api('/api/sessions')
   } catch {}
-  const ul = $('session-list')
-  ul.replaceChildren()
-  if (!list.length) ul.append(el('li', 'empty', 'Aucune session pour l\'instant.'))
-  const used = {}
-  for (const s of list) {
-    const li = el('li')
-    const b = el('button')
-    b.type = 'button'
-    b.dataset.id = s.id
-    b.setAttribute('aria-current', String(s.id === currentSession))
-    const title = s.title || 'Sans titre'
-    b.title = title
-    b.append(el('span', 'initial', railLabel(title, used)), el('span', 'title', title), el('span', 'when', whenFr(s.lastModified)))
-    b.addEventListener('click', () => {
-      if (s.id !== currentSession) send({ type: 'resume', sessionId: s.id })
-    })
-    li.append(b)
-    ul.append(li)
-  }
+  setSessions(list)
 }
 refreshSessions()
 
-/**
- * The folded rail's two letters for a session : the first letters of its
- * first two words (« Crée l'animation » → CL), or of its only word. A pair
- * already taken in `used` gets the first letter and a number instead.
- */
-function railLabel(title, used) {
-  const words = title.split(/[^\p{L}\p{N}]+/u).filter(Boolean)
-  let label = (words.length > 1 ? words[0][0] + words[1][0] : (words[0] || '?').slice(0, 2)).toUpperCase()
-  for (let n = 2; used[label]; n++) label = `${label[0]}${n}`
-  used[label] = true
-  return label
-}
 $('new-session').addEventListener('click', () => send({ type: 'new' }))
 
 // ── chat ─────────────────────────────────────────────────────────────────
@@ -434,8 +406,11 @@ let hadState = false
 const on = {
   state(m) {
     setBusy(m.busy)
-    if (m.sessionId !== currentSession) {
+    const project = m.project ?? null
+    if (m.sessionId !== currentSession || project !== currentProject) {
       currentSession = m.sessionId
+      currentProject = project
+      setCurrent(currentSession, currentProject)
       refreshSessions()
     }
     for (const p of m.pending) on[p.type]?.(p)
@@ -473,6 +448,10 @@ const on = {
     else if (m.isError) system('Le tour s\'est terminé sur une erreur.', 'msg error')
     refreshSessions()
     document.dispatchEvent(new Event('turn-end'))
+  },
+  /** A project.json changed (a session recorded, an animation tagged) : the rail and filters again. */
+  projects() {
+    refreshProjects()
   },
   reset() {
     messages.replaceChildren()
@@ -557,8 +536,9 @@ document.addEventListener('anim:prompt', e => {
 })
 
 // What page-bridge.js needs to start or resume a session for a page.
-export function newSession() {
-  send({ type: 'new' })
+/** A new session ; in project `project` (its folder name) when given. */
+export function newSession(project = null) {
+  send(project ? { type: 'new', project } : { type: 'new' })
 }
 export function resumeSession(id) {
   send({ type: 'resume', sessionId: id })

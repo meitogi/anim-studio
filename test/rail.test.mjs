@@ -21,7 +21,8 @@ test('rail : two letters per session, never the same twice, the title as tooltip
 	const w = dom.window
 	windows.push(w)
 	const sessions = TITLES.map((title, i) => ({ id: `s${i}`, title, lastModified: 1_765_000_000_000 }))
-	w.fetch = path => (path === '/api/sessions' ? Promise.resolve({ ok: true, json: async () => sessions }) : new Promise(() => {}))
+	// No project : the flat list.
+	w.fetch = path => (path === '/api/sessions' ? Promise.resolve({ ok: true, json: async () => sessions }) : path === '/api/projects' ? Promise.resolve({ ok: true, json: async () => [] }) : new Promise(() => {}))
 	w.WebSocket = class {
 		static OPEN = 1
 		readyState = 0
@@ -31,9 +32,11 @@ test('rail : two letters per session, never the same twice, the title as tooltip
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
 	const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+	// projects.js draws the rail ; app.js hands it the sessions.
+	Object.assign(w, w.eval(`(() => {${source('projects.js')}\nreturn { setSessions, setCurrent, refreshProjects } })()`))
 	for (const file of ['copy.js', 'app.js']) w.eval(source(file))
 	await new Promise(r => setTimeout(r, 10))
-	const buttons = [...w.document.querySelectorAll('#session-list button')]
+	const buttons = [...w.document.querySelectorAll('#session-list .session-open')]
 	const labels = buttons.map(b => b.querySelector('.initial').textContent)
 	assert.deepEqual(labels, ['CA', 'CL', 'PV', 'QE', 'QP', 'CE', 'C2', 'OK', 'ST'])
 	assert.equal(new Set(labels).size, labels.length)

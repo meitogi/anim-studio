@@ -7,6 +7,9 @@ import * as preview from './preview.js'
 import './export.js'
 import { confirmBox, deletePath } from './confirm.js'
 import { TRASH, dragsPath, mention, sendFile } from './files.js'
+import { tagMenu } from './projects.js'
+
+const FOLDER = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v4M10 13h4"/></svg>'
 
 const $ = id => document.getElementById(id)
 const list = $('gallery-list')
@@ -61,6 +64,7 @@ async function remove(name) {
 
 function card(a) {
   const li = el('li', 'anim-card')
+  li.dataset.name = a.name
   li.title = 'Glisse la carte dans le chat pour citer cette animation'
   dragsPath(li, () => `animations/${a.name}/`)
   const thumb = el('div', 'thumb')
@@ -91,8 +95,17 @@ function card(a) {
   add.type = 'button'
   add.title = `Cite @animations/${a.name}/ dans le message`
   add.addEventListener('click', () => mention(`animations/${a.name}/`))
+  // « Ajouter au projet… » / « Retirer du projet » : projects.js's menu of projects.
+  const tag = el('button', 'tag-project')
+  tag.type = 'button'
+  tag.title = 'Ajouter au projet… / Retirer du projet'
+  tag.setAttribute('aria-label', `Projets de ${a.name}`)
+  tag.setAttribute('aria-haspopup', 'menu')
+  tag.setAttribute('aria-expanded', 'false')
+  tag.innerHTML = FOLDER
+  tag.addEventListener('click', () => tagMenu(tag, 'animations', a.name))
   const actions = el('div', 'actions')
-  actions.append(open, add, del)
+  actions.append(open, add, tag, del)
   meta.append(title, credits, info, actions)
   li.append(thumb, meta)
   return { li, frame, info, credits, mtime: a.mtime, anim: a, format: '' }
@@ -118,6 +131,8 @@ export async function refresh() {
       c.frame.src = preview.animationUrl(a.name, '?thumb')
     }
     c.anim = a
+    // The search (projects.js) reads the folder name and the <title>.
+    c.li.dataset.title = a.title || ''
     c.info.textContent = details(a, c.format)
     c.credits.hidden = !a.credits
     nodes.push(c.li)

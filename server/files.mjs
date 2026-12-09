@@ -10,7 +10,7 @@
 // Origin checks are done by the caller (server.mjs) for every /api request.
 
 import { createWriteStream } from 'node:fs'
-import { realpath, readdir, stat, lstat, rename, unlink, mkdir, open, readlink, rm } from 'node:fs/promises'
+import { realpath, readdir, stat, lstat, rename, unlink, mkdir, open, readlink, rm, writeFile } from 'node:fs/promises'
 import { join, resolve, sep, basename, dirname, extname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { Transform } from 'node:stream'
@@ -461,6 +461,81 @@ async function remove(work, req, res, url) {
 	json(res, 200, { deleted: relReal })
 }
 
+// ── text editor (read with its mtime, write with a conflict check) ─────
+
+/** The files the page's editor opens, and their size limit. */
+export const TEXT_EDIT = /\.(md|txt|json|csv|js|css|html|ya?ml)$/i
+export const TEXT_EDIT_MAX = 1024 * 1024
+
+async function readText(work, res, url) {
+	const { base, real, rel } = await resolveInside(work, url.searchParams.get('path') ?? '')
+	if (!TEXT_EDIT.test(real)) throw new HttpError(415, 'not-text', 'Ce fichier ne s\'ouvre pas dans l\'éditeur.')
+	const fh = await openInside(base, real)
+	try {
+		const st = await fh.stat()
+		if (!st.isFile()) throw new HttpError(400, 'not-a-file')
+		if (st.size > TEXT_EDIT_MAX) throw new HttpError(413, 'too-large', 'Plus de 1 Mo : trop gros pour l\'éditeur.')
+		json(res, 200, { path: rel, text: await fh.readFile('utf8'), mtime: st.mtimeMs })
+	} finally {
+		await fh.close()
+	}
+}
+
+/**
+ * Writes the body (UTF-8 text) to `path`, through a temp file renamed over
+ * it. `mtime` is the file's mtime when the editor opened it : a file changed
+ * since is a 409 carrying its current mtime, unless `force=1`. A file that
+ * does not exist yet is created when no `mtime` is given, in an existing folder.
+ */
+async function writeText(work, req, res, url) {
+	const params = url.searchParams
+	const rel = params.get('path') ?? ''
+	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\')) throw new HttpError(400, 'bad-path')
+	if (!TEXT_EDIT.test(rel)) throw new HttpError(415, 'not-text', 'Ce fichier ne s\'enregistre pas depuis l\'éditeur.')
+	const length = Number(req.headers['content-length'] || 0)
+	if (length > TEXT_EDIT_MAX) throw new HttpError(413, 'too-large', 'Plus de 1 Mo : trop gros pour l\'éditeur.')
+	const base = await workRoot(work)
+	const lexical = resolve(base, rel)
+	if (!isInside(base, lexical) || lexical === base) throw new HttpError(403, 'outside-work')
+	const { real: dir } = await resolveInside(work, dirname(lexical).slice(base.length + 1))
+	let target = join(dir, basename(lexical))
+	let current = null
+	try {
+		target = await realpath(target)
+		if (!isInside(base, target)) throw new HttpError(403, 'outside-work')
+		const st = await stat(target)
+		if (!st.isFile()) throw new HttpError(400, 'not-a-file')
+		current = st.mtimeMs
+	} catch (e) {
+		if (e instanceof HttpError) throw e
+		if (e.code !== 'ENOENT') throw e
+	}
+	const expected = params.get('mtime')
+	const force = params.get('force') === '1'
+	if (!force && current !== null && (expected === null || Number(expected) !== current)) {
+		throw Object.assign(new HttpError(409, 'conflict', 'Modifié ailleurs depuis l\'ouverture.'), { mtime: current })
+	}
+	if (!force && current === null && expected !== null) {
+		throw Object.assign(new HttpError(409, 'conflict', 'Supprimé ailleurs depuis l\'ouverture.'), { mtime: null })
+	}
+	let body = ''
+	req.setEncoding('utf8')
+	for await (const chunk of req) {
+		body += chunk
+		if (Buffer.byteLength(body) > TEXT_EDIT_MAX) throw new HttpError(413, 'too-large', 'Plus de 1 Mo : trop gros pour l\'éditeur.')
+	}
+	const tmp = join(dirname(target), `.edit-${randomBytes(8).toString('hex')}.part`)
+	try {
+		await writeFile(tmp, body, { flag: 'wx' })
+		await rename(tmp, target)
+	} catch (e) {
+		await unlink(tmp).catch(() => {})
+		throw e
+	}
+	const st = await stat(target)
+	json(res, 200, { path: target.slice(base.length + 1), mtime: st.mtimeMs, size: st.size })
+}
+
 // ── dispatch ────────────────────────────────────────────────────────────
 
 const ROUTES = {
@@ -470,6 +545,8 @@ const ROUTES = {
 	'GET /api/files/zip': (work, req, res, url) => zip(work, res, url),
 	'POST /api/files/upload': upload,
 	'DELETE /api/files': remove,
+	'GET /api/files/text': (work, req, res, url) => readText(work, res, url),
+	'PUT /api/files/text': writeText,
 }
 
 /** The request handler : true when the request was a Files API route. */
@@ -480,7 +557,7 @@ export function createFiles({ work = process.env.WORK_DIR || '/work', log = cons
 		const url = new URL(req.url, 'http://x')
 		route(work, req, res, url).catch(e => {
 			if (res.headersSent) return res.destroy()
-			if (e instanceof HttpError) return json(res, e.status, { error: e.code, message: e.message })
+			if (e instanceof HttpError) return json(res, e.status, { error: e.code, message: e.message, ...(e.mtime !== undefined && { mtime: e.mtime }) })
 			if (e.code === 'ENOENT') return json(res, 404, { error: 'not-found' })
 			log(`files: ${e.message}`)
 			json(res, 500, { error: 'failed' })

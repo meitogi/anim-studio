@@ -48,6 +48,8 @@ function page() {
 	let shown = null
 	w.state = () => ({ name: shown })
 	w.post = () => {}
+	// projects.js : what app.js and gallery.js call of it.
+	w.setSessions = w.setCurrent = w.refreshProjects = w.tagMenu = () => {}
 	w.eval(source('copy.js'))
 	w.eval(`{\n${source('app.js')}\n}`)
 	w.eval(`{\n${source('files.js')}\nObject.assign(window, { TRASH, dragsPath, mention, sendFile, openDir })\n}`)
