@@ -1,11 +1,250 @@
+English · [Français](README.fr.md)
+
 # anim-studio
 
-Claude Code in an isolated container, driven from a local web page, to
-create 2D/3D animations that illustrate a video. Personal use, with your own
-Claude Code token (`claude setup-token`).
+anim-studio runs Claude Code in an isolated Docker container and drives it
+from a web page on your own computer. You describe an animation in the chat
+(a title, a lower third, an infographic, a 3D molecule…) ; Claude writes it as
+a small web page, the studio plays it next to the chat, and you export it as
+an MP4 or a transparent WebM to put in your video editor. It is meant for
+personal use, with your own Claude subscription and your own token.
 
-_The full README (install in three PowerShell commands, security, limits)
-comes with the first published image._
+![The studio : the chat on the left, an animation playing in Aperçu on the right](docs/images/studio.png)
+
+The studio's interface is in French. Examples of prompts to try first :
+[docs/EXAMPLES.md](docs/EXAMPLES.md).
+
+## Requirements
+
+- **Windows 10 or 11 with Docker Desktop** installed and started (its window
+  says « Engine running »). Docker Desktop on macOS or Linux runs the same
+  images ; the commands below are written for Windows PowerShell.
+- **A Claude subscription** (Pro or Max) and a **Claude Code token**, made
+  once with `claude setup-token` on any computer where Claude Code is
+  installed. The token starts with `sk-ant-oat01-` and lasts about a year.
+- A recent Chrome or Edge. Export uses the browser's video encoder
+  (WebCodecs).
+
+## Install
+
+In PowerShell :
+
+```powershell
+irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex
+```
+
+The script checks that Docker answers, creates the folder `anim-studio` in
+your home folder with `work\` and `claude\` inside, downloads
+`compose.yaml` and `seccomp.json` there, pulls the two images, starts them
+and opens the page. The first time takes a few minutes (the images are
+downloaded).
+
+## First run
+
+The page opens on `http://127.0.0.1:26300` with the token window :
+
+![The token window at first start : the command to run, then the field to paste the token in](docs/images/first-run.png)
+
+1. Run `claude setup-token` (the window has a Copy button), sign in in the
+   page it opens, copy the token it shows.
+2. Paste it in the field and press « Valider ». The badge at the top right
+   turns green and shows how long the token is still valid.
+
+The token is kept in memory only : after an update or a restart of the
+containers, the window asks for it again. « Plus tard » closes the window ;
+the badge « Pas de token » opens it again.
+
+Then write in the chat what you want, or click « Nouvelle session » and try
+prompt 0 of [the examples](docs/EXAMPLES.md), which plans a whole video.
+
+## Update
+
+The same line as the install :
+
+```powershell
+irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex
+```
+
+`work\` and `claude\` are left as they are ; `compose.yaml` and
+`seccomp.json` are replaced, the images are pulled again and the containers
+recreated. The version is shown under the name at the top left ; when a newer
+one exists, a button there says so (the check is made by your browser, from
+GitHub's list of tags, never by the containers).
+
+## Stop, logs, console
+
+From any folder, in PowerShell (the same lines are in the page, Aide ›
+« Lancer / mettre à jour », with a Copy button) :
+
+| What | Command |
+|---|---|
+| Open the page | `start http://127.0.0.1:26300` |
+| Stop | `docker compose -f "$HOME\anim-studio\compose.yaml" down` |
+| See the logs | `docker compose -f "$HOME\anim-studio\compose.yaml" logs --tail 100` |
+| Claude in a console, if the page no longer works (asks for the token) | `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\anim-studio\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
+
+The containers start again by themselves with Docker Desktop until you stop
+them. `ANIM_STUDIO_PORTS=27000-27002` (set before the install line) moves the
+three ports if 26300-26302 are taken.
+
+## The two folders
+
+Both are in `%USERPROFILE%\anim-studio\`, next to `compose.yaml`, and survive
+every update and reinstall (nothing deletes them ; remove them yourself to
+start from zero).
+
+- **`work\`** is your work, and Claude's working folder (`/work` in the
+  container) : `animations\` (one folder per animation), `exports\` (the
+  videos you export), `videos\` (video plans, `PLAN.md`), `pages\` (small
+  tools Claude made for you), `projects\`, `uploads\` (files dropped in the
+  chat), `reference\` (videos to play behind an animation in Aperçu ; a
+  folder you create). `work\.claude\` holds the studio's guide for Claude and
+  its skills.
+- **`claude\`** is Claude's home (`/home/node/.claude`) : the chat history
+  (which lets a session be resumed), Claude's memory (`memory\`), your own
+  `CLAUDE.md` (instructions Claude reads in every session — edit it from
+  Fichiers › « Claude »). Claude may write only its `memory\` there.
+
+The sites you allowed on the « Sites autorisés » page are kept in a Docker
+volume (`gateway-data`), which `down` keeps too.
+
+## The studio, in short
+
+- **Chat** (left) : write, drop or attach files (images, CSV, PDF, video),
+  type `@` to name a file or an animation. Claude's questions appear as
+  buttons to click. Stop interrupts it. The sessions rail lists the past
+  sessions, grouped by **project** (a project has its own `CLAUDE.md`). The
+  context gauge and the usage chips show how full the session is and how much
+  of your subscription's limits is used.
+- **Panel** (right) : tabs, like an editor — one per animation, folder, page
+  or terminal ; « + » opens one, « ⌄ » lists them all, ⤢ puts the panel full
+  width.
+- **Galerie** : every animation as a still, with search, sort, « Ajouter au
+  prompt » and delete.
+
+  ![Galerie, full width](docs/images/gallery.png)
+
+- **Aperçu** (an animation's tab) : play, pause, replay, a timeline to drag,
+  image-by-image with the arrow keys ; background (checkerboard, black,
+  green, or your reference video) and format (16:9, 9:16, 1:1) ; « Comme la
+  vidéo » plays it as the export will be, at its frame rate and with its
+  motion blur. **Réglages** : the settings the animation
+  declares (texts, colours, durations), changed live, saved with
+  « Enregistrer ». **Export** : MP4 (H.264) or WebM (transparent), frame rate,
+  motion blur ; exports queue up and land in `work\exports\` (or download
+  straight away with « Exporter et télécharger »). « Exports » at the top
+  lists them with their progress.
+- **Fichiers** : browse, edit, upload and download (`.zip`) in `work\` and in
+  Claude's home.
+- **Vidéos** : the plans written by the video planner — each sequence with
+  its timecodes and a « Créer cette animation » button that starts a session
+  with its prompt.
+
+  ![Vidéos : a plan with its sequences](docs/images/videos-plan.png)
+
+- **Pages** : small web tools Claude made for you (a picker, a checker…), each
+  in its own tab.
+- **Terminal** : Claude Code itself, in a terminal, on the same sessions as
+  the chat.
+- **Sites autorisés** (`http://127.0.0.1:26302`) : what Claude tried to reach
+  and was refused, with « Autoriser » (for this session or always).
+- **Aide** (?) : the install, stop and logs commands, the animation libraries
+  installed, useful links. **Paramètres** (⚙) : the token, keyboard shortcuts
+  (all can be changed), desktop notifications.
+- **Shortcuts** : one key each, outside text fields — `N` new session, `C`
+  write, `G` Galerie, `F` Fichiers, `V` Vidéos, `P` Pages, `E` panel wide,
+  `X` close the panel, `W` close the tab, `/` search, `H` Aide, `,`
+  Paramètres, `?` the list ; in Aperçu `Space` play/pause, `R` replay,
+  `Shift+E` export.
+- **Back / Forward** : the ← → at the top left (and Alt+← / Alt+→, the
+  browser's own buttons, the mouse's side buttons) walk through where you
+  have been, closed tabs included. Every place has its own address, so a
+  reload or a bookmark comes back to it.
+
+![The same studio in dark mode, which follows your system's setting](docs/images/studio-dark.png)
+
+## Security
+
+What the studio does to keep your token and your computer out of Claude's
+reach, read from the code :
+
+- **The token is held in the server's memory only.** It is never written to
+  disk, never put in the server's environment, never logged. It is passed to
+  each `claude` process in that process's own environment, and checked
+  against Anthropic's API (validity, account) through the gateway.
+- **Claude's commands run in a sandbox without the token.** Claude Code runs
+  with `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1` : every command it runs (Bash,
+  scripts, `npm`) goes through a bubblewrap sandbox with its own user and
+  process namespaces and a fresh `/proc`, so the token is neither in the
+  command's environment nor readable from Claude's own process. The same
+  applies in the Terminal tab, which runs only `claude` (no shell).
+- **A custom seccomp profile** allows that sandbox to start without giving
+  the container any capability : Docker's default profile, plus only the
+  system calls bubblewrap needs. Details : [docs/SECCOMP.md](docs/SECCOMP.md).
+- **Two containers, one way out.** `app` (the server, Claude) sits on an
+  internal network with no route to the internet ; its only way out is the
+  `gateway`'s proxy, which forwards port 443 to a list of allowed hosts
+  (Anthropic's API, npm, a few free asset libraries) and refuses private
+  addresses. Anything else is refused and shown on the « Sites autorisés »
+  page, where you can allow it. That page is served by the gateway on a port
+  Claude cannot reach. Both containers run without capabilities, with a
+  read-only root and `no-new-privileges`.
+- **Ports on 127.0.0.1 only, with Origin checks.** The ports are published on
+  your computer's loopback only. Every request that changes something, and
+  the chat's WebSocket, must come from the studio's own page (`Origin`) at a
+  loopback address (`Host`) : another website open in your browser cannot
+  drive the studio, and DNS rebinding is refused.
+- **Claude cannot change its own rules.** Managed settings in the image
+  (`/etc/claude-code/managed-settings.json`) set `allowManagedHooksOnly`
+  (hooks written by Claude are ignored) and deny Claude's file tools 76 exact
+  paths : `work\.claude\settings*.json`, its agents, `.mcp.json`, and every
+  file and folder of its home except `memory\` (settings, history, skills,
+  plugins, your `CLAUDE.md`…). Without these, a file Claude writes could run
+  code outside the sandbox, where the token is readable. A newer Claude Code
+  may add names the list does not cover yet : the list and the attack replay
+  are checked again at each Claude Code update.
+- **The sandbox's empty stub files.** At each session, Claude Code's sandbox
+  creates empty files at the top of `work\` (`package-lock.json`,
+  `yarn.lock`, `pnpm-lock.yaml`, `bunfig.toml`, `.npmrc`, `.env*`…) and keeps
+  them read-only for commands, so a command cannot plant a lockfile or a
+  config that another tool would run. The page hides them.
+- **Animations and pages run on a separate origin** (port 26301), under a
+  content security policy that lets them send nothing out of the browser.
+  A page may write only inside its own folder `work\pages\<name>\`, and cannot
+  touch the token or the protected files above.
+
+What it does **not** protect against :
+
+- **What you give Claude, Claude can send out** to an allowed host : a file in
+  `work\` or text in the chat can leave through an allowed site (npm, an asset
+  library, or a site you allowed). Allow a site only when you need it.
+- **Prompt injection** : text in a file you drop or a page Claude reads can
+  steer Claude. The sandbox and the allowlist limit the damage ; they do not
+  make Claude ignore it.
+- **Other programs on your computer** can reach `127.0.0.1:26300` and send
+  requests a browser could not (the Origin check stops websites, not local
+  programs). Anything already running on your computer is trusted.
+- **Pages can read one another.** All animations and pages share the preview
+  origin, so a page can script another one ; the folder limit applies to
+  writes only.
+- **Docker itself** : a flaw in Docker Desktop, WSL or the Linux kernel that
+  lets a process leave its container is outside what the studio controls.
+  Keep Docker Desktop up to date.
+- **The token in the server** : anyone who can run commands in the `app`
+  container as its server (not as Claude's commands) can read it — for
+  example with `docker exec` on your computer.
+
+## Limits
+
+- **One chat session at a time.** Two browser tabs on the studio show the
+  same session ; a message from one appears in the other.
+- **Sandbox stubs are visible in Explorer.** The page hides the empty files
+  the sandbox leaves at the top of `work\`, Windows Explorer does not. Leave
+  them : they come back at each session.
+- **The token is pasted again after each update** (and after each restart of
+  the containers or of Docker Desktop), since it is never stored.
+- No Remote Control : the local page is the only way to use the studio.
+- The interface is in French only.
 
 ## Development
 
@@ -21,6 +260,9 @@ http://localhost:26301.
 
 `./work` and `./claude` must exist before the first `up` : otherwise Docker
 creates them as root and the app (uid 1000) cannot write in them.
+
+The pieces, their versions and why they were chosen :
+[docs/STACK.md](docs/STACK.md). Release notes : [CHANGELOG.md](CHANGELOG.md).
 
 ### The two folders
 
@@ -86,3 +328,7 @@ docker compose -p anim-studio up -d --remove-orphans     # back to the real API
 The mock understands `ASK` (an AskUserQuestion), `ENV` (a Bash call that
 dumps the environment, `/proc/*/environ` and `ls /`), `RUN: <command>`,
 `SLOW` (a long stream, to try Stop) ; anything else gets a short reply.
+
+## Licence
+
+[MIT](LICENSE) © 2026 meitogi.

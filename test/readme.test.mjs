@@ -1,0 +1,52 @@
+// The READMEs show the panel's PowerShell commands (web/version.js COMMANDS),
+// never a hand copy that drifts : each command appears verbatim, the install
+// line on a line of its own. And every relative link of the docs resolves.
+
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { COMMANDS } from '../web/version.js'
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const READMES = ['README.md', 'README.fr.md']
+
+for (const name of READMES) {
+  const text = readFileSync(join(ROOT, name), 'utf8')
+  const lines = text.split('\n')
+
+  test(`${name} : the install / update line is COMMANDS' own, alone on its line`, () => {
+    const install = COMMANDS.find(c => c.id === 'install').command
+    assert.ok(lines.filter(l => l === install).length >= 2, `${name} needs the install line twice (install, update) : ${install}`)
+  })
+
+  test(`${name} : every other command is COMMANDS' text, verbatim`, () => {
+    for (const { id, command } of COMMANDS) {
+      if (id === 'install') continue
+      assert.ok(text.includes(`\`${command}\``), `${name} lacks the ${id} command : ${command}`)
+    }
+  })
+}
+
+test('relative links of the READMEs and docs/*.md resolve', () => {
+  const files = [...READMES, 'CHANGELOG.md']
+  for (const f of readdirSync(join(ROOT, 'docs'))) if (f.endsWith('.md')) files.push(`docs/${f}`)
+  const missing = []
+  for (const file of files) {
+    const text = readFileSync(join(ROOT, file), 'utf8')
+    for (const m of text.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const target = m[1].split('#')[0]
+      if (!target || /^[a-z]+:/i.test(target)) continue
+      if (!existsSync(join(ROOT, dirname(file), decodeURIComponent(target)))) missing.push(`${file} → ${m[1]}`)
+    }
+  }
+  assert.deepEqual(missing, [])
+})
+
+test('docs/EXAMPLES.md keeps the French prompts of EXAMPLES.fr.md, verbatim and in order', () => {
+  const prompts = file => [...readFileSync(join(ROOT, 'docs', file), 'utf8').matchAll(/^```\n([\s\S]*?)\n```$/gm)].map(m => m[1])
+  const fr = prompts('EXAMPLES.fr.md')
+  assert.equal(fr.length, 7)
+  assert.deepEqual(prompts('EXAMPLES.md'), fr)
+})
