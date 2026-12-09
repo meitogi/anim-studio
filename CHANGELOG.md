@@ -14,6 +14,8 @@ Première version : tout ce que fait le studio.
 - Les trois ports se déplacent ensemble avec `ANIM_STUDIO_PORTS`.
 
 ### Le studio
+- Supprimer une session depuis son menu « ⋯ », plusieurs d'un coup avec « Sélectionner » en haut de la liste, ou un projet avec ses sessions — c'est définitif, les animations, pages et plans restent.
+- « Fermer le terminal » arrête `claude` et vide l'écran.
 - Le chat d'abord, le panneau à côté ; chaque vue du panneau peut s'afficher en grand ou à côté du chat.
 - Le panneau est fait d'onglets : un par animation, terminal, dossier ou page, avec « + » pour en ouvrir, « ⌄ » pour tous les voir, un × pour fermer, et la rangée se pilote au clavier.
 - Les onglets portent le nom de l'animation et un point quand un fichier n'est pas enregistré.
