@@ -79,7 +79,11 @@ async function getJson(url) {
 function renderVersions() {
   const { app, gateway } = state
   const node = $('version')
-  node.textContent = `app ${app || '?'} · passerelle ${gateway || '?'}`
+  // Under the title : the app's version alone ; hovering shows both containers.
+  node.textContent = `v${app || '?'}`
+  const both = `anim-studio ${app || '?'} · passerelle ${gateway || '?'}`
+  node.title = both.replace(' · ', '\n')
+  node.setAttribute('aria-label', both)
   const mismatch = Boolean(app) && app !== gateway
   node.classList.toggle('version-warn', mismatch)
   const note = $('version-note')
@@ -172,10 +176,10 @@ function buildPanel() {
 
   const token = el('section', 'launch-token')
   token.append(
-    el('h3', '', 'Recoller le token après une mise à jour'),
+    el('h3', '', 'Le token après une mise à jour'),
     el('p', 'muted', 'Le token n\'est gardé qu\'en mémoire : après une mise à jour ou un redémarrage, colle-le à nouveau.'),
   )
-  const paste = el('button', 'primary', 'Recoller le token')
+  const paste = el('button', 'primary', 'Coller ou changer le token')
   paste.type = 'button'
   paste.addEventListener('click', () => {
     dialog.close()

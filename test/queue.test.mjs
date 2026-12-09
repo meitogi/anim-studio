@@ -93,7 +93,7 @@ test('export bar : « Exporter » hands the job to the queue at once, with the v
 	p.$('export-format').value = 'webm'
 	p.$('export-start').click()
 	await settle()
-	assert.deepEqual(p.added, [{ name: 'exemple', format: 'webm', values: { title: 'Bonjour' }, fill: null, toDisk: false }])
+	assert.deepEqual(p.added, [{ name: 'exemple', format: 'webm', fps: INFO.fps, values: { title: 'Bonjour' }, fill: null, toDisk: false }], 'the animation\'s own frame rate by default')
 	assert.equal(p.$('export-status').textContent, 'exemple.webm ajouté aux exports : tu peux continuer pendant l\'encodage.')
 	assert.equal(p.$('export-queue').hidden, false, '« Voir les exports » beside it')
 
@@ -102,6 +102,12 @@ test('export bar : « Exporter » hands the job to the queue at once, with the v
 	g.$('export-start').click()
 	await settle()
 	assert.equal(g.added[0].fill, '#00b140', 'MP4 over the green background flattens on green')
+
+	const f = bar()
+	f.$('export-fps').value = '60'
+	f.$('export-start').click()
+	await settle()
+	assert.equal(f.added[0].fps, 60, 'a frame rate picked on the bar goes with the job')
 })
 
 test('export bar : the arrow opens « Exporter et télécharger », Esc closes it, the choice queues a download', async () => {

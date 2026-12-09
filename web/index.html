@@ -37,7 +37,10 @@
     <div class="brand">anim-studio <span id="version" class="muted"></span></div>
     <button id="menu-toggle" class="only-narrow" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav id="menu" class="menu" aria-label="Menu">
+      <!-- Every day first ; the occasional tools after the separator. -->
       <button type="button" data-open="gallery">Galerie</button>
+      <button type="button" data-open="videos">Vidéos</button>
+      <button type="button" data-open="files">Fichiers</button>
       <div id="pages-menu" class="pages-menu">
         <button id="pages-toggle" type="button" aria-expanded="false" aria-controls="pages-pop">Pages</button>
         <div id="pages-pop" class="pages-pop" hidden>
@@ -46,11 +49,10 @@
           <button id="pages-all" type="button" class="link">Toutes les pages</button>
         </div>
       </div>
-      <button type="button" data-open="files">Fichiers</button>
+      <span class="menu-sep" aria-hidden="true"></span>
+      <button type="button" data-open="terminal">Terminal</button>
       <a id="network-link" class="network" target="_blank" rel="noopener">Sites autorisés <span id="network-count" class="count" hidden></span></a>
       <button id="launch-open" type="button">Lancer / mettre à jour</button>
-      <button type="button" data-open="videos">Vidéos</button>
-      <button type="button" data-open="terminal">Terminal</button>
     </nav>
     <span class="spacer"></span>
     <div id="exports" class="exports">
@@ -194,6 +196,14 @@
             <select id="export-format" aria-label="Format d'export">
               <option value="mp4">MP4 (H.264)</option>
               <option value="webm">WebM (VP9 + transparence)</option>
+            </select>
+            <select id="export-fps" aria-label="Images par seconde de la vidéo" title="Images par seconde de la vidéo : celles de l'animation, ou plus (l'animation est recalculée à chaque image, pas étirée)">
+              <option value="">i/s de l'animation</option>
+              <option value="24">24 i/s</option>
+              <option value="25">25 i/s</option>
+              <option value="30">30 i/s</option>
+              <option value="50">50 i/s</option>
+              <option value="60">60 i/s</option>
             </select>
             <span class="split">
               <button id="export-start" type="button" class="primary" title="Ajoute la vidéo aux exports (en haut à droite) : elle est encodée puis enregistrée dans /work/exports/">Exporter</button>

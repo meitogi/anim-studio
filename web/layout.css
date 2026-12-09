@@ -3,13 +3,14 @@
    confirmation, and the narrow window (sheet + drawer). */
 
 .only-narrow { display: none; }
-.top .brand { margin-right: .5rem; font-size: 14px; }
-.top .brand #version { font-weight: 400; font-size: 11px; }
+.top .brand { margin-right: .5rem; font-size: 14px; display: flex; flex-direction: column; line-height: 1.1; }
+.top .brand #version { font-weight: 400; font-size: 10.5px; cursor: default; }
 .menu { display: flex; align-items: center; gap: .1rem; flex-wrap: wrap; }
 /* The header menu : quiet buttons, a background on hover. */
 .menu > button { border-color: transparent; background: transparent; }
 .menu > button:hover { background: var(--hover); }
 .menu > button[aria-current="true"] { background: var(--user); }
+.menu-sep { width: 1px; height: 1.1rem; margin: 0 .35rem; background: var(--line); }
 /* « Pages » : a small menu of the pages (same pattern as Exports). */
 .pages-menu { position: relative; }
 .pages-menu > button { border-color: transparent; background: transparent; }
@@ -120,6 +121,7 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
   .menu { display: none; position: absolute; top: calc(100% + 4px); left: .5rem; right: .5rem; z-index: 30; flex-direction: column; align-items: stretch; padding: .35rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
   .app[data-menu="open"] .menu { display: flex; }
   .menu > * { text-align: left; justify-content: flex-start; }
+  .menu-sep { width: auto; height: 1px; margin: .25rem 0; }
   .pages-menu > button { width: 100%; text-align: left; justify-content: flex-start; }
   /* Inside the narrow menu : the pages unfold under « Pages ». */
   .pages-pop { position: static; width: auto; box-shadow: none; border: 0; border-left: 2px solid var(--line); border-radius: 0; margin: .1rem 0 .2rem .8rem; padding: 0 0 0 .3rem; max-height: none; }
