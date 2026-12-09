@@ -17,12 +17,14 @@
 </head>
 <body>
 <h1>Carnet de notes</h1>
-<p class="muted">Un exemple de page : les notes sont enregistrées dans <code>pages/exemple/notes.json</code>.</p>
+<p class="muted">Un exemple de page : les notes sont enregistrées dans <code>pages/exemple/notes.json</code> ; en dessous, les animations de la Galerie.</p>
 <form id="add"><input id="text" placeholder="Une note…" autocomplete="off"><button>Ajouter</button></form>
 <ul id="list"></ul>
 <p id="state" class="muted"></p>
+<h2>Animations</h2>
+<ul id="anims"></ul>
 <script type="module">
-import { readFile, writeFile, insertInPrompt } from '/pages-runtime.js'
+import { readFile, writeFile, insertInPrompt, listAnimations, openAnimation } from '/pages-runtime.js'
 
 const list = document.getElementById('list')
 const state = document.getElementById('state')
@@ -68,6 +70,19 @@ document.getElementById('add').addEventListener('submit', e => {
   save()
 })
 show()
+
+// The studio's own features too : here the gallery's list, each with « Ouvrir » (in Aperçu).
+const anims = document.getElementById('anims')
+for (const a of await listAnimations().catch(() => [])) {
+  const li = document.createElement('li')
+  const label = document.createElement('span')
+  label.textContent = a.name
+  const open = document.createElement('button')
+  open.textContent = 'Ouvrir'
+  open.onclick = () => openAnimation(a.name)
+  li.append(label, open)
+  anims.append(li)
+}
 </script>
 </body>
 </html>

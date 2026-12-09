@@ -354,23 +354,53 @@ would be easier with buttons than with messages.
 - It opens beside the chat, on the preview origin, and **cannot reach the
   internet** (no fetch, no CDN, no external font or image) : everything it
   needs is in its folder or in `node_modules`.
-- It reads and writes through `/pages-runtime.js` (documented at the top of
-  that file) :
+- It reads and writes through `/pages-runtime.js` (every function is listed
+  at the top of that file) :
 
 ```js
 import { readFile, writeFile, listFiles, deleteFile, readWork, listWork,
          openAnimation, insertInPrompt } from '/pages-runtime.js'
-await writeFile('data.json', { items })      // in /work/pages/<name>/ only, 16 MB per file
+await writeFile('data.json', { items })      // in /work/pages/<name>/, 16 MB per file
 const items = await readFile('data.json', 'json')
 const plan = await readWork('videos/nitrites/PLAN.md')   // all of /work, read-only
 openAnimation('nitrites-titre')              // opens it in Aperçu
 insertInPrompt('Refais la séquence 3')       // into the message box ; the person sends it
 ```
 
-- A page writes only in its own folder ; it never calls the page's
-  `/api`. Its own files are also served as is (`./data.json`).
+- **Everything the person can do in the studio**, a page can do too, through
+  the studio page (each call is a promise ; a refusal throws an Error with
+  the reason) :
+
+| Studio feature | Function |
+|---|---|
+| Galerie : list, open in Aperçu, delete | `listAnimations()`, `openAnimation(nom)`, `deleteAnimation(nom)` |
+| Réglages : save the settings | `writeParams(nom, values)` (read them : `readWork('animations/<nom>/params.json', 'json')`) |
+| Exporter (MP4 / WebM), the Exports list, Annuler | `exportAnimation(nom, { format, values, toDisk })`, `listExports()`, `cancelExport(id)` |
+| Aperçu's reference videos | `listReferences()` |
+| Fichiers : list, read, write, upload, delete, download, zip | `listWork`, `readWork`, `writeWork(path, data, { overwrite })`, `uploadWork(file, { dir, name })`, `deleteWork(path)`, `downloadFile(path)`, `downloadFolder(dir)` |
+| « Ajouter au prompt » (@path) | `mention(path)` |
+| Vidéos : plans, « Créer cette animation » | `listPlans()`, `startSession(prompt)` |
+| Sessions : list, new with a prompt, reopen | `listSessions()`, `startSession(prompt)`, `openSession(id)` |
+| Pages, the side panel's views | `listPages()`, `openPage(nom)`, `openView('preview' \| 'gallery' \| 'files' \| 'videos' \| 'pages')` |
+| Version | `studioInfo()` |
+
+- **The person stays in charge** : `startSession` and `insertInPrompt` put
+  the text in the message box **unsent** — the person reads it and presses
+  Envoyer (a page never starts you on its own). Every deletion shows them a
+  confirmation naming your page and the path ; if they cancel, the call
+  throws. `startSession` / `openSession` are refused while you are
+  answering.
+- **Out of reach, by design** : the token ; Sites autorisés (its own address,
+  only the person decides) ; the Terminal (it runs `claude` with the token) ;
+  Stop and your questions (the person's controls of your turn) ; and writing
+  `.claude/settings*.json`, `.claude/agents/`, `.mcp.json` (what decides your
+  own permissions — the same files your Write tool is denied). Folders are
+  not created from the studio either : `writeWork` writes into an existing
+  folder (`writeFile` creates folders inside the page's own).
+- A page never calls `/api` itself. Its own files are also served as is
+  (`./data.json`).
 - End with `Page prête : [<titre>](/pages/<name>/)`. `pages/exemple/` is a
-  small notes app to start from.
+  small notes app to start from (it also lists the animations).
 
 ## Skills
 

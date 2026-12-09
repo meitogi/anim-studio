@@ -264,15 +264,4 @@ window.addEventListener('message', e => {
   }
 })
 
-// The open page's two requests to the studio (pages-runtime.js). Accepted
-// from that frame only, on the preview origin ; the text is put in the
-// composer, never sent : the person reads it and sends it.
-const PAGE_TEXT_MAX = 20000
-window.addEventListener('message', e => {
-  if (e.origin !== preview.PREVIEW || e.source !== pages.frame.contentWindow) return
-  const m = e.data || {}
-  if (m.type === 'pages:open-animation' && typeof m.name === 'string' && m.name && m.name.length <= 255 && !/[/\\\0]/.test(m.name) && m.name !== '.' && m.name !== '..') openAnimation(m.name)
-  else if (m.type === 'pages:insert' && typeof m.text === 'string' && m.text.length <= PAGE_TEXT_MAX) document.dispatchEvent(new CustomEvent('anim:compose', { detail: { text: m.text } }))
-})
-
 changed()
