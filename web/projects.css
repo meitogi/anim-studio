@@ -6,7 +6,15 @@
 
 .session-list .project { display: grid; gap: .1rem; }
 .session-list .project + .project { margin-top: .35rem; }
-.project-row { display: flex; align-items: center; gap: .2rem; min-width: 0; }
+.project-row { position: relative; display: flex; align-items: center; gap: .2rem; min-width: 0; }
+/* CLAUDE.md, « + », « ⋯ » : over the end of the row while it is hovered or holds the focus (keyboard), so the
+   project's name is never cut by them otherwise. Touch : always shown, after the name. */
+.project-actions { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: .2rem; padding-left: 1rem; background: linear-gradient(to right, transparent, var(--bg) .9rem); opacity: 0; pointer-events: none; }
+.project-row:hover .project-actions, .project-row:focus-within .project-actions, .project-actions:has([aria-expanded="true"]) { opacity: 1; pointer-events: auto; }
+.project-row:hover .project-actions { background: linear-gradient(to right, transparent, var(--hover) .9rem); }
+@media (hover: none) {
+  .project-actions { position: static; transform: none; padding: 0; background: none; opacity: 1; pointer-events: auto; }
+}
 .project-fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: .3rem; border: 0; background: transparent; padding: 0 .3rem; font-weight: 600; text-align: left; }
 .project-fold:hover { background: var(--hover); }
 .project-fold .caret { width: .7rem; flex: none; color: var(--muted); font-size: 11px; }

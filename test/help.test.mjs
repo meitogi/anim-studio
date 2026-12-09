@@ -47,12 +47,22 @@ test('listLibraries : every toolkit dependency, with the installed version, lice
 	assert.deepEqual(list, [
 		{ name: 'three', version: '0.187.0', license: 'MIT', homepage: 'https://threejs.org/' },
 		{ name: 'gsap', version: '3.15.2', license: 'Standard \'no charge\' license: https://gsap.com/standard-license.', homepage: 'https://github.com/greensock/GSAP' },
-		{ name: '@fontsource/inter', version: '5.3.1', license: 'OFL-1.1', homepage: 'https://github.com/fontsource/font-files' },
 		{ name: 'culori', version: '4.0.2', license: 'MIT', homepage: 'https://github.com/Evercoder/culori' },
 		{ name: 'not-installed', version: '', license: '', homepage: '' },
 		{ name: 'odd', version: '1.0.0', license: '', homepage: '' },
 		{ name: 'scp', version: '1.0.0', license: 'MIT', homepage: 'https://github.com/Evercoder/culori' },
+		{ name: '@fontsource/inter', version: '5.3.1', license: 'OFL-1.1', homepage: 'https://github.com/fontsource/font-files' },
 	])
+})
+
+test('listLibraries : the engines first (Three.js, GSAP, PixiJS, lottie, d3), then the rest by name, icon sets, fonts last', () => {
+	const manifest = join(mkdtempSync(join(tmpdir(), 'tk-')), 'package.json')
+	const names = ['@fontsource/inter', '@fontsource/bebas-neue', '@tabler/icons', 'bezier-easing', 'culori', 'd3', 'gsap', 'lottie-web', 'lucide-static', 'pixi.js', 'simple-icons', 'three', 'vite']
+	const deps = {}
+	for (const n of names) deps[n] = '1.0.0'
+	writeFileSync(manifest, JSON.stringify({ dependencies: deps }))
+	const order = listLibraries({ manifest, modules: modules({}) }).map(l => l.name)
+	assert.deepEqual(order, ['three', 'gsap', 'pixi.js', 'lottie-web', 'd3', 'bezier-easing', 'culori', 'vite', '@tabler/icons', 'lucide-static', 'simple-icons', '@fontsource/bebas-neue', '@fontsource/inter'])
 })
 
 test('/api/libraries : the list, read once, behind the Origin check', async () => {

@@ -115,6 +115,8 @@ const STUBS = { 'package.json': true, 'package-lock.json': true, 'yarn.lock': tr
 const showHidden = $('files-hidden')
 /** At the top of « Claude » : the two entries meant for the person, first, with what they are. */
 const PINNED = { 'CLAUDE.md': 'tes consignes', memory: 'sa mémoire' }
+/** « Fichiers techniques de Claude » unfolded : kept while the page lives. */
+let techOpen = false
 
 // Where Fichiers stands, for the URL (router.js) : the folder or the file the
 // person opened last ; { root: 'work' | 'claude', path, kind: 'dir' | 'file' }.
@@ -172,6 +174,10 @@ async function openDir(dir, root = work) {
   list.replaceChildren()
   let shown = 0
   let entries = body.entries
+  // At the top of « Claude » : the person's two entries, then the rest folded
+  // under « Fichiers techniques de Claude » (Claude Code's own folders).
+  let technical = null
+  let group = null
   if (inClaude && cwd === '') {
     const byName = {}
     const rest = []
@@ -179,6 +185,17 @@ async function openDir(dir, root = work) {
     const pinned = []
     for (const name in PINNED) if (byName[name]) pinned.push(byName[name])
     entries = pinned.concat(rest)
+    if (rest.length) {
+      group = el('li', 'tech-group')
+      const box = el('details')
+      box.open = techOpen
+      box.addEventListener('toggle', () => (techOpen = box.open))
+      const summary = el('summary', '', `Fichiers techniques de Claude (${rest.length})`)
+      summary.append(el('span', 'small', 'son historique, ses réglages, son cache'))
+      technical = el('ul', 'files-list')
+      box.append(summary, technical)
+      group.append(box)
+    }
   }
   for (const entry of entries) {
     const { name, kind } = entry
@@ -222,8 +239,10 @@ async function openDir(dir, root = work) {
       del.addEventListener('click', () => remove(path, kind, root))
       li.append(del)
     } else li.append(el('span'))
-    list.append(li)
+    const into = technical && !PINNED[name] ? technical : list
+    into.append(li)
   }
+  if (group) list.append(group)
   if (!shown) list.append(el('li', 'empty', inClaude ? 'Dossier vide.' : body.entries.length ? 'Rien d\'autre que des fichiers cachés ici.' : 'Dossier vide. Glisse des fichiers ici pour les envoyer.'))
   return body.entries
 }
@@ -543,6 +562,20 @@ async function uploadAll(files) {
     }
   }
   if (dir === work.cwd) openDir(work.cwd)
+}
+
+// « Joindre », « + Ajouter des fichiers », « Envoyer des fichiers » : labels
+// around a hidden file input. Reachable with Tab, opened with Enter or Space,
+// like the buttons they look like.
+for (const input of document.querySelectorAll('label.button > input[type="file"]')) {
+  const label = input.parentElement
+  label.tabIndex = 0
+  label.setAttribute('role', 'button')
+  label.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    input.click()
+  })
 }
 
 $('files-pick').addEventListener('change', e => {

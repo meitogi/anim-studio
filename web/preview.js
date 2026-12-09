@@ -33,17 +33,33 @@ let asVideo = false
 let run = 0
 let shown = 0
 let overlay = null
-// Paused by the Space shortcut or a frame step ; a new animation or « Rejouer » plays.
+// Paused by the play button, the Space shortcut or a frame step ; a new animation or « Rejouer » plays.
 let paused = false
+const playBtn = $('preview-play')
+function setPaused(on) {
+  paused = on
+  playBtn.dataset.paused = String(on)
+  playBtn.setAttribute('aria-label', on ? 'Lecture' : 'Pause')
+  playBtn.title = `${on ? 'Lecture' : 'Pause'} (Espace)`
+}
 
 export const animationUrl = (name, query = '') => `${PREVIEW}/animations/${encodeURIComponent(name)}/${query}`
 export const state = () => ({ name: current, info, values, background })
 
+const imageEl = $('preview-image')
+
 function showTime(t) {
-  if (!info) return (timeEl.textContent = '–')
+  if (!info) {
+    imageEl.textContent = ''
+    return (timeEl.textContent = '–')
+  }
   const d = info.duration
   if (t === undefined) t = 0
   timeEl.textContent = `${t.toFixed(2)} s / ${d.toFixed(2)} s`
+  // The frame number an editor steps with ← → : at the export's frame rate, counted from 1.
+  const fps = Number(fpsSelect.value) || info.fps
+  const count = Math.max(1, Math.round(d * fps))
+  imageEl.textContent = `image ${Math.min(count, Math.floor(t * fps + 1e-6) + 1)} / ${count}`
 }
 
 function setAspect(ratio) {
@@ -105,7 +121,7 @@ window.addEventListener('message', e => {
 export function open(name) {
   run++
   shown = 0
-  paused = false
+  setPaused(false)
   current = name
   info = null
   values = {}
@@ -227,10 +243,11 @@ asVideoBtn.addEventListener('click', () => {
 })
 // The export's frame rate or blur changed : the stage follows it.
 for (const s of [fpsSelect, blurSelect]) s.addEventListener('change', () => asVideo && info && step(shown))
+fpsSelect.addEventListener('change', () => info && showTime(shown))
 
 select.addEventListener('change', () => select.value && open(select.value))
 $('preview-replay').addEventListener('click', () => {
-  paused = false
+  setPaused(false)
   if (current && asVideo && info) step(0)
   else if (current) frame.contentWindow.postMessage({ type: 'anim:play', t: 0 }, PREVIEW)
   if (background === 'video') {
@@ -261,7 +278,7 @@ stage.setAttribute('aria-label', 'Aperçu : Espace pour lire ou mettre en pause,
 
 function playPause() {
   if (!current || !info) return
-  paused = !paused
+  setPaused(!paused)
   if (asVideo) {
     if (paused) run++
     else step(shown)
@@ -273,7 +290,7 @@ function playPause() {
 async function seekBy(seconds) {
   if (!current || !info) return
   run++
-  paused = true
+  setPaused(true)
   stage.removeAttribute('data-blurred')
   const t = Math.min(info.duration, Math.max(0, shown + seconds))
   try {
@@ -284,6 +301,11 @@ async function seekBy(seconds) {
   shown = t
   showTime(t)
 }
+
+playBtn.addEventListener('click', playPause)
+// A click on the picture lands in the animation's frame, another origin that
+// keeps the keys : the focus comes back to the stage, so Space and ← → still work.
+window.addEventListener('blur', () => setTimeout(() => document.activeElement === frame && stage.focus()))
 
 document.addEventListener('anim:shortcut', e => {
   const fps = Number(fpsSelect.value) || info?.fps || 30

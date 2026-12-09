@@ -388,6 +388,30 @@ test('Fichiers : « Mes fichiers » open, « Claude » folded ; dot entries and 
 	assert.ok(p.asked.includes('/api/files?dir=&root=claude'))
 	assert.deepEqual(labels('claude-list'), ['CLAUDE.md', 'memory', 'projects', '.claude.json'], 'nothing hidden in « Claude » ; the person\'s two entries first')
 	assert.deepEqual([...p.doc.querySelectorAll('#claude-list .pinned')].map(e => e.textContent), ['tes consignes', 'sa mémoire'])
+	const tech = p.doc.querySelector('#claude-list > .tech-group > details')
+	assert.ok(tech && !tech.open, 'Claude Code\'s own entries folded')
+	assert.match(tech.querySelector('summary').textContent, /^Fichiers techniques de Claude \(2\)/)
+	assert.deepEqual([...tech.querySelectorAll('.entry .label')].map(e => e.textContent), ['projects', '.claude.json'])
+	assert.deepEqual([...p.doc.querySelectorAll('#claude-list > .entry .label')].map(e => e.textContent), ['CLAUDE.md', 'memory'], 'the person\'s two entries outside the fold')
 	assert.equal(p.doc.getElementById('claude-crumbs').textContent, 'claude')
 	assert.equal(p.doc.querySelectorAll('#claude-list .mention').length, 0, 'no « @ » on Claude\'s files')
+})
+
+test('Fichiers : « Joindre », « + Ajouter des fichiers », « Envoyer des fichiers » are reached with Tab and open with Enter or Space', async () => {
+	const p = page()
+	await p.settle()
+	for (const id of ['chat-pick', 'gallery-pick', 'files-pick']) {
+		const input = p.doc.getElementById(id)
+		const label = input.parentElement
+		assert.equal(label.tabIndex, 0, `${id} : in the Tab order`)
+		assert.equal(label.getAttribute('role'), 'button')
+		let opened = 0
+		input.click = () => opened++
+		for (const key of ['Enter', ' ']) {
+			const e = new p.w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+			label.dispatchEvent(e)
+			assert.ok(e.defaultPrevented, `${id} : ${JSON.stringify(key)} taken`)
+		}
+		assert.equal(opened, 2, `${id} : the file picker opened by each key`)
+	}
 })

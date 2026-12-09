@@ -335,7 +335,10 @@ function group(key, title, sessions, used, p) {
     more.setAttribute('aria-haspopup', 'menu')
     more.setAttribute('aria-expanded', 'false')
     more.addEventListener('click', () => projectMenu(more, p))
-    row.append(claude, plus, more)
+    // Shown over the end of the row on hover or focus only : the name keeps the whole width otherwise.
+    const actions = el('span', 'project-actions')
+    actions.append(claude, plus, more)
+    row.append(actions)
   }
   li.append(row)
   const ul = el('ul', 'project-sessions')

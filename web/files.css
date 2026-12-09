@@ -28,6 +28,12 @@
 .files-root + .files-root > summary { border-top: 1px solid var(--line); }
 .files-hidden { display: inline-flex; align-items: center; gap: .35rem; color: var(--muted); cursor: pointer; }
 .files-list { list-style: none; margin: 0; padding: .2rem 0; }
+.tech-group > details > summary { display: flex; align-items: center; gap: .35rem; min-height: var(--ctl-h); padding: 0 .6rem; cursor: pointer; color: var(--muted); font-size: var(--fs-ui); list-style: none; }
+.tech-group > details > summary::-webkit-details-marker { display: none; }
+.tech-group > details > summary::before { content: '▸'; width: .8rem; flex: none; }
+.tech-group > details[open] > summary::before { content: '▾'; }
+.tech-group > details > summary:hover { color: var(--fg); }
+.tech-group .files-list { padding: 0 0 .2rem .8rem; }
 .files-list .empty { color: var(--muted); padding: .5rem .75rem; font-size: var(--fs-ui); }
 .entry { display: grid; grid-template-columns: minmax(0, 1fr) 4.5rem 7rem 5.5rem var(--ctl-h) var(--ctl-h); gap: .5rem; align-items: center; padding: 0 .4rem 0 .6rem; min-height: var(--ctl-h); }
 .entry:hover { background: var(--bg); }
