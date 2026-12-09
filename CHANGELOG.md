@@ -46,6 +46,7 @@ Première version : tout ce que fait le studio.
 - Un avertissement s'affiche si tu quittes la page pendant un export.
 
 ### Claude
+- Pendant que Claude travaille, une ligne en bas du chat montre ce qu'il fait : un verbe qui change, le temps écoulé et l'outil en cours.
 - Claude répond en Markdown, en direct ; ses questions s'affichent en boutons à cliquer ; Stop l'interrompt.
 - On peut déposer ou joindre des fichiers dans le chat (images, CSV, PDF, vidéos).
 - La jauge de contexte, les pourcentages des limites 5 h et semaine et la durée du cache s'affichent à côté de « Envoyer » ; au-delà de 80 % de contexte, un bandeau propose de continuer dans une nouvelle session.
