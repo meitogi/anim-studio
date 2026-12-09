@@ -143,3 +143,14 @@ test('files search : stops after SEARCH_VISIT_MAX entries and says so', async ()
 	rmSync(join(work, 'bulk'), { recursive: true })
 	assert.equal((await search('nothing-matches-this')).body.truncated, false)
 })
+
+test('files search : a folder ranks before a newer file sharing its name (an animation before its export)', async () => {
+	dir('exports', 2_000_000_000)
+	file('exports/nitrites-s01-titre.webm', 2_000_000_000)
+	try {
+		const got = paths(await search('nitrites-s01'))
+		assert.ok(got.indexOf('animations/nitrites-s01-titre') < got.indexOf('exports/nitrites-s01-titre.webm'), got.join(' | '))
+	} finally {
+		rmSync(join(work, 'exports'), { recursive: true, force: true })
+	}
+})

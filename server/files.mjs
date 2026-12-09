@@ -641,7 +641,8 @@ async function search(work, url) {
 				}
 				if (from === -1) continue
 				if (!(await withTimes(e))) continue
-				e.rank = fold(d.name).includes(last) ? 0 : 1
+				// Name matches first ; among them the folders (an animation, a page, a plan) before files that share the name (its exports).
+				e.rank = (fold(d.name).includes(last) ? 0 : 2) + (e.kind === 'dir' ? 0 : 1)
 				found.push(e)
 			}
 		}
