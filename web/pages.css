@@ -1,15 +1,10 @@
-/* « Pages » tab : the list of Claude's mini-apps ; each page opened, its own tab. */
+/* « Pages » tabs : the list of Claude's mini-apps ; each page opened, its own tab. */
 [data-panel="pages"], .page-view { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .pages-bar { display: flex; align-items: center; gap: .5rem; padding: .5rem .75rem; border-bottom: 1px solid var(--line); }
 .pages-list { list-style: none; margin: 0; padding: .6rem .75rem; display: grid; gap: .4rem; overflow-y: auto; }
 .page-item { display: grid; justify-items: start; gap: .1rem; width: 100%; min-height: 0; padding: .45rem .6rem; text-align: left; border-radius: var(--radius); }
 .page-item .page-title { font-weight: 600; }
 .page-frame { flex: 1; width: 100%; border: 0; background: var(--panel); }
-.page-tab { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-ctl); }
-.page-tab [role="tab"] { max-width: 11rem; padding-right: .2rem; }
-.page-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabs .page-tab .tab-close { width: 1.4rem; min-height: 0; height: 1.4rem; padding: 0; display: inline-grid; place-items: center; font-size: 14px; }
-.tabs .page-tab .tab-close:hover { background: var(--hover); }
 /* « Afficher plus » (gallery.js's pager) : the panel scrolls, the button follows the list. */
 [data-panel="pages"] { overflow-y: auto; }
 [data-panel="pages"] > .pages-list { overflow-y: visible; flex: none; }

@@ -173,7 +173,8 @@ test('copy : the « Vidéos » tab prompt has the same icon, which copies the ex
 	const prompt = 'Anime la molécule de nitrite :\n- rotation lente\n- fond <noir>'
 	const { w, copied } = page(['plans.js'], [{ title: 'Nitrites', topic: 'nitrites', sequences: [{ id: 'S1', timecode: '0:00', title: 'Molécule', prompt, done: false }] }])
 	const doc = w.document
-	doc.querySelector('.tabs [data-tab="videos"]').click()
+	// A Vidéos tab shown (tabs.js) : plans.js lists the plans.
+	doc.dispatchEvent(new w.CustomEvent('anim:tab', { detail: { tab: { id: 't1', kind: 'videos', key: null, title: 'Vidéos', state: {} } } }))
 	await new Promise(r => setTimeout(r, 0))
 	const box = doc.querySelector('.plan-prompt .copy-box')
 	assert.equal(box.querySelector('pre').textContent, prompt)

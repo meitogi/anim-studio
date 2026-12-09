@@ -1,8 +1,10 @@
-// Preview tab : one animation in an iframe on the preview origin (page port
-// + 1), with its background, format, replay, fullscreen and current time.
-// It also talks the anim-runtime protocol, for the export and the Réglages tab.
-// « Comme la vidéo » plays it as the export will : stepped at the export's
-// frame rate, with its motion blur.
+// Aperçu : an animation in an iframe on the preview origin (page port + 1),
+// with its background, format, replay, fullscreen and current time. Each
+// animation tab (tabs.js) is its own Aperçu : its own iframe, kept alive
+// (paused) while another tab shows, and the bar, the export and Réglages
+// re-bound to the tab on screen. It also talks the anim-runtime protocol, for
+// the export and the Réglages section. « Comme la vidéo » plays it as the
+// export will : stepped at the export's frame rate, with its motion blur.
 
 import { blender, subTimes } from './blur.js'
 
@@ -10,10 +12,10 @@ const $ = id => document.getElementById(id)
 export const PREVIEW = `${location.protocol}//${location.hostname}:${(Number(location.port) || 80) + 1}`
 export const CHROMA_GREEN = '#00b140'
 
-const frame = $('preview-frame')
+// The animation on screen's iframe (it carries the id preview-frame).
+let frame = $('preview-frame')
 const stage = $('preview-stage')
 const video = $('preview-video')
-const select = $('preview-select')
 const reference = $('preview-reference')
 const timeEl = $('preview-time')
 const asVideoBtn = $('preview-asvideo')
@@ -24,7 +26,15 @@ let current = null
 let info = null
 // The Réglages values the animation on screen runs with (saved or not) : an export takes them.
 let values = {}
+// Its Réglages definitions, and the values params.json held when it loaded (or was last saved).
+let params = {}
+let saved = {}
 let background = 'checker'
+let aspect = '16/9'
+// A tab's saved state to put back once its animation is ready (a reopened or reloaded tab).
+let restore = null
+// True while Réglages is re-bound to a tab whose animation already runs those values.
+let muted = false
 let seq = 0
 const waiting = {}
 // « Comme la vidéo » : on or off, the run of the stepping loop (a new run stops
@@ -63,6 +73,7 @@ function showTime(t) {
 }
 
 function setAspect(ratio) {
+  aspect = ratio
   const [w, h] = ratio.split('/').map(Number)
   stage.style.setProperty('--r', String(w / h))
   for (const b of document.querySelectorAll('[data-aspect]')) b.setAttribute('aria-pressed', String(b.dataset.aspect === ratio))
@@ -99,17 +110,24 @@ window.addEventListener('message', e => {
     else w.reject(new Error(m.message))
     return
   }
-  if (e.source !== frame.contentWindow) return
+  if (e.source !== frame.contentWindow) return heldReady(e.source, m)
   if (m.type === 'anim:ready' || m.type === 'anim:info') {
     const fresh = !info
     info = { duration: m.duration, fps: m.fps, width: m.width, height: m.height, background: m.background }
     values = { ...m.values }
+    params = m.params || {}
+    if (m.type === 'anim:ready') saved = { ...m.values }
     if (fresh) setAspect(naturalAspect(info.width, info.height))
     if (m.type === 'anim:ready') showTime(0)
     if (asVideo) step(m.type === 'anim:ready' ? 0 : shown)
     document.dispatchEvent(new Event('preview-ready'))
     // The Réglages tab (params.js) : the definitions and the saved values the animation loaded with.
     if (m.type === 'anim:ready') document.dispatchEvent(new CustomEvent('preview-params', { detail: { params: m.params || {}, values: m.values || {} } }))
+    if (m.type === 'anim:ready' && restore) {
+      const r = restore
+      restore = null
+      resume(r)
+    }
   } else if (m.type === 'anim:time') {
     shown = m.t
     showTime(m.t)
@@ -125,8 +143,9 @@ export function open(name) {
   current = name
   info = null
   values = {}
+  params = {}
+  saved = {}
   showTime()
-  select.value = name
   frame.src = animationUrl(name)
   $('preview-empty').hidden = true
   document.dispatchEvent(new Event('preview-open'))
@@ -134,7 +153,10 @@ export function open(name) {
 
 /** Sends `msg` to the animation on screen (the Réglages tab's anim:params). */
 export function post(msg) {
-  if (current) frame.contentWindow.postMessage(msg, PREVIEW)
+  if (!current || muted) return
+  // What the animation runs from now on (its anim:info reply says the same).
+  if (msg.type === 'anim:params') values = { ...msg.values }
+  frame.contentWindow.postMessage(msg, PREVIEW)
 }
 
 /** The canvas at time t, as an ImageBitmap (the runtime pauses the animation) ; Aperçu's unless `win` is given. */
@@ -149,14 +171,6 @@ export function frameAt(t, win = frame.contentWindow) {
       reject(new Error(`l'animation n'a pas renvoyé l'image à ${t.toFixed(2)} s`))
     }, 10_000)
   })
-}
-
-export function setAnimations(list) {
-  const keep = select.value
-  select.replaceChildren()
-  for (const a of list) select.append(new Option(a.name, a.name))
-  if (!list.length) select.append(new Option('Aucune animation', ''))
-  select.value = current || keep
 }
 
 export function setReferences(names) {
@@ -245,7 +259,6 @@ asVideoBtn.addEventListener('click', () => {
 for (const s of [fpsSelect, blurSelect]) s.addEventListener('change', () => asVideo && info && step(shown))
 fpsSelect.addEventListener('change', () => info && showTime(shown))
 
-select.addEventListener('change', () => select.value && open(select.value))
 $('preview-replay').addEventListener('click', () => {
   setPaused(false)
   if (current && asVideo && info) step(0)
@@ -261,12 +274,14 @@ $('preview-full').addEventListener('click', () => {
 })
 for (const b of document.querySelectorAll('[data-bg]')) b.addEventListener('click', () => setBackground(b.dataset.bg))
 for (const b of document.querySelectorAll('[data-aspect]')) b.addEventListener('click', () => setAspect(b.dataset.aspect))
-reference.addEventListener('change', () => {
-  if (!reference.value) return setBackground('checker')
+/** « Fond vidéo » : `name` of work/reference/ played behind the animation. */
+function useReference(name) {
+  reference.value = name
   setBackground('video')
-  video.src = `${PREVIEW}/reference/${encodeURIComponent(reference.value)}`
+  video.src = `${PREVIEW}/reference/${encodeURIComponent(name)}`
   video.play().catch(() => {})
-})
+}
+reference.addEventListener('change', () => (reference.value ? useReference(reference.value) : setBackground('checker')))
 setAspect('16/9')
 
 // ── shortcuts (shortcuts.js sends anim:shortcut with the action) ────────
@@ -320,3 +335,183 @@ document.addEventListener('anim:shortcut', e => {
   }
   actions[e.detail]?.()
 })
+
+// ── one Aperçu per animation tab ─────────────────────────────────────────
+// A tab shown again gets its own iframe back, as it was (time, play state,
+// background, format, « Comme la vidéo », unsaved Réglages) : nothing
+// reloads. Its saved state (tab.state, kept by tabs.js) brings it back after
+// a reload or a reopen, once the animation is ready.
+
+/** The Aperçu of each animation tab not on screen : tab id → what hold() gave. */
+const held = {}
+// The tab on screen ; the page's own iframe, while no tab has used it.
+let shownTab = null
+let blank = frame
+
+const hold = () => ({ frame, current, info, values, params, saved, background, reference: reference.value, aspect, asVideo, paused, shown, restore })
+/** What a tab keeps across a reload or a close. */
+const keep = h => ({ t: h.shown, paused: h.paused, background: h.background, reference: h.reference, aspect: h.aspect, asVideo: h.asVideo, values: h.values, saved: h.saved })
+
+function sameValues(a, b) {
+  for (const k in a) if (a[k] !== b[k]) return false
+  for (const k in b) if (!(k in a)) return false
+  return true
+}
+
+/** A tab left before its animation was ready : its frame's anim:ready, kept for when it shows (paused meanwhile). */
+function heldReady(source, m) {
+  if (m.type !== 'anim:ready') return
+  for (const id in held) {
+    const h = held[id]
+    if (h.frame.contentWindow !== source) continue
+    h.info = { duration: m.duration, fps: m.fps, width: m.width, height: m.height, background: m.background }
+    h.values = { ...m.values }
+    h.saved = { ...m.values }
+    h.params = m.params || {}
+    if (!h.restore?.aspect) h.aspect = naturalAspect(m.width, m.height)
+    source.postMessage({ type: 'anim:pause' }, PREVIEW)
+  }
+}
+
+/** The frame on screen steps aside : paused, its stepping stopped (its state says whether it played). */
+function park() {
+  run++
+  if (current && !paused) frame.contentWindow.postMessage({ type: 'anim:pause' }, PREVIEW)
+  stage.removeAttribute('data-blurred')
+  if (overlay) overlay.getContext('2d').clearRect(0, 0, overlay.width, overlay.height)
+  video.pause()
+}
+
+/** Puts `f` on screen : the others hidden, the id preview-frame on it. */
+function front(f) {
+  frame = f
+  for (const x of stage.querySelectorAll('iframe')) {
+    x.hidden = x !== f
+    if (x !== f && x.id === 'preview-frame') x.removeAttribute('id')
+  }
+  f.id = 'preview-frame'
+}
+
+function setAsVideo(on) {
+  asVideo = on
+  asVideoBtn.setAttribute('aria-pressed', String(on))
+}
+
+function setLook(bg, ref) {
+  if (bg === 'video' && ref) useReference(ref)
+  else setBackground(bg === 'video' ? 'checker' : bg || 'checker')
+}
+
+/**
+ * Réglages (params.js) on `defs` as saved in `base`, then `now`'s other
+ * values put in its form as if typed — `send` : they go to the animation
+ * too (a fresh frame) ; otherwise it already runs them.
+ */
+function replay(defs, base, now, send) {
+  document.dispatchEvent(new CustomEvent('preview-params', { detail: { params: defs, values: base } }))
+  muted = !send
+  try {
+    for (const id in now) {
+      if (now[id] === base[id]) continue
+      const input = document.getElementById(`param-${id}`)
+      if (!input) continue
+      if (input.type === 'checkbox') input.checked = Boolean(now[id])
+      else input.value = String(now[id])
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+    }
+  } finally {
+    muted = false
+  }
+}
+
+/** A reopened or reloaded tab, once its animation is ready : its time, play state and unsaved Réglages. */
+function resume(r) {
+  if (r.aspect) setAspect(r.aspect)
+  const t = Math.min(Math.max(0, Number(r.t) || 0), info.duration)
+  if (r.values && !sameValues(r.values, saved)) replay(params, saved, r.values, true)
+  if (r.paused) {
+    setPaused(true)
+    run++
+    frameAt(t).then(b => b.close(), () => {})
+  } else if (asVideo) step(t)
+  else if (t) frame.contentWindow.postMessage({ type: 'anim:play', t }, PREVIEW)
+  shown = t
+  showTime(t)
+}
+
+function showTab(tab) {
+  if (shownTab === tab.id) return
+  shownTab = tab.id
+  const h = held[tab.id]
+  delete held[tab.id]
+  if (h) {
+    // Its own frame, still running what it showed : re-bind the bar and Réglages to it.
+    front(h.frame)
+    ;({ current, info, values, params, saved, shown, restore } = h)
+    setAsVideo(h.asVideo)
+    setPaused(h.paused)
+    setAspect(h.aspect)
+    setLook(h.background, h.reference)
+    $('preview-empty').hidden = true
+    showTime(info ? shown : undefined)
+    document.dispatchEvent(new Event('preview-open'))
+    if (info && restore) {
+      const r = restore
+      restore = null
+      document.dispatchEvent(new CustomEvent('preview-params', { detail: { params, values: saved } }))
+      resume(r)
+    } else if (info) {
+      replay(params, saved, values, false)
+      if (!paused) {
+        if (asVideo) step(shown)
+        else frame.contentWindow.postMessage({ type: 'anim:play' }, PREVIEW)
+      }
+    }
+    return
+  }
+  // A tab new to this page : a frame of its own, new — an iframe sent
+  // elsewhere would add an entry to the browser's history (Back would move
+  // the frame, not the panel). The page's own one while unused.
+  let f = blank
+  blank = null
+  if (!f) {
+    f = document.createElement('iframe')
+    f.title = 'Aperçu'
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin')
+    stage.querySelector('#preview-empty').before(f)
+  }
+  front(f)
+  const r = tab.state || {}
+  setAsVideo(!!r.asVideo)
+  setLook(r.background, r.reference)
+  open(tab.key)
+  restore = r.t || r.paused || r.values || r.aspect ? r : null
+}
+
+document.addEventListener('anim:tab', e => {
+  const { tab } = e.detail
+  if (tab.kind === 'animation') showTab(tab)
+})
+document.addEventListener('anim:tab-leave', e => {
+  const { tab } = e.detail
+  if (tab.kind !== 'animation' || shownTab !== tab.id) return
+  const h = hold()
+  held[tab.id] = h
+  tab.state = h.restore || keep(h)
+  restore = null
+  park()
+  shownTab = null
+})
+document.addEventListener('anim:tab-close', e => {
+  const { tab } = e.detail
+  const h = held[tab.id]
+  if (!h) return
+  delete held[tab.id]
+  h.frame.remove()
+  if (frame === h.frame) {
+    current = null
+    info = null
+  }
+})
+// « Enregistrer » in Réglages : what is on screen is now what params.json holds.
+$('params-save')?.addEventListener('click', () => (saved = { ...values }))

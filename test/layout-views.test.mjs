@@ -1,20 +1,27 @@
-// The panel's views, run in jsdom with the page's own app.js, pages.js and
-// layout.js and its stylesheets (jsdom's window is 1024 px wide, so the wide
-// rules apply) : « En grand » (state, remembered, hidden on a narrow window),
-// each page in its own tab (one tab per page, close, at most 8, no reload on
-// switching), and the folded rail that shows no session.
+// The panel's views, run in jsdom with the page's own app.js, tabs.js,
+// pages.js and layout.js and its stylesheets (jsdom's window is 1024 px wide,
+// so the wide rules apply) : « En grand » (state, remembered, hidden on a
+// narrow window), each page in its own tab (one tab per page, close, no
+// reload on switching), every tab's ×, and the folded rail that shows no
+// session.
 
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { markdown, parseMessage } from '../web/messages.js'
+import { loadTabs } from './tabs-dom.mjs'
 
 const web = new URL('../web/', import.meta.url)
 const PREVIEW = 'http://127.0.0.1:26301'
 const PAGES = [
 	{ name: 'notes', title: 'Carnet de notes', mtime: 1_765_000_000_000 },
 	{ name: 'sources', title: 'Sources', mtime: 1_765_000_000_000 },
+]
+const ANIMS = [
+	{ name: 'echelle-nitrites', mtime: Date.now() - 3_600_000 },
+	{ name: 'titre-nitrites', mtime: Date.now() - 60_000 },
+	{ name: 'logo-intro', mtime: Date.now() - 7_200_000 },
 ]
 const windows = []
 after(() => {
@@ -33,7 +40,8 @@ function studio({ narrow = false, stored = {} } = {}) {
 	const w = dom.window
 	windows.push(w)
 	for (const k in stored) w.localStorage.setItem(k, stored[k])
-	w.fetch = path => (path === '/api/pages' ? Promise.resolve({ ok: true, json: async () => PAGES }) : new Promise(() => {}))
+	const answers = { '/api/pages': PAGES, '/api/animations': ANIMS }
+	w.fetch = path => (answers[path] ? Promise.resolve({ ok: true, json: async () => answers[path] }) : new Promise(() => {}))
 	w.preview = { PREVIEW, state: () => ({ name: null }), open() {}, animationUrl: name => `${PREVIEW}/animations/${name}/` }
 	w.PREVIEW = PREVIEW
 	w.matchMedia = () => ({ matches: narrow })
@@ -47,7 +55,8 @@ function studio({ narrow = false, stored = {} } = {}) {
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
 	for (const file of ['copy.js', 'app.js']) w.eval(source(file))
-	w.pages = w.eval(module('pages.js', 'get frame() { return frame }, currentPage, openPages, openPage, closePage, pageUrl, refresh'))
+	loadTabs(w)
+	w.pages = w.eval(module('pages.js', 'get frame() { return frame }, currentPage, openPages, openPage, pageUrl, refresh, titleOf'))
 	const layout = w.eval(module('layout.js', 'openPanel, closePanel, openPage'))
 	const $ = id => w.document.getElementById(id)
 	const shown = sel => w.getComputedStyle(w.document.querySelector(sel)).display !== 'none'
@@ -55,6 +64,11 @@ function studio({ narrow = false, stored = {} } = {}) {
 }
 
 const tick = () => new Promise(r => setTimeout(r, 0))
+/** Waits until `test()` holds (1 s at most). */
+async function until(test) {
+	for (let i = 0; i < 100 && !test(); i++) await new Promise(r => setTimeout(r, 10))
+	assert.ok(test(), 'timed out')
+}
 
 test('« En grand » : the panel over the whole width, rail and chat hidden, header kept ; back beside', async () => {
 	const { w, layout, $, shown } = studio()
@@ -148,19 +162,20 @@ test('page tabs : one per page named by its title, kept alive, a reload each, cl
 	frame.parentElement.querySelector('.pages-bar button').click()
 	assert.equal(frame.src, `${PREVIEW}/pages/notes/`)
 
-	// × on the shown tab : gone, the list takes its place.
-	w.document.querySelector('.page-tab .tab-close').click()
+	// × on the shown tab : gone with its frame, its right neighbour takes its place.
+	w.document.querySelector('.tab-item[data-kind="page"] .tab-close').click()
+	await tick()
 	assert.deepEqual([...w.pages.openPages()], ['sources'])
 	assert.equal(frame.isConnected, false)
-	assert.equal(w.document.querySelector('.tabs [data-tab="pages"]').getAttribute('aria-selected'), 'true')
-	assert.equal(w.document.querySelector('[data-panel="pages"]').hidden, false)
+	assert.equal(w.pages.currentPage(), 'sources')
+	assert.equal(w.document.querySelector('[data-panel="page:sources"]').hidden, false)
 })
 
-test('page tabs : beyond 8, the oldest closes', () => {
+test('page tabs : no cap — ten pages, ten tabs, each with its frame', () => {
 	const { w, layout } = studio()
 	for (let i = 1; i <= 10; i++) layout.openPage(`p${i}`)
-	assert.deepEqual([...w.pages.openPages()], ['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10'])
-	assert.equal(w.document.querySelectorAll('iframe.page-frame').length, 8)
+	assert.deepEqual([...w.pages.openPages()], ['p1', 'p2', 'p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'p10'])
+	assert.equal(w.document.querySelectorAll('iframe.page-frame').length, 10)
 	assert.equal(w.pages.currentPage(), 'p10')
 })
 
@@ -207,45 +222,128 @@ test('folded rail : only « › » and « + », no session list', async () => {
 	assert.equal(shown('#session-list'), true, 'back as it was before the panel')
 })
 
-test('Fichiers, Vidéos, Terminal, Pages : a × reachable by Tab closes the tab back to the view before, else Galerie ; middle-click too ; Aperçu and Galerie have none', () => {
-	const { w, layout, $, shown } = studio()
-	const tabOf = v => w.document.querySelector(`.tabs [data-tab="${v}"]`)
-	const closeOf = v => tabOf(v).parentElement.querySelector(':scope > .tab-close')
-	const current = () => w.document.querySelector('.tabs [aria-selected="true"]').dataset.tab
-	for (const v of ['preview', 'gallery']) assert.equal(closeOf(v), null, `${v} has no ×`)
-	for (const v of ['files', 'videos', 'terminal', 'pages']) {
-		const x = closeOf(v)
-		assert.ok(x, `${v} has a ×`)
+test('every tab has a × reachable by Tab ; closing the active one shows its right neighbour, else its left ; the last closes the panel ; middle-click too', async () => {
+	const { w, layout, $ } = studio()
+	const items = () => [...w.document.querySelectorAll('.tabs .tab-item')]
+	const kinds = () => items().map(i => i.dataset.kind)
+	const current = () => w.document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab
+	const closeOf = i => items()[i].querySelector(':scope > .tab-close')
+	assert.deepEqual(kinds(), ['gallery'], 'at start : Galerie alone')
+	for (const v of ['files', 'videos', 'terminal', 'pages']) layout.openPanel(v)
+	layout.openPanel('terminal')
+	assert.deepEqual(kinds(), ['gallery', 'files', 'videos', 'terminal', 'pages', 'terminal'], 'the menu : a new tab each time')
+	assert.deepEqual(items().map(i => i.querySelector('.tab-label').textContent), ['Galerie', 'work', 'Vidéos', 'Terminal', 'Pages', 'Terminal 2'])
+	for (const [i] of items().entries()) {
+		const x = closeOf(i)
 		assert.equal(x.tagName, 'BUTTON')
 		assert.equal(x.tabIndex, 0, 'in the Tab order')
 		assert.match(x.getAttribute('aria-label'), /^Fermer l'onglet /)
-		assert.equal(shown(`.tabs [data-close-tab="${v}"]`), false, 'hidden with its tab')
-		// From Aperçu : the × goes back to Aperçu, and the tab goes away.
-		layout.openPanel('preview')
-		layout.openPanel(v)
-		assert.equal(shown(`.tabs [data-close-tab="${v}"]`), true, 'shown with its tab')
-		x.click()
-		assert.equal(current(), 'preview', `${v} × back to Aperçu`)
-		assert.equal(tabOf(v).hidden, true, `${v} tab gone`)
-		assert.equal(shown(`.tabs [data-close-tab="${v}"]`), false)
 	}
-	assert.equal(closeOf('terminal').title, 'Fermer (le terminal continue)')
-	// Opened straight from a closed panel : back to Galerie.
-	layout.closePanel()
-	layout.openPanel('terminal')
-	layout.closePanel()
-	layout.openPanel('files')
-	closeOf('files').click()
-	assert.equal(current(), 'terminal', 'the view shown before, even across a closed panel')
-	closeOf('terminal').click()
-	assert.equal(current(), 'gallery', 'nothing else before : Galerie')
+	assert.equal(closeOf(3).title, 'Fermer (arrête ce terminal)', 'a terminal says its × stops it')
+	assert.equal(current(), 'terminal')
+	// The last one (active) : its left neighbour.
+	closeOf(5).click()
+	await tick()
+	assert.equal(current(), 'pages')
+	// Videos, active, in the middle : its right neighbour.
+	w.document.querySelector('.tabs [data-tab="videos"]').click()
+	closeOf(2).click()
+	await tick()
+	assert.deepEqual(kinds(), ['gallery', 'files', 'terminal', 'pages'])
+	assert.equal(current(), 'terminal')
+	// An inactive one : the active stays.
+	closeOf(0).click()
+	await tick()
+	assert.equal(current(), 'terminal')
 	// Middle-click on the tab itself.
-	layout.openPanel('videos')
-	tabOf('videos').dispatchEvent(new w.MouseEvent('auxclick', { button: 1, bubbles: true }))
-	assert.equal(current(), 'gallery')
-	assert.equal(tabOf('videos').hidden, true)
-	// A middle-click on Galerie does nothing.
-	tabOf('gallery').dispatchEvent(new w.MouseEvent('auxclick', { button: 1, bubbles: true }))
-	assert.equal(current(), 'gallery')
+	items()[1].querySelector('[role="tab"]').dispatchEvent(new w.MouseEvent('auxclick', { button: 1, bubbles: true }))
+	await tick()
+	assert.deepEqual(kinds(), ['files', 'pages'])
+	closeOf(0).click()
+	await tick()
 	assert.equal($('side-panel').hidden, false)
+	closeOf(0).click()
+	await tick()
+	assert.deepEqual(kinds(), [])
+	assert.equal($('side-panel').hidden, true, 'the last tab gone : the panel closes')
+	// The Galerie menu opens it again.
+	$('menu').querySelector('[data-open="gallery"]').click()
+	assert.equal($('side-panel').hidden, false)
+	assert.deepEqual(kinds(), ['gallery'])
+})
+
+test('« + » : the search field focused ; animations recent first then pages, the open ones marked ; ↑ ↓ Enter opens ; Escape closes ; then a new tab of each view', async () => {
+	const { w, layout, $ } = studio()
+	layout.openPanel('gallery')
+	w.tabsUi.openTab('animation', { key: 'titre-nitrites' })
+	$('tabs-add').click()
+	assert.equal($('tabs-picker').hidden, false)
+	assert.equal($('tabs-add').getAttribute('aria-expanded'), 'true')
+	assert.equal(w.document.activeElement, $('tabs-search'))
+	await tick()
+	await tick()
+	const labels = () => [...$('tabs-results').querySelectorAll('[data-pick]')].map(b => b.querySelector('.tab-label').textContent + (b.querySelector('.pick-open') ? ' (ouvert)' : ''))
+	assert.deepEqual(labels(), ['titre-nitrites (ouvert)', 'echelle-nitrites', 'logo-intro', 'Carnet de notes', 'Sources', 'Galerie', 'Fichiers', 'Vidéos', 'Nouveau terminal', 'Pages'])
+	$('tabs-search').value = 'NITR'
+	$('tabs-search').dispatchEvent(new w.Event('input'))
+	assert.deepEqual(labels().slice(0, 2), ['titre-nitrites (ouvert)', 'echelle-nitrites'], 'case and accents ignored')
+	const key = k => $('tabs-search').dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+	key('ArrowDown')
+	assert.equal($('tabs-results').querySelector('[aria-selected="true"]').dataset.key, 'echelle-nitrites')
+	key('Enter')
+	assert.equal($('tabs-picker').hidden, true)
+	assert.deepEqual([...w.tabsOf('animation').map(t => t.key)], ['titre-nitrites', 'echelle-nitrites'])
+	assert.equal(w.activeTab().key, 'echelle-nitrites')
+	// Escape closes it, the focus back on « + ».
+	$('tabs-add').click()
+	w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+	assert.equal($('tabs-picker').hidden, true)
+	assert.equal(w.document.activeElement, $('tabs-add'))
+	// « Nouveau terminal », twice : two tabs.
+	for (let i = 0; i < 2; i++) {
+		$('tabs-add').click()
+		$('tabs-results').querySelector('[data-pick="terminal"]').click()
+	}
+	assert.deepEqual([...w.tabsOf('terminal').map(t => t.title)], ['Terminal', 'Terminal 2'])
+	// A page from the picker : its tab, named by its title.
+	$('tabs-add').click()
+	await tick()
+	await tick()
+	$('tabs-results').querySelector('[data-pick="page"][data-key="notes"]').click()
+	assert.equal(w.activeTab().key, 'notes')
+	await until(() => w.activeTab().title === 'Carnet de notes')
+})
+
+test('« ⌄ » : every open tab, the active one marked, each with its × ; a click shows it', async () => {
+	const { w, layout, $ } = studio()
+	layout.openPanel('terminal')
+	layout.openPanel('files')
+	$('tabs-all').click()
+	const list = $('tabs-list')
+	assert.equal(list.hidden, false)
+	assert.equal($('tabs-list-head').textContent, 'Onglets ouverts (3)')
+	const rows = () => [...list.querySelectorAll('.tabs-list-open')]
+	assert.deepEqual(rows().map(b => b.textContent), ['Galerie', 'Terminal', 'Fichiers · work'])
+	assert.equal(rows()[2].getAttribute('aria-current'), 'true')
+	list.querySelectorAll('.tab-close')[1].click()
+	await tick()
+	assert.deepEqual(rows().map(b => b.textContent), ['Galerie', 'Fichiers · work'], 'closed from the list, which stays open')
+	rows()[0].click()
+	assert.equal(list.hidden, true)
+	assert.equal(w.activeTab().kind, 'gallery')
+})
+
+test('a reload : the open tabs and the active one come back (this browser\'s localStorage) ; nothing saved, Galerie alone', async () => {
+	const first = studio()
+	assert.deepEqual(first.w.tabsOf('gallery').length, 1)
+	first.layout.openPanel('files')
+	first.w.tabsUi.openTab('animation', { key: 'logo-intro' })
+	first.layout.openPanel('terminal')
+	first.w.tabsUi.selectTab(first.w.tabsOf('animation')[0].id)
+	const saved = first.w.localStorage.getItem('anim-studio.tabs')
+	const again = studio({ stored: { 'anim-studio.tabs': saved } })
+	const items = [...again.w.document.querySelectorAll('.tabs .tab-item')]
+	assert.deepEqual(items.map(i => i.dataset.kind), ['gallery', 'files', 'animation', 'terminal'])
+	assert.equal(again.w.activeTab().key, 'logo-intro')
+	assert.equal(items[2].querySelector('[role="tab"]').getAttribute('aria-selected'), 'true')
 })

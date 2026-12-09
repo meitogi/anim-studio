@@ -9,6 +9,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
+import { loadTabs } from './tabs-dom.mjs'
 import { markdown, parseMessage, mentionText } from '../web/messages.js'
 
 const web = new URL('../web/', import.meta.url)
@@ -53,6 +54,7 @@ function page() {
 	w.setSessions = w.setCurrent = w.refreshProjects = w.tagMenu = () => {}
 	w.eval(source('copy.js'))
 	w.eval(`{\n${source('app.js')}\n}`)
+	loadTabs(w)
 	w.eval(`{\n${source('files.js')}\nObject.assign(window, { TRASH, dragsPath, mention, sendFile, openDir })\n}`)
 	w.eval(`{\n${source('gallery.js')}\n}`)
 	w.eval(`{\n${source('params.js')}\n}`)

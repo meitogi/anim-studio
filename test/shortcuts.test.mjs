@@ -9,6 +9,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { SHORTCUTS, createShortcuts, keyOf, keyLabel } from '../web/shortcuts.js'
+import { loadTabs } from './tabs-dom.mjs'
 
 const web = new URL('../web/', import.meta.url)
 const html = readFileSync(new URL('index.html', web), 'utf8')
@@ -119,6 +120,8 @@ function page({ stored } = {}) {
 	for (const b of w.document.querySelectorAll('.menu [data-open]')) b.addEventListener('click', () => opened.push(b.dataset.open))
 	for (const id of ['new-session', 'pages-all', 'panel-wide', 'panel-close']) w.document.getElementById(id).addEventListener('click', () => opened.push(id))
 	w.document.addEventListener('anim:shortcut', e => opened.push(`preview:${e.detail}`))
+	// The panel's tabs (tabs.js) : Galerie alone at start.
+	loadTabs(w)
 	const api = w.eval(`(() => {${source('shortcuts.js')}\nreturn { shortcuts } })()`)
 	const press = (key, init = {}, target = w.document.body) => {
 		const e = new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
@@ -186,8 +189,8 @@ test('dispatch : the panel keys need the panel ; Aperçu keys need Aperçu, the 
 	p.$('side-panel').hidden = false
 	assert.equal(p.press('e'), true)
 	assert.equal(p.press('x'), true)
-	const tabs = p.w.document.querySelectorAll('.tabs [data-tab]')
-	for (const t of tabs) t.setAttribute('aria-selected', String(t.dataset.tab === 'preview'))
+	// An animation's tab on screen : Aperçu.
+	p.w.tabsUi.openTab('animation', { key: 'exemple' })
 	assert.equal(p.press(' ', {}, p.$('preview-replay')), false, 'Space on a button stays its click')
 	assert.equal(p.press(' '), true)
 	assert.equal(p.press('r'), true)

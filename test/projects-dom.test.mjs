@@ -10,6 +10,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
+import { loadTabs } from './tabs-dom.mjs'
 import { markdown, parseMessage } from '../web/messages.js'
 
 const web = new URL('../web/', import.meta.url)
@@ -107,10 +108,11 @@ function studio({ stored = {}, files = {} } = {}) {
 	w.eval(source('copy.js'))
 	// Eval code keeps its consts to itself : app.js's receive() is handed out.
 	w.eval(`{\n${source('app.js')}\nwindow.receive = receive\n}`)
+	loadTabs(w)
 	const files_ = w.eval(module('files.js', 'textEditor, editInPanel, closeEditor, hintFor, TRASH, dragsPath, mention, sendFile'))
 	Object.assign(w, files_)
-	w.pages = { currentPage: () => null, openPage: name => `page:${name}` }
-	const layout = w.eval(module('layout.js', 'openPanel, closePanel'))
+	w.pages = { currentPage: () => null, openPage: name => `page:${name}`, titleOf: name => name }
+	const layout = w.eval(module('layout.js', 'openPanel, closePanel, openKind, showKind'))
 	Object.assign(w, layout)
 	const $ = id => w.document.getElementById(id)
 	return { w, $, p, sent, calls, asked, files_, layout, set: list => (projects = list) }
@@ -250,19 +252,22 @@ test('editor : unsaved mark, Ctrl+S saves with the mtime, a conflict offers Rech
 	assert.ok(calls.at(-1).path.endsWith('&force=1'))
 	assert.equal(files['CLAUDE.md'].text, 'encore\n')
 	assert.equal(bar.hidden, true)
-	// Unsaved text, another file asked : the person is asked, and « Annuler » keeps it.
+	// Unsaved text, another file asked : its own tab, nothing asked ; the unsaved text waits in its tab.
 	area.value = 'pas enregistré\n'
 	area.dispatchEvent(new w.Event('input'))
-	await files_.editInPanel('notes.md')
-	assert.equal(asked.at(-1).ok, 'Quitter sans enregistrer')
-	assert.equal(view.querySelector('.editor-path').textContent, 'CLAUDE.md', 'kept')
-	const unload = new w.Event('beforeunload', { cancelable: true })
-	w.dispatchEvent(unload)
-	assert.equal(unload.defaultPrevented, true, 'the browser warns on leaving')
-	w.confirmAnswer = true
+	const before = asked.length
 	await files_.editInPanel('notes.md')
 	await settle()
+	assert.equal(asked.length, before, 'nothing asked')
 	assert.equal(view.querySelector('.editor-path').textContent, 'notes.md')
+	assert.equal(w.document.querySelectorAll('.tab-item[data-kind="editor"]').length, 2)
+	const unload = new w.Event('beforeunload', { cancelable: true })
+	w.dispatchEvent(unload)
+	assert.equal(unload.defaultPrevented, true, 'the browser warns on leaving : unsaved text in a tab not shown')
+	w.document.querySelector('.tabs [data-tab="editor"]').click()
+	await settle()
+	assert.equal(view.querySelector('.editor-path').textContent, 'CLAUDE.md')
+	assert.equal(view.querySelector('.editor-text').value, 'pas enregistré\n', 'its text kept')
 })
 
 test('« Uniquement du projet en cours » : hidden outside a project ; ticked, only the project\'s items ; remembered per view', async () => {
@@ -429,32 +434,32 @@ test('search : combined with « Uniquement du projet en cours » ; Pages and Vid
 	assert.deepEqual([...videos.querySelectorAll('[data-topic]')].map(a => a.hidden), [true, false])
 })
 
-test('editor tab : its × goes back to the tab shown before ; unsaved, « Fermer sans enregistrer ? » with Enregistrer / Fermer sans enregistrer / Annuler', async () => {
+test('editor tab : one per file, its × shows the tab beside it ; unsaved, « Fermer sans enregistrer ? » with Enregistrer / Fermer sans enregistrer / Annuler', async () => {
 	const files = { 'projects/nitrites/CLAUDE.md': { text: '# Nitrites\n', mtime: 3 } }
 	const { w, $, files_, layout } = studio({ files })
 	await settle()
 	const selected = () => w.document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab
-	const close = $('editor-close')
-	assert.equal(close.closest('.editor-tab').contains(w.document.querySelector('.tabs [data-tab="editor"]')), true, 'the × sits in the editor tab')
-	// From Galerie : the × goes back to Galerie.
+	const editorTabs = () => w.document.querySelectorAll('.tab-item[data-kind="editor"]')
+	const close = { click: () => w.document.querySelector('.tab-item[data-kind="editor"] .tab-close').click() }
+	// From Galerie : the × goes back to Galerie, its left neighbour.
 	layout.openPanel('gallery')
 	await files_.editInPanel('projects/nitrites/CLAUDE.md')
 	await settle()
 	assert.equal(selected(), 'editor')
-	close.click()
-	await settle()
-	assert.equal(selected(), 'gallery')
-	assert.equal(w.document.querySelector('.tabs [data-tab="editor"]').hidden, true)
-	assert.equal($('editor-empty').isConnected, true, 'the editor is gone')
-	// From a closed panel : the × closes the panel.
-	layout.closePanel()
+	assert.equal(editorTabs().length, 1)
+	assert.equal(w.document.querySelector('.tab-item[data-kind="editor"] .tab-close').getAttribute('aria-label'), 'Fermer l\'onglet CLAUDE.md', 'the × sits in the editor tab')
+	// The same file again : its tab, not a second one.
+	layout.openPanel('gallery')
 	await files_.editInPanel('projects/nitrites/CLAUDE.md')
 	await settle()
-	assert.equal($('side-panel').hidden, false)
+	assert.equal(editorTabs().length, 1)
+	assert.equal(selected(), 'editor')
 	close.click()
 	await settle()
-	assert.equal($('side-panel').hidden, true)
-	// Unsaved : the three choices.
+	assert.equal(editorTabs().length, 0)
+	assert.equal(selected(), 'gallery')
+	assert.equal(w.document.querySelector('[data-panel="editor"] .editor'), null, 'the editor is gone')
+	// Unsaved : the three choices (opened from a Fichiers tab, the editor's left neighbour).
 	layout.openPanel('files')
 	await files_.editInPanel('projects/nitrites/CLAUDE.md')
 	await settle()

@@ -48,10 +48,8 @@ function details(a, format) {
   return parts.join(' · ')
 }
 
-function openAnimation(name) {
-  preview.open(name)
-  document.querySelector('.tabs [data-tab="preview"]').click()
-}
+/** Its own tab (layout.js opens it). */
+const openAnimation = name => document.dispatchEvent(new CustomEvent('anim:open-tab', { detail: { kind: 'animation', key: name } }))
 
 function message(text) {
   const m = $('gallery-msg')
@@ -330,7 +328,6 @@ export async function refresh() {
   }
   list.replaceChildren(...nodes)
   $('gallery-empty').hidden = anims.length > 0
-  preview.setAnimations(anims)
   fetch('/api/references').then(r => (r.ok ? r.json() : [])).then(preview.setReferences, () => {})
 }
 

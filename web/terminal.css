@@ -5,3 +5,5 @@
 .term-notoken { margin: .75rem; color: var(--warn); }
 .term { flex: 1; min-height: 0; padding: .4rem; background: #000; }
 .term .xterm { height: 100%; }
+/* One box per Terminal tab ; only the one on screen shows. */
+.term-box { height: 100%; }

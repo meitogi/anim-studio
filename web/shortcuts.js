@@ -8,6 +8,8 @@
 // keys only. The module owning an action gives its handler with on(id, fn) ;
 // a handler returning false lets the key through (nothing to do here).
 
+import { activeTab, closeTab, stepTab } from './tabs.js'
+
 /** Where an action works : the scope's French label, for the Raccourcis list. */
 export const SCOPES = {
   page: 'Partout',
@@ -28,6 +30,10 @@ export const SHORTCUTS = [
   { id: 'pages', label: 'Pages', key: 'P', scope: 'page' },
   { id: 'panel-wide', label: 'Panneau en grand / à côté du chat', key: 'E', scope: 'page' },
   { id: 'panel-close', label: 'Fermer le panneau', key: 'X', scope: 'page' },
+  // Ctrl+W stays the browser's : closing the studio's tab is a key of its own.
+  { id: 'tab-next', label: 'Onglet suivant', key: 'Alt+ArrowDown', scope: 'page' },
+  { id: 'tab-prev', label: 'Onglet précédent', key: 'Alt+ArrowUp', scope: 'page' },
+  { id: 'tab-close', label: 'Fermer l\'onglet', key: 'W', scope: 'page' },
   { id: 'search', label: 'Chercher dans la vue', key: '/', scope: 'page' },
   { id: 'settings', label: 'Paramètres', key: ',', scope: 'page' },
   { id: 'shortcuts', label: 'Paramètres › Raccourcis', key: '?', scope: 'page' },
@@ -196,6 +202,13 @@ function start() {
   shortcuts.on('pages', click('#pages-all'))
   shortcuts.on('panel-wide', inPanel('panel-wide'))
   shortcuts.on('panel-close', inPanel('panel-close'))
+  shortcuts.on('tab-next', () => (panelOpen() ? stepTab(1) : false))
+  shortcuts.on('tab-prev', () => (panelOpen() ? stepTab(-1) : false))
+  shortcuts.on('tab-close', () => {
+    const tab = panelOpen() && activeTab()
+    if (!tab) return false
+    closeTab(tab.id)
+  })
   shortcuts.on('search', () => {
     const view = panelView()
     const field = view && document.querySelector(`.tab-panels > section[data-panel="${view}"] input[type="search"]`)

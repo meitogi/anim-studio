@@ -83,9 +83,3 @@
 .editor-foot .spacer { flex: 1; }
 .editor-view { display: flex; flex-direction: column; min-height: 0; padding: .6rem; }
 .editor-view[hidden] { display: none; }
-/* The editor's panel tab (index.html) : a page tab's look (pages.css), its × hidden with it. */
-.editor-tab { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-ctl); }
-.editor-tab [role="tab"] { max-width: 11rem; padding-right: .2rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tabs .editor-tab .tab-close { width: 1.4rem; min-height: 0; height: 1.4rem; padding: 0; display: inline-grid; place-items: center; font-size: 14px; }
-.tabs .editor-tab .tab-close:hover { background: var(--hover); }
-.editor-tab:has(> [role="tab"][hidden]) { display: none; }

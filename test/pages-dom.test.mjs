@@ -6,6 +6,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
+import { loadTabs } from './tabs-dom.mjs'
 import { markdown, parseMessage } from '../web/messages.js'
 
 const web = new URL('../web/', import.meta.url)
@@ -40,7 +41,8 @@ function studio() {
 	const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
 	for (const file of ['copy.js', 'app.js']) w.eval(source(file))
 	// `frame` is a live binding in the browser : the getter keeps it live here.
-	w.pages = w.eval(module('pages.js', 'get frame() { return frame }, currentPage, openPage, pageUrl, refresh'))
+	loadTabs(w)
+	w.pages = w.eval(module('pages.js', 'get frame() { return frame }, currentPage, openPage, pageUrl, refresh, titleOf'))
 	const layout = w.eval(module('layout.js', 'resultCard, openPage'))
 	return { w, layout }
 }
@@ -63,7 +65,8 @@ test('« Page prête » card : no live thumbnail, opens the page in its own tab 
 	assert.equal(frame.src, `${PREVIEW}/pages/notes/`)
 	assert.equal(frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-forms allow-downloads')
 	assert.equal(button.textContent, 'Ouvert à côté')
-	w.document.querySelector('.page-tab .tab-close').click()
+	w.document.querySelector('.tab-item[data-kind="page"] .tab-close').click()
+	await new Promise(r => setTimeout(r, 0))
 	assert.equal(frame.isConnected, false)
 	assert.equal(button.textContent, 'Ouvrir à côté ›')
 })

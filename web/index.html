@@ -17,6 +17,8 @@
 <script src="/gallery.js" type="module"></script>
 <link rel="stylesheet" href="/version.css">
 <script src="/version.js" type="module"></script>
+<link rel="stylesheet" href="/tabs.css">
+<script src="/tabs.js" type="module"></script>
 <link rel="stylesheet" href="/layout.css">
 <script src="/layout.js" type="module"></script>
 <link rel="stylesheet" href="/params.css">
@@ -41,6 +43,8 @@
 <body>
 <div class="app" id="app">
   <header class="top">
+    <!-- Back / Forward over the panel's steps (router.js). Icons Lucide (ISC) : arrow-left, arrow-right. -->
+    <span class="steps head-steps"><button class="step-back panel-step" type="button" aria-label="Retour" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg></button><button class="step-forward panel-step" type="button" aria-label="Avance" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button></span>
     <!-- Narrow only. Icons Lucide (ISC) : panel-left, menu — the room they leave keeps the token badge whole. -->
     <button id="rail-open" class="only-narrow head-narrow-icon" type="button" aria-controls="rail" title="Sessions" aria-label="Sessions"><svg class="head-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg></button>
     <div class="brand">anim-studio <span id="version" class="muted"></span></div>
@@ -131,17 +135,14 @@
 
     <aside id="side-panel" class="side-panel" aria-label="Panneau" hidden>
       <div class="panel-head">
+        <!-- Back / Forward over the panel's steps (router.js) : narrow only, the header has them when wide. Icons Lucide (ISC) : arrow-left, arrow-right. -->
+        <span class="steps only-narrow"><button class="step-back panel-step" type="button" aria-label="Retour" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7M19 12H5"/></svg></button><button class="step-forward panel-step" type="button" aria-label="Avance" disabled><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button></span>
         <button id="panel-back" class="only-narrow" type="button">‹ Chat</button>
-        <button id="panel-history-back" class="panel-step" type="button" title="Revenir à la vue précédente (Alt+←)" aria-label="Revenir à la vue précédente" disabled>‹</button>
-        <nav class="tabs" role="tablist">
-          <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
-          <button role="tab" aria-selected="true" data-tab="gallery">Galerie</button>
-          <span class="closable-tab"><button role="tab" aria-selected="false" data-tab="files" class="extra" hidden>Fichiers</button><button class="tab-close" type="button" data-close-tab="files" title="Fermer Fichiers" aria-label="Fermer l'onglet Fichiers">×</button></span>
-          <span class="closable-tab"><button role="tab" aria-selected="false" data-tab="videos" class="extra" hidden>Vidéos</button><button class="tab-close" type="button" data-close-tab="videos" title="Fermer Vidéos" aria-label="Fermer l'onglet Vidéos">×</button></span>
-          <span class="closable-tab"><button role="tab" aria-selected="false" data-tab="terminal" class="extra" hidden>Terminal</button><button class="tab-close" type="button" data-close-tab="terminal" title="Fermer (le terminal continue)" aria-label="Fermer l'onglet Terminal">×</button></span>
-          <span class="closable-tab"><button role="tab" aria-selected="false" data-tab="pages" class="extra" hidden>Pages</button><button class="tab-close" type="button" data-close-tab="pages" title="Fermer Pages" aria-label="Fermer l'onglet Pages">×</button></span>
-          <span class="editor-tab"><button role="tab" aria-selected="false" data-tab="editor" class="extra" hidden>CLAUDE.md</button><button id="editor-close" class="tab-close" type="button" title="Fermer ce fichier" aria-label="Fermer le fichier">×</button></span>
-        </nav>
+        <!-- One tab per opened thing (tabs.js). -->
+        <nav class="tabs" role="tablist" aria-label="Onglets"></nav>
+        <!-- Icons Lucide (ISC) : chevron-down, plus. -->
+        <button id="tabs-all" class="tabs-all" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="tabs-list" title="Tous les onglets" aria-label="Tous les onglets"><span id="tabs-count" class="tabs-count" hidden></span><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+        <button id="tabs-add" class="panel-step tabs-add" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="tabs-picker" title="Ouvrir un onglet" aria-label="Ouvrir un onglet"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg></button>
         <a id="panel-newtab" class="panel-step" href="/" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet" aria-label="Ouvrir dans un nouvel onglet"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M12 9.5v3.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5H6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <button id="panel-wide" class="panel-wide" type="button" title="Afficher en grand" aria-label="Afficher en grand"><svg class="to-wide" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="to-beside" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 6.5h-4v-4M9.5 6.5 14 2M2.5 9.5h4v4M6.5 9.5 2 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="panel-close" class="panel-close" type="button" title="Fermer le panneau" aria-label="Fermer le panneau">×</button>
@@ -191,7 +192,6 @@
         </section>
         <section data-panel="preview" class="preview" hidden>
           <div class="preview-bar">
-            <select id="preview-select" aria-label="Animation"></select>
             <!-- Icons Lucide (ISC) : play / pause, rotate-ccw, maximize. -->
             <button id="preview-play" class="icon-only" type="button" data-paused="false" title="Pause (Espace)" aria-label="Pause"><svg class="when-paused" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l14 8-14 8z"/></svg><svg class="when-playing" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg></button>
             <button id="preview-replay" class="icon-only" type="button" title="Rejouer depuis le début (R)" aria-label="Rejouer"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
@@ -292,6 +292,18 @@
         </section>
       </div>
     </aside>
+  </div>
+  <div id="tabs-list" class="tabs-pop" hidden>
+    <div id="tabs-list-head" class="pick-head"></div>
+    <ul id="tabs-list-items" class="tabs-list-items"></ul>
+  </div>
+  <div id="tabs-picker" class="tabs-pop tabs-picker" role="dialog" aria-label="Ouvrir un onglet" hidden>
+    <input id="tabs-search" type="search" placeholder="Chercher une animation, une page…" aria-label="Chercher une animation ou une page" autocomplete="off" spellcheck="false">
+    <div id="tabs-results" class="tabs-results"></div>
+  </div>
+  <div id="steps-pop" class="tabs-pop" hidden>
+    <div id="steps-head" class="pick-head"></div>
+    <ul id="steps-items" class="tabs-list-items"></ul>
   </div>
 </div>
 
