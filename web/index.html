@@ -92,11 +92,13 @@
     <aside id="rail" class="rail" aria-label="Sessions">
       <div class="rail-head">
         <h2>Sessions</h2>
+        <button id="rail-select" class="rail-select" type="button" aria-pressed="false" title="Cocher des sessions pour les supprimer">Sélectionner</button>
         <button id="rail-collapse" class="rail-collapse" type="button" title="Replier" aria-label="Replier les sessions">‹</button>
       </div>
       <button id="new-session" class="new-session" type="button" title="Nouvelle session"><span class="plus">+</span><span class="label">Nouvelle session</span></button>
       <button id="new-project" class="new-project" type="button" title="Nouveau projet : un groupe de sessions avec son propre CLAUDE.md">+ Nouveau projet</button>
       <ul id="session-list" class="session-list"></ul>
+      <div id="select-bar" class="select-bar" role="toolbar" aria-label="Sessions sélectionnées" hidden><span id="select-count" class="select-count" aria-live="polite"></span><button id="select-delete" class="danger" type="button">Supprimer</button><button id="select-cancel" type="button">Annuler</button></div>
     </aside>
 
     <section class="chat">

@@ -8,15 +8,27 @@ function el(tag, cls, text) {
   return e
 }
 
-/** Resolves true when the person clicks `ok`, false on Annuler / Escape. */
-export function confirmBox(title, detail, ok = 'Supprimer') {
+/**
+ * Resolves true when the person clicks `ok`, false on Annuler / Escape.
+ * With `check` (a label), an unticked box is shown above the buttons and
+ * `ok` resolves to { checked } instead of true.
+ */
+export function confirmBox(title, detail, ok = 'Supprimer', check = '') {
   const dialog = el('dialog', 'confirm-dialog')
   const yes = el('button', 'danger', ok)
   const no = el('button', '', 'Annuler')
   yes.type = no.type = 'button'
   const row = el('div', 'row')
   row.append(no, yes)
-  dialog.append(el('h2', '', title), el('p', 'muted', detail), row)
+  dialog.append(el('h2', '', title), el('p', 'muted', detail))
+  const box = el('input')
+  if (check) {
+    box.type = 'checkbox'
+    const label = el('label', 'confirm-check')
+    label.append(box, ` ${check}`)
+    dialog.append(label)
+  }
+  dialog.append(row)
   document.body.append(dialog)
   return new Promise(resolve => {
     let answer = false
@@ -27,7 +39,7 @@ export function confirmBox(title, detail, ok = 'Supprimer') {
     no.addEventListener('click', () => dialog.close())
     dialog.addEventListener('close', () => {
       dialog.remove()
-      resolve(answer)
+      resolve(answer && check ? { checked: box.checked } : answer)
     })
     dialog.showModal()
     no.focus()

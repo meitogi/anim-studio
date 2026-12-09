@@ -63,6 +63,15 @@ function studio({ stored = {}, files = {} } = {}) {
 		const reply = (status, body) => ({ ok: status < 300, status, json: async () => body })
 		const [route, query] = path.split('?')
 		if (route === '/api/sessions') return reply(200, SESSIONS)
+		if (route === '/api/sessions/delete' && method === 'POST') {
+			const ids = JSON.parse(init.body).ids
+			return reply(200, { deleted: ids.filter(id => id !== w.refuseId), refused: ids.filter(id => id === w.refuseId).map(id => ({ id, reason: 'Claude répond dans cette session.' })) })
+		}
+		if (route.startsWith('/api/sessions/') && method === 'DELETE') return reply(200, { deleted: [route.slice(14)], refused: [] })
+		if (/^\/api\/projects\/[^/]+$/.test(route) && method === 'DELETE') {
+			projects = projects.filter(p => `/api/projects/${p.nom}` !== route)
+			return reply(200, { deleted: route.slice(14) })
+		}
 		if (route === '/api/projects' && method === 'GET') return reply(200, projects)
 		let m = /^\/api\/projects\/([^/]+)\/sessions\/(.+)$/.exec(route)
 		if (m) {
@@ -99,9 +108,10 @@ function studio({ stored = {}, files = {} } = {}) {
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
 	const asked = []
-	w.confirmBox = async (title, detail, ok) => {
-		asked.push({ title, detail, ok })
-		return w.confirmAnswer ?? false
+	w.confirmBox = async (title, detail, ok, check) => {
+		asked.push({ title, detail, ok, check })
+		const yes = w.confirmAnswer ?? false
+		return yes && check ? { checked: w.confirmChecked === true } : yes
 	}
 	w.deletePath = async () => ''
 	const p = w.eval(module('projects.js', 'refreshProjects, setCurrent, setSessions, applyFilters, tagMenu, menu, railLabel'))
@@ -116,7 +126,7 @@ function studio({ stored = {}, files = {} } = {}) {
 	const layout = w.eval(module('layout.js', 'openPanel, closePanel, openKind, showKind'))
 	Object.assign(w, layout)
 	const $ = id => w.document.getElementById(id)
-	return { w, $, p, sent, calls, asked, files_, layout, set: list => (projects = list) }
+	return { w, $, p, sent, calls, asked, files_, layout, set: list => (projects = list), projectsNow: () => projects }
 }
 
 const groups = w => [...w.document.querySelectorAll('#session-list > li.project')].map(g => [g.querySelector('.project-title').textContent, [...g.querySelectorAll('.session-open .title')].map(t => t.textContent)])
@@ -176,7 +186,7 @@ test('« Déplacer vers… » : the projects and « Sans projet », the current 
 	row.querySelector('.session-move').click()
 	const items = [...w.document.querySelectorAll('.proj-menu button')]
 	assert.equal(w.document.querySelector('.proj-menu-heading').textContent, 'Déplacer vers…')
-	assert.deepEqual(items.map(b => [b.textContent, b.getAttribute('aria-checked')]), [['Nitrites', 'false'], ['Ultra-transformés', 'false'], ['Sans projet', 'true']])
+	assert.deepEqual(items.map(b => [b.textContent, b.getAttribute('aria-checked')]), [['Nitrites', 'false'], ['Ultra-transformés', 'false'], ['Sans projet', 'true'], ['Supprimer…', null]])
 	items[1].click()
 	await settle()
 	assert.ok(calls.some(c => c.method === 'PUT' && c.path === `/api/projects/ultra/sessions/${S(4)}`))
@@ -185,7 +195,7 @@ test('« Déplacer vers… » : the projects and « Sans projet », the current 
 	assert.equal(w.document.querySelector('.proj-menu'), null, 'the menu closes on a choice')
 	// Back to « Sans projet » : a DELETE on the project it is in.
 	w.document.querySelector(`.session-open[data-id="${S(4)}"]`).closest('.session').querySelector('.session-move').click()
-	;[...w.document.querySelectorAll('.proj-menu button')].at(-1).click()
+	;[...w.document.querySelectorAll('.proj-menu button')].at(-2).click()
 	await settle()
 	assert.ok(calls.some(c => c.method === 'DELETE' && c.path === `/api/projects/ultra/sessions/${S(4)}`))
 	assert.deepEqual(groups(w)[2], ['Sans projet', ['Essai export']])
@@ -513,4 +523,173 @@ test('editor tab : unsaved text puts a dot on its tab (named in its label and to
 	assert.equal(files['projects/nitrites/CLAUDE.md'].text, '# Nitrites\n- fond vert\n')
 	assert.equal(tab().querySelector('.tab-dirty'), null, 'saved : no dot')
 	assert.equal(button().hasAttribute('aria-label'), false)
+})
+
+// ── deleting sessions ─────────────────────────────────────────────────────
+
+const rowOf = (w, id) => w.document.querySelector(`.session-open[data-id="${id}"]`)
+const box = (w, id) => w.document.querySelector(`.session-check[data-id="${id}"]`)
+const groupBox = (w, nom) => w.document.querySelector(`li.project[data-nom="${nom}"] .group-check`)
+const click = (w, node, shiftKey = false) => node.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey }))
+const escape = w => w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+
+test('« Supprimer… » in a session\'s menu : asks first (« définitif »), Annuler deletes nothing ; OK deletes it and the rail drops it', async () => {
+	const { w, calls, asked } = studio()
+	await settle()
+	const menuOf = id => {
+		rowOf(w, id).closest('.session').querySelector('.session-move').click()
+		return [...w.document.querySelectorAll('.proj-menu button')].find(b => b.textContent === 'Supprimer…')
+	}
+	assert.equal(rowOf(w, S(4)).closest('.session').querySelector('.session-move').title, 'Déplacer ou supprimer « Essai export »')
+	const item = menuOf(S(4))
+	assert.equal(item.previousElementSibling.className, 'proj-menu-sep', 'a line before « Supprimer… »')
+	item.click()
+	await settle()
+	assert.equal(asked.at(-1).title, 'Supprimer la session « Essai export » ?')
+	assert.equal(asked.at(-1).detail, 'Son historique sera effacé, c\'est définitif. Les animations, pages et plans restent.')
+	assert.ok(!calls.some(c => c.method === 'DELETE' && c.path.startsWith('/api/sessions/')), 'Annuler : no call')
+	assert.ok(rowOf(w, S(4)))
+	w.confirmAnswer = true
+	menuOf(S(4)).click()
+	await settle()
+	assert.ok(calls.some(c => c.method === 'DELETE' && c.path === `/api/sessions/${S(4)}`))
+	assert.equal(rowOf(w, S(4)), null, 'gone from the rail')
+	assert.deepEqual(groups(w)[2], ['Sans projet', []])
+	assert.ok(rowOf(w, S(3)), 'the others stay')
+})
+
+test('« Sélectionner » : a box per row and per project, Maj+clic ticks a range, the group box ticks its sessions, the bar counts ; Échap leaves', async () => {
+	const { w, $, sent } = studio()
+	await settle()
+	assert.equal($('select-bar').hidden, true)
+	assert.equal(w.document.querySelectorAll('.session-check').length, 0, 'no boxes outside selection mode')
+	$('rail-select').click()
+	assert.equal($('rail-select').getAttribute('aria-pressed'), 'true')
+	assert.equal(w.document.querySelectorAll('.session-check').length, 4)
+	assert.equal(w.document.querySelectorAll('.group-check').length, 3, 'one per project group, « Sans projet » too')
+	assert.equal($('select-bar').hidden, false)
+	assert.equal($('select-count').textContent, '0 sélectionnée')
+	assert.equal($('select-delete').disabled, true)
+	// A box, then Maj+clic on another : the range between them.
+	click(w, box(w, S(1)))
+	assert.equal($('select-count').textContent, '1 sélectionnée')
+	click(w, box(w, S(3)), true)
+	assert.deepEqual([S(1), S(2), S(3), S(4)].map(id => box(w, id).checked), [true, true, true, false])
+	assert.equal($('select-count').textContent, '3 sélectionnées')
+	assert.equal($('select-delete').disabled, false)
+	assert.equal(groupBox(w, 'nitrites').checked, true)
+	assert.equal(groupBox(w, 'ultra').checked, true)
+	assert.equal(groupBox(w, '-').checked, false)
+	// A row's click ticks it in selection mode (no resume).
+	click(w, rowOf(w, S(2)))
+	assert.equal(box(w, S(2)).checked, false)
+	assert.equal(groupBox(w, 'nitrites').indeterminate, true, 'half the group : mixed')
+	assert.ok(!sent.some(m => m.type === 'resume'), 'no session opened')
+	// The group box : every session of the group.
+	click(w, groupBox(w, '-'))
+	assert.equal(box(w, S(4)).checked, true)
+	click(w, groupBox(w, 'nitrites'))
+	assert.equal($('select-count').textContent, '4 sélectionnées')
+	click(w, groupBox(w, 'nitrites'))
+	assert.deepEqual([S(1), S(2), S(3), S(4)].map(id => box(w, id).checked), [false, false, true, true])
+	// Keyboard : the boxes are inputs, the bar's buttons are buttons.
+	assert.equal(box(w, S(1)).tagName, 'INPUT')
+	assert.equal(box(w, S(1)).getAttribute('aria-label'), 'Sélectionner « Titre + molécule »')
+	// Échap : out of selection mode, ticks forgotten.
+	escape(w)
+	assert.equal($('select-bar').hidden, true)
+	assert.equal(w.document.querySelectorAll('.session-check').length, 0)
+	assert.equal($('rail-select').getAttribute('aria-pressed'), 'false')
+	$('rail-select').click()
+	assert.equal($('select-count').textContent, '0 sélectionnée', 'a new selection starts empty')
+	$('select-cancel').click()
+	assert.equal($('select-bar').hidden, true, 'Annuler leaves too')
+	// Outside selection mode a row opens its session again.
+	click(w, rowOf(w, S(2)))
+	assert.deepEqual(sent.at(-1), { type: 'resume', sessionId: S(2) })
+})
+
+test('« Supprimer » in the bar : the count and the first three titles asked ; the ticked ones deleted in one call ; a refused one named', async () => {
+	const { w, $, calls, asked } = studio()
+	await settle()
+	$('rail-select').click()
+	for (const id of [S(1), S(2), S(3), S(4)]) click(w, box(w, id))
+	$('select-delete').click()
+	await settle()
+	assert.equal(asked.at(-1).title, 'Supprimer 4 sessions ?')
+	assert.equal(asked.at(-1).detail, '« Titre + molécule », « Plan de la vidéo », « Échelle de risque » et 1 autre. Leur historique sera effacé, c\'est définitif. Les animations, pages et plans restent.')
+	assert.ok(!calls.some(c => c.path === '/api/sessions/delete'), 'Annuler : no call')
+	assert.equal($('select-bar').hidden, false, 'still selecting after Annuler')
+	w.confirmAnswer = true
+	w.refuseId = S(3)
+	$('select-delete').click()
+	await settle()
+	const call = calls.find(c => c.path === '/api/sessions/delete')
+	assert.equal(call.method, 'POST')
+	assert.deepEqual(JSON.parse(call.body), { ids: [S(1), S(2), S(3), S(4)] })
+	for (const id of [S(1), S(2), S(4)]) assert.equal(rowOf(w, id), null, id)
+	assert.ok(rowOf(w, S(3)), 'the refused one stays')
+	assert.equal($('select-bar').hidden, true, 'selection mode ends')
+	const notice = w.document.querySelector('dialog.project-notice')
+	assert.equal(notice.querySelector('h2').textContent, '1 session gardée')
+	assert.equal(notice.querySelector('p').textContent, '« Échelle de risque » : Claude répond dans cette session.')
+})
+
+test('a project\'s « Supprimer… » : a box « Supprimer aussi ses n sessions », off by default ; on, the sessions go with it', async () => {
+	const s = studio()
+	const { w, calls, asked } = s
+	await settle()
+	const deleteMenu = nom => {
+		w.document.querySelector(`li.project[data-nom="${nom}"] .project-more`).click()
+		;[...w.document.querySelectorAll('.proj-menu button')].find(b => b.textContent === 'Supprimer…').click()
+	}
+	w.confirmAnswer = true
+	// Unticked : the project only, its sessions to « Sans projet ».
+	deleteMenu('ultra')
+	await settle()
+	assert.equal(asked.at(-1).check, 'Supprimer aussi sa session (historique effacé)')
+	assert.match(asked.at(-1).detail, /c'est définitif/)
+	assert.ok(calls.some(c => c.method === 'DELETE' && c.path === '/api/projects/ultra'))
+	assert.ok(rowOf(w, S(3)), 'its session stays')
+	// Ticked : the sessions are deleted with it.
+	w.confirmChecked = true
+	deleteMenu('nitrites')
+	await settle()
+	assert.equal(asked.at(-1).check, 'Supprimer aussi ses 2 sessions (historique effacé)')
+	assert.ok(calls.some(c => c.method === 'DELETE' && c.path === '/api/projects/nitrites?sessions=1'))
+	assert.equal(rowOf(w, S(1)), null)
+	assert.equal(rowOf(w, S(2)), null)
+	assert.ok(rowOf(w, S(4)))
+})
+
+test('confirmBox with a box : unticked by default, OK answers { checked } ; without one, true / false as before', async () => {
+	const dom = new JSDOM('<body></body>', { runScripts: 'outside-only' })
+	const w = dom.window
+	windows.push(w)
+	w.HTMLDialogElement.prototype.showModal = function () {
+		this.open = true
+	}
+	w.HTMLDialogElement.prototype.close = function () {
+		this.open = false
+		this.dispatchEvent(new w.Event('close'))
+	}
+	const { confirmBox } = w.eval(module('confirm.js', 'confirmBox'))
+	const press = label => [...w.document.querySelectorAll('dialog button')].find(b => b.textContent === label).click()
+	let answer = confirmBox('T', 'D', 'Supprimer', 'Supprimer aussi ses 2 sessions')
+	const input = w.document.querySelector('dialog .confirm-check input')
+	assert.equal(input.checked, false)
+	assert.match(w.document.querySelector('dialog .confirm-check').textContent, /Supprimer aussi ses 2 sessions/)
+	input.click()
+	press('Supprimer')
+	assert.equal((await answer).checked, true)
+	answer = confirmBox('T', 'D', 'Supprimer', 'X')
+	press('Supprimer')
+	assert.equal((await answer).checked, false)
+	answer = confirmBox('T', 'D', 'Supprimer', 'X')
+	press('Annuler')
+	assert.equal(await answer, false)
+	answer = confirmBox('T', 'D')
+	assert.equal(w.document.querySelector('dialog .confirm-check'), null)
+	press('Supprimer')
+	assert.equal(await answer, true)
 })
