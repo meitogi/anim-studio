@@ -4,7 +4,7 @@
 // when the copy in its image has a higher one. Do not edit this copy.
 //
 //   import { register } from '/anim-runtime.js'
-//   register({ params, build, duration, fps, width, height, background })
+//   register({ params, build, duration, fps, width, height, background, poster })
 //   register({ timeline, duration, fps, width, height, background })   (version 1, still works)
 //
 // `params` : the animation's settings, keyed by id —
@@ -32,7 +32,9 @@
 //                                    (or { type: 'anim:error', message })
 // It also announces itself : { type: 'anim:ready', …info } once registered, and
 // { type: 'anim:time', t } about ten times a second while it plays.
-// A page URL ending in ?thumb pauses the animation at its middle.
+// `poster` (optional) : the time, in seconds, of the frame the gallery shows
+// as the thumbnail ; 40 % of the duration when left out.
+// A page URL ending in ?thumb pauses the animation at that frame.
 
 const DEFAULTS = { duration: 5, fps: 30, width: 1920, height: 1080, background: 'transparent' }
 const FPS = { 24: true, 25: true, 30: true, 60: true }
@@ -41,12 +43,13 @@ const TYPES = { text: true, number: true, range: true, color: true, select: true
 /** The animation's description, defaults filled in, values checked. */
 export function describe(options) {
 	const out = { duration: DEFAULTS.duration, fps: DEFAULTS.fps, width: DEFAULTS.width, height: DEFAULTS.height, background: DEFAULTS.background }
-	const { duration, fps, width, height, background } = options
+	const { duration, fps, width, height, background, poster } = options
 	if (duration > 0) out.duration = Number(duration)
 	if (FPS[fps]) out.fps = Number(fps)
 	if (width > 0) out.width = Math.round(width)
 	if (height > 0) out.height = Math.round(height)
 	if (typeof background === 'string' && background) out.background = background
+	if (finite(poster) && poster >= 0) out.poster = Math.min(poster, out.duration)
 	return out
 }
 
@@ -314,7 +317,7 @@ export function register(options) {
 		const announce = msg => window.parent !== window && window.parent.postMessage(msg, '*')
 		if (new URLSearchParams(location.search).has('thumb')) {
 			timeline.pause()
-			timeline.seek(info.duration / 2, false)
+			timeline.seek(info.poster ?? info.duration * 0.4, false)
 			ctx.playing = false
 		}
 		announce(infoMessage('anim:ready', ctx))

@@ -140,14 +140,16 @@
           <div class="gallery-head">
             <span id="gallery-count" class="muted small"></span>
             <label class="only-project" data-view="gallery" hidden><input type="checkbox"> Uniquement du projet en cours</label>
+            <select id="gallery-sort" class="gallery-sort" aria-label="Trier les animations" title="Trier les animations"><option value="recent">Récentes</option><option value="name">Nom</option></select>
             <span class="spacer"></span>
-            <span class="muted small hint">ou glisse des fichiers ici</span>
-            <label class="button" title="Envoie des fichiers dans work/uploads">+ Ajouter des fichiers<input id="gallery-pick" type="file" multiple hidden></label>
+            <span class="gallery-add"><span class="muted small hint">ou glisse des fichiers ici</span>
+            <label class="button" title="Envoie des fichiers dans work/uploads">+ Ajouter des fichiers<input id="gallery-pick" type="file" multiple hidden></label></span>
             <button id="gallery-refresh" type="button">Actualiser</button>
           </div>
           <p id="gallery-msg" class="gallery-msg" hidden></p>
           <p id="gallery-empty" class="placeholder" hidden>Les animations créées par Claude apparaîtront ici.</p>
           <ul id="gallery-list" class="gallery-list"></ul>
+          <button id="gallery-more" class="more-items" type="button" hidden>Afficher plus</button>
         </section>
         <section data-panel="files" class="files" hidden>
           <div class="files-bar">

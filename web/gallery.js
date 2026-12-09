@@ -1,19 +1,24 @@
-// Gallery tab : one card per work/animations/<name>/, with a live thumbnail
-// (the animation paused at its middle), its format, « Ouvrir » and a delete
-// button ; « Ajouter des fichiers » sends files to work/uploads. Refreshed
-// when a chat turn ends.
+// Gallery tab : one card per work/animations/<name>/, with a still thumbnail
+// (thumbs.js ; the animation plays live only while its card is hovered or
+// focused, one card at a time), its format, « Ouvrir » and a delete button ;
+// 48 cards first, 48 more per « Afficher plus » ; sorted by date or name ;
+// « Ajouter des fichiers » sends files to work/uploads. Refreshed when a chat
+// turn ends.
 
 import * as preview from './preview.js'
 import './export.js'
 import { confirmBox, deletePath } from './confirm.js'
 import { TRASH, dragsPath, mention, sendFile } from './files.js'
 import { tagMenu } from './projects.js'
+import { thumbnail, thumbKey } from './thumbs.js'
 
 const FOLDER = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v4M10 13h4"/></svg>'
 
 const $ = id => document.getElementById(id)
 const list = $('gallery-list')
 const cards = {}
+export const PAGE = 48
+const SORT_KEY = 'anim-studio.gallerySort'
 
 /** « 16:9 », « 9:16 », « 1:1 » for those ratios, else « 1280×720 ». */
 export function formatLabel(w, h) {
@@ -68,13 +73,11 @@ function card(a) {
   li.title = 'Glisse la carte dans le chat pour citer cette animation'
   dragsPath(li, () => `animations/${a.name}/`)
   const thumb = el('div', 'thumb')
-  const frame = el('iframe')
-  frame.title = `Miniature de ${a.name}`
-  frame.loading = 'lazy'
-  frame.tabIndex = -1
-  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin')
-  frame.src = preview.animationUrl(a.name, '?thumb')
-  thumb.append(frame)
+  const img = el('img')
+  img.alt = ''
+  img.hidden = true
+  const note = el('span', 'thumb-note', 'Miniature…')
+  thumb.append(img, note)
   const meta = el('div', 'meta')
   const title = el('div', 'name', a.name)
   const info = el('div', 'muted small', details(a))
@@ -108,8 +111,162 @@ function card(a) {
   actions.append(open, add, tag, del)
   meta.append(title, credits, info, actions)
   li.append(thumb, meta)
-  return { li, frame, info, credits, mtime: a.mtime, anim: a, format: '' }
+  const c = { li, thumb, img, note, info, credits, mtime: a.mtime, anim: a, format: '', asked: '' }
+  li.addEventListener('mouseenter', () => play(c))
+  li.addEventListener('mouseleave', () => stop(c))
+  li.addEventListener('focusin', () => play(c))
+  li.addEventListener('focusout', e => !li.contains(e.relatedTarget) && stop(c))
+  seen?.observe(li)
+  return c
 }
+
+// ── still thumbnails ────────────────────────────────────────────────────
+
+/** Asks thumbs.js for the card's picture once per date : a placeholder until then, a clear note on failure. */
+function want(c) {
+  const key = thumbKey(c.anim)
+  if (c.asked === key) return
+  c.asked = key
+  c.thumb.dataset.state = 'wait'
+  c.note.textContent = 'Miniature…'
+  c.note.title = ''
+  thumbnail(c.anim).then(
+    t => {
+      if (c.asked !== key) return
+      c.thumb.dataset.state = 'done'
+      c.img.src = t.url
+      c.img.hidden = false
+      c.format = formatLabel(t.width, t.height)
+      c.info.textContent = details(c.anim, c.format)
+    },
+    e => {
+      if (c.asked !== key) return
+      c.thumb.dataset.state = 'error'
+      c.img.hidden = true
+      c.note.textContent = 'Pas de miniature'
+      c.note.title = `L'image n'a pas pu être prise : ${e?.message || e}. Ouvre l'animation pour voir ce qui ne va pas.`
+    },
+  )
+}
+
+// A card asks for its picture when it comes near the screen ; without
+// IntersectionObserver, when it is shown (see `shown` below).
+const seen = typeof IntersectionObserver === 'function'
+  ? new IntersectionObserver(entries => {
+    for (const e of entries) {
+      const c = cards[e.target.dataset.name]
+      if (e.isIntersecting && c) want(c)
+    }
+  }, { rootMargin: '200px' })
+  : null
+
+// ── live playback : the hovered or focused card, one at a time ──────────
+
+let live = null
+
+function play(c) {
+  if (live === c) return
+  if (live) stop(live)
+  live = c
+  const frame = el('iframe', 'live')
+  frame.title = `Lecture de ${c.anim.name}`
+  frame.tabIndex = -1
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin')
+  frame.src = preview.animationUrl(c.anim.name)
+  c.thumb.append(frame)
+}
+
+function stop(c) {
+  if (live !== c) return
+  live = null
+  c.thumb.querySelector('iframe.live')?.remove()
+}
+
+// ── « Afficher plus » ───────────────────────────────────────────────────
+
+/**
+ * Pages `list` : of the items the filters keep (projects.js sets `hidden`),
+ * the first `PAGE` show, the next ones get the class `beyond` ; `more` shows
+ * `PAGE` more per click, and when it scrolls into view. Search and project
+ * box act on the whole list : the paging counts only what they keep.
+ * `onPage(kept, total, shownItems)` after each pass.
+ */
+export function pager(list, more, onPage) {
+  let limit = PAGE
+  const update = () => {
+    let kept = 0
+    let total = 0
+    const shown = []
+    for (const item of list.children) {
+      total++
+      if (item.hidden) continue
+      const beyond = kept >= limit
+      if (item.classList.contains('beyond') !== beyond) item.classList.toggle('beyond', beyond)
+      if (!beyond) shown.push(item)
+      kept++
+    }
+    more.hidden = kept <= limit
+    if (!more.hidden && view) {
+      // Observed again : still in view after the new cards, it loads more.
+      view.unobserve(more)
+      view.observe(more)
+    }
+    onPage?.(kept, total, shown)
+  }
+  const showMore = () => {
+    limit += PAGE
+    update()
+  }
+  const view = typeof IntersectionObserver === 'function'
+    ? new IntersectionObserver(entries => entries.some(e => e.isIntersecting) && !more.hidden && showMore())
+    : null
+  more.addEventListener('click', showMore)
+  // The list redrawn, or an item filtered in or out : paged again.
+  new MutationObserver(update).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
+  update()
+  return { update }
+}
+
+const plural = n => `${n} animation${n > 1 ? 's' : ''}`
+
+pager(list, $('gallery-more'), (kept, total, shown) => {
+  $('gallery-count').textContent = !total ? '' : kept === total ? plural(total) : `${kept} sur ${total}`
+  if (!seen) for (const li of shown) want(cards[li.dataset.name])
+})
+
+// The Pages list (pages.js) pages the same way : its button is made here,
+// with the pager, so pages.js keeps no import of this module.
+const pagesList = $('pages-list')
+if (pagesList) {
+  const more = el('button', 'more-items', 'Afficher plus')
+  more.type = 'button'
+  more.hidden = true
+  pagesList.after(more)
+  pager(pagesList, more)
+}
+
+// ── sort : « Récentes » (the server's order) or « Nom » ─────────────────
+
+const sortBox = $('gallery-sort')
+const byName = new Intl.Collator('fr', { numeric: true, sensitivity: 'base' })
+
+try {
+  if (localStorage.getItem(SORT_KEY) === 'name') sortBox.value = 'name'
+} catch {}
+
+/** The animations in the chosen order (the server's list is newest first). */
+export function sorted(anims, by) {
+  return by === 'name' ? [...anims].sort((a, b) => byName.compare(a.name, b.name)) : anims
+}
+
+let last = []
+
+sortBox.addEventListener('change', () => {
+  try {
+    localStorage.setItem(SORT_KEY, sortBox.value)
+  } catch {}
+  list.replaceChildren(...sorted(last, sortBox.value).map(a => cards[a.name].li))
+})
 
 export async function refresh() {
   let anims = []
@@ -120,15 +277,21 @@ export async function refresh() {
   } catch {
     return
   }
-  const seen = {}
+  const present = {}
   const nodes = []
-  for (const a of anims) {
-    seen[a.name] = true
+  last = anims
+  for (const a of sorted(anims, sortBox.value)) {
+    present[a.name] = true
     let c = cards[a.name]
     if (!c) c = cards[a.name] = card(a)
     else if (c.mtime !== a.mtime) {
+      // Changed since its picture : a new one is asked when it shows.
       c.mtime = a.mtime
-      c.frame.src = preview.animationUrl(a.name, '?thumb')
+      c.asked = ''
+      if (seen) {
+        seen.unobserve(c.li)
+        seen.observe(c.li)
+      }
     }
     c.anim = a
     // The search (projects.js) reads the folder name and the <title>.
@@ -137,24 +300,18 @@ export async function refresh() {
     c.credits.hidden = !a.credits
     nodes.push(c.li)
   }
-  for (const name in cards) if (!seen[name]) delete cards[name]
+  for (const name in cards) {
+    if (present[name]) continue
+    const c = cards[name]
+    stop(c)
+    seen?.unobserve(c.li)
+    delete cards[name]
+  }
   list.replaceChildren(...nodes)
   $('gallery-empty').hidden = anims.length > 0
-  $('gallery-count').textContent = anims.length ? `${anims.length} animation${anims.length > 1 ? 's' : ''}` : ''
   preview.setAnimations(anims)
   fetch('/api/references').then(r => (r.ok ? r.json() : [])).then(preview.setReferences, () => {})
 }
-
-// A thumbnail announces the animation's size : the card shows its format.
-window.addEventListener('message', e => {
-  if (e.origin !== preview.PREVIEW || e.data?.type !== 'anim:ready') return
-  for (const name in cards) {
-    const c = cards[name]
-    if (c.frame.contentWindow !== e.source) continue
-    c.format = formatLabel(e.data.width, e.data.height)
-    c.info.textContent = details(c.anim, c.format)
-  }
-})
 
 /** « Ajouter des fichiers » and drops on the gallery : into work/uploads. */
 async function addFiles(files) {
