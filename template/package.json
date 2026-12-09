@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Written by anim-studio : Claude Code leaves an empty package.json here at each session, which breaks Node and Vite. The animation toolkit is in the image (/node_modules)."
+}

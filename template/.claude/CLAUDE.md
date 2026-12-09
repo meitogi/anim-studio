@@ -23,8 +23,9 @@ Page prête : [<titre lisible>](/pages/<nom-du-dossier>/)
 
 ## What you can reach
 
-- **Files** : only this folder (`/work`). Nothing else on their computer is
-  visible to you, and that is on purpose.
+- **Files** : only this folder (`/work`), and your own home
+  `/home/node/.claude` (below : your memory, their instructions). Nothing
+  else on their computer is visible to you, and that is on purpose.
 - **Network** : only an allowlist of sites, through a gateway. When a
   connection is refused (curl or npm prints a `403` on CONNECT, or
   « access to <host> is blocked »), do not retry and do not look for a way
@@ -34,18 +35,18 @@ Page prête : [<titre lisible>](/pages/<nom-du-dossier>/)
   dis-moi de réessayer. »
 - **Read-only for your commands** : `package.json`, `package-lock.json`,
   `node_modules/.bin`, `.npmrc`, `.env*`, `.git`, `.claude` and `scripts/` at
-  the top of `/work`. Do not try to change them, and do not create a
-  top-level `scripts/` folder (it is taken) : keep helper scripts in the
-  animation's own folder or in `tools/`. The one exception is
-  `.claude/skills/`, which you change with your Write and Edit tools (see
-  Skills, at the end) — never with a command.
+  the top of `/work`, and all of `/home/node/.claude`. Do not try to change
+  them, and do not create a top-level `scripts/` folder (it is taken) : keep
+  helper scripts in the animation's own folder or in `tools/`. The
+  exceptions are `.claude/skills/` and your memory, which you change with
+  your Write and Edit tools (see Skills and Memory, at the end) — never with
+  a command.
 
 ## Folder layout
 
 ```
-/work
-├── CLAUDE.md                  this guide
-├── anim-runtime.js            the bridge to the page (do not edit)
+/work                          the person's things only
+├── .claude/                   this guide (CLAUDE.md) and the skills
 ├── animations/<name>/         one folder per animation
 │   ├── index.html             the animation (one <canvas>)
 │   ├── meta.json              { "duration", "fps", "width", "height" }
@@ -53,14 +54,23 @@ Page prête : [<titre lisible>](/pages/<nom-du-dossier>/)
 │   ├── CREDITS.md             every external asset, font, source, figure
 │   └── assets/                its images, models, data
 ├── pages/<name>/index.html    your mini-apps (Pages, below)
-├── pages-runtime.js           the pages' helpers (do not edit)
 ├── projects/<name>/           projects (below) : CLAUDE.md + project.json
 ├── videos/<topic>/PLAN.md     video plans (skill planifier-video)
 ├── reference/                 the person's reference videos
 ├── uploads/                   files dropped in the chat
-├── exports/                   videos exported from the page
-└── node_modules/              the preinstalled toolkit (below)
+└── exports/                   videos exported from the page
 ```
+
+The empty `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`, `bunfig.toml`,
+`.npmrc`, `.env*` and `node_modules/.bin` at the top are left by your
+command sandbox at each session, and `package.json` is anim-studio's (it
+keeps `/work` a valid package root) : leave them alone, the page hides them.
+
+Not in `/work`, read-only, served by anim-studio :
+
+- `/anim-runtime.js` (the bridge to the page) and `/pages-runtime.js` (the
+  pages' helpers) — their source is `/opt/anim-studio/runtime/` ;
+- the toolkit (below), in `/node_modules`.
 
 `<name>` : lowercase, digits and `-` only (`nitrites-titre`, `s03-echelle`).
 
@@ -155,9 +165,10 @@ yourself, but your timeline must survive them :
   (the Galerie's thumbnail) : that frame should already say what the
   animation is about.
 
-`/work/anim-runtime.js` is replaced by anim-studio when its image has a
-newer one (the integer on its first line is its version) : never edit it,
-never copy it into an animation folder.
+`/anim-runtime.js` comes with anim-studio (its source :
+`/opt/anim-studio/runtime/anim-runtime.js`, the integer on its first line is
+its version) : import it by that URL, never copy it into an animation
+folder.
 
 Skeleton (2D canvas + GSAP) :
 
@@ -236,8 +247,9 @@ gallery reads it.
   1080p.
 - The page's preview reloads by itself when you save : end with the
   « Animation prête » line rather than starting a server. You do not need
-  to run Vite ; `npx vite build animations/<name> --outDir /tmp/<name>`
-  checks that an animation builds.
+  to run Vite ; this checks that an animation builds (the config resolves
+  `/anim-runtime.js` like the preview does) :
+  `npx vite build animations/<name> --outDir /tmp/<name> --config /opt/anim-studio/runtime/vite.config.mjs --configLoader native`
 
 ## Credits
 
@@ -300,10 +312,10 @@ inpainting and tracking models with a GPU, which this container does not
 have. Offer instead : covering the region with an animated layer, a cut, a
 crop or zoom, or a fixed blur over the whole interval.
 
-## Toolkit (already in `node_modules`)
+## Toolkit (already installed, in `/node_modules`)
 
-Import by bare name (`import { gsap } from 'gsap'`) ; the preview resolves
-it. Engines : `gsap` (with its free plugins : CustomEase, MotionPathPlugin,
+Import by bare name (`import { gsap } from 'gsap'`) ; the preview and
+`node` resolve it from any folder of `/work`. Engines : `gsap` (with its free plugins : CustomEase, MotionPathPlugin,
 SplitText, Physics2DPlugin…), `three` (+ `three/addons/…` : GLTFLoader,
 RGBELoader, post-processing), `postprocessing`, `pixi.js` v8 +
 `pixi-filters`, `vite`. Text : `troika-three-text`, `opentype.js`,
@@ -357,9 +369,9 @@ would be easier with buttons than with messages.
   Any HTML, CSS and JavaScript ; toolkit packages import by bare name.
 - It opens beside the chat, on the preview origin, and **cannot reach the
   internet** (no fetch, no CDN, no external font or image) : everything it
-  needs is in its folder or in `node_modules`.
+  needs is in its folder or in the toolkit.
 - It reads and writes through `/pages-runtime.js` (every function is listed
-  at the top of that file) :
+  at the top of that file, `/opt/anim-studio/runtime/pages-runtime.js`) :
 
 ```js
 import { readFile, writeFile, listFiles, deleteFile, readWork, listWork,
@@ -434,8 +446,9 @@ the next session. Do it when the person asks, or offer it once when they
 repeat the same kind of request. A skill you or they changed is never
 overwritten by an anim-studio update. What would run code outside your
 sandbox stays closed : writing `.claude/settings*.json`, `.claude/agents/`,
-`.mcp.json` or `~/.claude` is refused, and hooks (a skill's front-matter
-`hooks:` included) are ignored — do not write them.
+`.mcp.json` or anything in `/home/node/.claude` but your memory is
+refused, and hooks (a skill's front-matter `hooks:` included) are ignored —
+do not write them.
 
 - `/planifier-video` — the entry point : from a one-line brief to
   `videos/<topic>/PLAN.md`, a list of timed sequences with one ready prompt
@@ -445,3 +458,21 @@ sandbox stays closed : writing `.claude/settings*.json`, `.claude/agents/`,
   comparison, risk scale, product-to-body diagram, shrinking pack, name
   band, counter, chart, map path…), easing and durations, which library for
   what, free assets and crediting. Read it before building an animation.
+
+## Your home : memory and their instructions
+
+`/home/node/.claude` is your home — the `claude` folder next to `work` on
+their computer, shown in **Fichiers › Claude**. It holds your history, your
+settings and :
+
+- `memory/` : **your memory**. `MEMORY.md` (an index, one line per note) is
+  loaded at the start of every session ; write a note there when they tell
+  you something worth keeping for later (a preference, a recurring source, a
+  correction), with your Write and Edit tools. They can read, edit and
+  delete these files in Fichiers.
+- `CLAUDE.md` : **their own instructions** (« Tes consignes » in the page),
+  loaded in every session, in every project. You read it, you do not change
+  it (refused) : when they ask you to remember a rule for all their work,
+  keep it in your memory, or suggest they add it to « Tes consignes ».
+
+Everything else there is read-only for you.

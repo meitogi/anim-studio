@@ -7,13 +7,18 @@
 // wrote, so it must not hand Claude back what the denies took away (a file
 // there runs outside the sandbox, where the token is readable).
 //
-// Reads stay open : they are what the person sees in Fichiers. Any write route
-// not listed here is refused to a page, so a new route starts closed.
+// Reads stay open : they are what the person sees in Fichiers (Claude's home
+// included). Any write route not listed here is refused to a page, so a new
+// route starts closed ; any write into Claude's home (root=claude) too.
 
 import { realpath } from 'node:fs/promises'
 import { join, posix, resolve } from 'node:path'
 
-/** The managed denies' paths, as globs on absolute paths (a test compares them with the Dockerfile). */
+/**
+ * The managed denies' paths, as globs on absolute paths : every path the
+ * Dockerfile denies is in here (a test checks it). Claude's home is covered
+ * whole — wider than Claude's own denies, which leave its memory/ open.
+ */
 export const PROTECTED = ['/work/.claude/settings*.json', '/work/.claude/agents/**', '/work/.mcp.json', '/home/node/.claude/**']
 
 export const PAGE_HEADER = 'x-anim-page'
@@ -107,6 +112,8 @@ function writeTarget(req, path) {
 export async function pageRefusal(req, path, work) {
 	if (path === '/api/token') return 'Une page ne touche pas au token.'
 	if (req.method === 'GET' || req.method === 'HEAD') return ''
+	// Claude's home (Fichiers' « Claude ») : read, never written by a page.
+	if (new URL(req.url || '/', 'http://x').searchParams.get('root') === 'claude') return 'Une page lit le dossier de Claude, elle ne le modifie pas.'
 	const rel = writeTarget(req, path)
 	if (rel === null) return 'Une page ne peut pas faire ça.'
 	if (rel.includes('\0')) return 'Chemin invalide.'

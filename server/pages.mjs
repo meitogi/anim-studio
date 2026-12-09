@@ -14,7 +14,7 @@
 // script another, so the folder limit keeps pages' writes inside
 // /work/pages/<name>/, it does not isolate two pages from each other.
 
-import { createWriteStream, existsSync, readFileSync, readdirSync, statSync, copyFileSync, openSync, readSync, closeSync } from 'node:fs'
+import { createWriteStream, existsSync, readdirSync, statSync, openSync, readSync, closeSync } from 'node:fs'
 import { lstat, mkdir, open, readdir, realpath, rename, rm, stat, unlink } from 'node:fs/promises'
 import { randomBytes } from 'node:crypto'
 import { basename, dirname, join, resolve, sep } from 'node:path'
@@ -45,23 +45,6 @@ class Refused extends Error {
 function json(res, status, body) {
 	res.writeHead(status, { ...API_HEADERS, 'content-type': 'application/json' })
 	res.end(JSON.stringify(body))
-}
-
-// ── /work bootstrap ─────────────────────────────────────────────────────
-
-/** The number on the runtime's first line (`// pages-runtime 1`), 0 if none. */
-export function pagesRuntimeVersion(text) {
-	const m = /^\/\/ pages-runtime (\d+)/.exec(text || '')
-	return m ? Number(m[1]) : 0
-}
-
-/** Copies template/pages-runtime.js into /work when absent or older (a template without it copies nothing). */
-export function bootstrapPages(work, template) {
-	const shipped = join(template, 'pages-runtime.js')
-	if (!existsSync(shipped)) return
-	const target = join(work, 'pages-runtime.js')
-	const current = existsSync(target) ? readFileSync(target, 'utf8') : ''
-	if (pagesRuntimeVersion(readFileSync(shipped, 'utf8')) > pagesRuntimeVersion(current)) copyFileSync(shipped, target)
 }
 
 // ── page /api ───────────────────────────────────────────────────────────

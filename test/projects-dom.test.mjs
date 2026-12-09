@@ -195,7 +195,7 @@ test('band : shown for a session in a project, naming both CLAUDE.md ; its link 
 	w.receive({ type: 'state', busy: false, sessionId: S(1), project: 'nitrites', pending: [] })
 	await settle()
 	assert.equal($('project-band').hidden, false)
-	assert.equal($('project-band-text').textContent, 'Projet Nitrites — Claude lit /work/CLAUDE.md et projects/nitrites/CLAUDE.md')
+	assert.equal($('project-band-text').textContent, 'Projet Nitrites — Claude lit aussi projects/nitrites/CLAUDE.md')
 	assert.equal(w.document.querySelector(`.session-open[data-id="${S(1)}"]`).getAttribute('aria-current'), 'true')
 	$('project-band-edit').click()
 	await settle()

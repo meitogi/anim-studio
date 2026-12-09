@@ -10,7 +10,7 @@ comes with the first published image._
 ## Development
 
 ```
-mkdir -p work
+mkdir -p work claude
 docker compose -p anim-studio up -d --build
 ```
 
@@ -19,8 +19,36 @@ http://localhost:26302 (« Sites autorisés ») and the animation preview on
 http://localhost:26301.
 `ANIM_STUDIO_PORTS=27000-27002` moves the three ports together.
 
-`./work` must exist before the first `up` : otherwise Docker creates it as
-root and the app (uid 1000) cannot write in it.
+`./work` and `./claude` must exist before the first `up` : otherwise Docker
+creates them as root and the app (uid 1000) cannot write in them.
+
+### The two folders
+
+- `work/` (`/work`) : the person's things only — `animations/`, `videos/`,
+  `pages/`, `projects/`, `exports/`, `uploads/`, `reference/` — and Claude's
+  working directory. `work/.claude/` holds the studio's guide (`CLAUDE.md`,
+  loaded by Claude Code as project memory) and the skills. Claude Code's
+  command sandbox leaves empty `package-lock.json`, `yarn.lock`,
+  `pnpm-lock.yaml`, `bunfig.toml`, `.npmrc`, `.env*` and `node_modules/.bin`
+  at its top at every session (the page hides them) ; `package.json` is a
+  small one the server writes, since Node and Vite refuse an empty one.
+- `claude/` (`/home/node/.claude`, `CLAUDE_CONFIG_DIR`) : Claude's home —
+  history (`projects/-work/*.jsonl`), auto-memory (`memory/`, the managed
+  setting `autoMemoryDirectory`), the person's own `CLAUDE.md` (a template is
+  written when absent), settings. Claude may write only `memory/` there
+  (exact-path denies in the Dockerfile's managed settings) ; its commands
+  cannot write anywhere in it. The page shows it as Fichiers › « Claude ».
+
+Outside both, in the image : the toolkit in `/node_modules` (an ancestor of
+every `/work` folder, so bare imports resolve without a copy), the runtimes
+in `/opt/anim-studio/runtime/`, served by the preview at `/anim-runtime.js`
+and `/pages-runtime.js`.
+
+An install from before the two folders : at start, the server removes from
+`work/` the plumbing earlier images put there (guide, lockfile, runtimes,
+`node_modules` copy) when it is exactly what they wrote, and logs what it
+removed or left ; Claude's old named volume `claude-home` is mounted
+read-only and copied into `claude/` once, when `claude/projects` is absent.
 
 ### Docker in a sidecar (docker-in-docker)
 

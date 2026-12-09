@@ -428,7 +428,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			stderr: line => log(`[claude] ${line.trimEnd()}`),
 		}
 		if (sessionId) options.resume = sessionId
-		// A project's CLAUDE.md, loaded in addition to /work/CLAUDE.md.
+		// A project's CLAUDE.md, loaded in addition to /work/.claude/CLAUDE.md and claude/CLAUDE.md.
 		if (project) {
 			options.additionalDirectories = [`${cwd}/projects/${project}`]
 			env[PROJECT_CLAUDE_MD_ENV] = '1'

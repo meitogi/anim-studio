@@ -1,6 +1,8 @@
-// Files tab : browse /work, preview, download, delete, zip a folder,
-// drag-and-drop upload, and a plain text editor (also the panel's « editor »
-// view, where a project's CLAUDE.md opens). Also the chat's drop zone and « Joindre » : a file dropped there goes to
+// Files tab : two roots — « Mes fichiers » (/work : browse, preview,
+// download, delete, zip a folder, drag-and-drop upload) and « Claude »
+// (Claude's home : browse, preview, the editor, delete its memory files) —
+// and a plain text editor (also the panel's « editor » view, where a
+// project's CLAUDE.md opens). Also the chat's drop zone and « Joindre » : a file dropped there goes to
 // /work/uploads and an @uploads/<name> reference is typed into the composer
 // at the caret — nothing is attached or sent by itself.
 
@@ -26,7 +28,9 @@ function el(tag, cls, text) {
 }
 
 const join = (dir, name) => (dir ? `${dir}/${name}` : name)
-const rawUrl = (path, download) => `/api/files/raw?path=${encodeURIComponent(path)}${download ? '&download=1' : ''}`
+/** `&root=claude` for Claude's home ; nothing for /work. */
+const rootParam = root => (root === 'claude' ? '&root=claude' : '')
+const rawUrl = (path, download, root) => `/api/files/raw?path=${encodeURIComponent(path)}${download ? '&download=1' : ''}${rootParam(root)}`
 
 export function humanSize(n) {
   if (n < 1024) return `${n} o`
@@ -100,8 +104,20 @@ window.addEventListener('drop', e => hasFiles(e) && e.preventDefault())
 // ── Files tab ────────────────────────────────────────────────────────────
 
 const panel = document.querySelector('[data-panel="files"]')
-let cwd = ''
-let names = {}
+/** The two roots : each its crumbs, its list and its open folder. */
+const ROOTS = {
+  work: { name: 'work', crumbs: $('files-crumbs'), list: $('files-list'), cwd: '', names: {} },
+  claude: { name: 'claude', crumbs: $('claude-crumbs'), list: $('claude-list'), cwd: '', names: {} },
+}
+const work = ROOTS.work
+/** Left by Claude Code's command sandbox at the top of /work (and anim-studio's small package.json) : hidden with the dot entries. */
+const STUBS = { 'package.json': true, 'package-lock.json': true, 'yarn.lock': true, 'pnpm-lock.yaml': true, 'bunfig.toml': true, node_modules: true }
+const showHidden = $('files-hidden')
+/** At the top of « Claude » : the two entries meant for the person, first, with what they are. */
+const PINNED = { 'CLAUDE.md': 'tes consignes', memory: 'sa mémoire' }
+
+/** Hidden in « Mes fichiers » unless « Afficher les fichiers cachés » : dot entries, and the sandbox's stubs at the top. */
+export const hiddenEntry = (dir, name) => name[0] === '.' || (dir === '' && STUBS[name] === true)
 
 function message(text) {
   const m = $('files-msg')
@@ -109,24 +125,25 @@ function message(text) {
   m.hidden = !text
 }
 
-function crumbs() {
-  const nav = $('files-crumbs')
+function crumbs(root) {
+  const nav = root.crumbs
   nav.replaceChildren()
-  const parts = cwd ? cwd.split('/') : []
+  const parts = root.cwd ? root.cwd.split('/') : []
   const link = (label, dir) => {
     const b = el('button', 'crumb', label)
     b.type = 'button'
-    b.addEventListener('click', () => openDir(dir))
+    b.addEventListener('click', () => openDir(dir, root))
     return b
   }
-  nav.append(link('work', ''))
+  nav.append(link(root.name, ''))
   for (let i = 0; i < parts.length; i++) nav.append(el('span', 'sep', '/'), link(parts[i], parts.slice(0, i + 1).join('/')))
 }
 
-async function openDir(dir) {
+/** Lists `dir` of `root` (« Mes fichiers » by default). */
+async function openDir(dir, root = work) {
   let body
   try {
-    const res = await fetch(`/api/files?dir=${encodeURIComponent(dir)}`)
+    const res = await fetch(`/api/files?dir=${encodeURIComponent(dir)}${rootParam(root.name)}`)
     body = await res.json()
     if (!res.ok) throw new Error(body.error)
   } catch (e) {
@@ -134,77 +151,95 @@ async function openDir(dir) {
     return
   }
   message('')
-  cwd = body.dir
-  names = {}
-  crumbs()
-  $('files-zip').textContent = cwd ? 'Télécharger ce dossier (.zip)' : 'Tout télécharger (.zip)'
-  const list = $('files-list')
+  const inClaude = root.name === 'claude'
+  const cwd = (root.cwd = body.dir)
+  const names = (root.names = {})
+  crumbs(root)
+  if (!inClaude) $('files-zip').textContent = cwd ? 'Télécharger ce dossier (.zip)' : 'Tout télécharger (.zip)'
+  const list = root.list
   list.replaceChildren()
-  if (!body.entries.length) list.append(el('li', 'empty', 'Dossier vide. Glisse des fichiers ici pour les envoyer.'))
-  for (const entry of body.entries) {
+  let shown = 0
+  let entries = body.entries
+  if (inClaude && cwd === '') {
+    const byName = {}
+    const rest = []
+    for (const e of entries) PINNED[e.name] ? (byName[e.name] = e) : rest.push(e)
+    const pinned = []
+    for (const name in PINNED) if (byName[name]) pinned.push(byName[name])
+    entries = pinned.concat(rest)
+  }
+  for (const entry of entries) {
     const { name, kind } = entry
     names[name] = true
+    if (!inClaude && !showHidden.checked && hiddenEntry(cwd, name)) continue
+    shown++
     const path = join(cwd, name)
     const li = el('li', `entry ${kind}`)
-    dragsPath(li, () => (kind === 'dir' ? `${path}/` : path))
+    if (!inClaude) dragsPath(li, () => (kind === 'dir' ? `${path}/` : path))
     const main = el('button', 'name')
     main.type = 'button'
     main.append(el('span', 'icon', kind === 'dir' ? '▸' : ''), el('span', 'label', name))
-    main.addEventListener('click', () => (kind === 'dir' ? openDir(path) : preview(path, entry)))
+    if (inClaude && cwd === '' && PINNED[name]) main.append(el('span', 'pinned muted small', PINNED[name]))
+    main.addEventListener('click', () => (kind === 'dir' ? openDir(path, root) : preview(path, entry, root.name)))
     li.append(main, el('span', 'size', kind === 'file' ? humanSize(entry.size) : ''), el('span', 'when', whenFr(entry.mtime)))
     if (kind === 'file') {
       const dl = el('a', 'download', 'Télécharger')
-      dl.href = rawUrl(path, true)
+      dl.href = rawUrl(path, true, root.name)
       dl.download = name
       li.append(dl)
     } else li.append(el('span'))
-    const at = el('button', 'mention', '@')
-    at.type = 'button'
-    at.title = 'Ajouter au prompt'
-    at.setAttribute('aria-label', `Ajouter ${name} au prompt`)
-    at.addEventListener('click', () => mention(kind === 'dir' ? `${path}/` : path))
-    li.append(at)
+    // « @ » : the composer's mentions are paths of /work.
+    if (!inClaude) {
+      const at = el('button', 'mention', '@')
+      at.type = 'button'
+      at.title = 'Ajouter au prompt'
+      at.setAttribute('aria-label', `Ajouter ${name} au prompt`)
+      at.addEventListener('click', () => mention(kind === 'dir' ? `${path}/` : path))
+      li.append(at)
+    } else li.append(el('span'))
     if (entry.deletable) {
       const del = el('button', 'delete')
       del.type = 'button'
       del.title = `Supprimer ${name}`
       del.setAttribute('aria-label', `Supprimer ${name}`)
       del.innerHTML = TRASH
-      del.addEventListener('click', () => remove(path, kind))
+      del.addEventListener('click', () => remove(path, kind, root))
       li.append(del)
     } else li.append(el('span'))
     list.append(li)
   }
+  if (!shown) list.append(el('li', 'empty', inClaude ? 'Dossier vide.' : body.entries.length ? 'Rien d\'autre que des fichiers cachés ici.' : 'Dossier vide. Glisse des fichiers ici pour les envoyer.'))
 }
 
-async function remove(path, kind) {
-  const what = kind === 'dir' ? `Le dossier ${path} et tout ce qu'il contient seront effacés de /work.` : `Le fichier ${path} sera effacé de /work.`
+async function remove(path, kind, root = work) {
+  const where = root.name === 'claude' ? 'du dossier de Claude' : 'de /work'
+  const what = kind === 'dir' ? `Le dossier ${path} et tout ce qu'il contient seront effacés ${where}.` : `Le fichier ${path} sera effacé ${where}.`
   if (!(await confirmBox(`Supprimer « ${path.split('/').pop()} » ?`, `${what} Ça ne s'annule pas.`))) return
-  const error = await deletePath(path)
-  await openDir(cwd)
+  const error = await deletePath(path, root.name)
+  await openDir(root.cwd, root)
   message(error ? `Pas supprimé : ${error}` : '')
 }
 
-async function preview(path, entry) {
+async function preview(path, entry, root = 'work') {
   const box = $('files-preview')
   if (filesEditor && !(await leaveEditor(filesEditor))) return
   filesEditor = null
   box.replaceChildren()
   const name = entry.name
   if (EDIT_EXT.test(name) && entry.size <= TEXT_MAX) {
-    filesEditor = textEditor(path)
+    filesEditor = textEditor(path, root)
     box.append(filesEditor.node)
     return
   }
   box.append(el('div', 'preview-title', name))
   if (IMAGE_EXT.test(name)) {
     const img = el('img')
-    img.src = rawUrl(path)
+    img.src = rawUrl(path, false, root)
     img.alt = name
     box.append(img)
   } else if (VIDEO_EXT.test(name)) {
     const video = el('video')
-    video.src = rawUrl(path)
+    video.src = rawUrl(path, false, root)
     video.controls = true
     video.preload = 'metadata'
     box.append(video)
@@ -212,7 +247,7 @@ async function preview(path, entry) {
     const pre = el('pre', 'text', 'Chargement…')
     box.append(pre)
     try {
-      const res = await fetch(rawUrl(path))
+      const res = await fetch(rawUrl(path, false, root))
       pre.textContent = res.ok ? await res.text() : 'Lecture impossible.'
     } catch {
       pre.textContent = 'Lecture impossible.'
@@ -221,7 +256,7 @@ async function preview(path, entry) {
     box.append(el('p', 'muted', 'Pas d\'aperçu pour ce fichier.'))
   }
   const dl = el('a', 'button', 'Télécharger')
-  dl.href = rawUrl(path, true)
+  dl.href = rawUrl(path, true, root)
   dl.download = name
   box.append(dl)
 }
@@ -229,11 +264,19 @@ async function preview(path, entry) {
 // ── text editor ──────────────────────────────────────────────────────────
 
 /** What the editor says under a file Claude reads at the start of a session. */
-export function hintFor(path) {
-  if (path === 'CLAUDE.md') return 'Lu par Claude au début de chaque session.'
+export function hintFor(path, root = 'work') {
+  if (root === 'claude') {
+    if (path === 'CLAUDE.md') return 'Tes consignes : Claude les lit au début de chaque session, dans tous les projets.'
+    if (path.startsWith('memory/')) return 'La mémoire de Claude : il la relit au début de chaque session et la tient à jour.'
+    return 'Réglage de Claude : modifie-le seulement si tu sais ce qu\'il fait.'
+  }
+  if (path === '.claude/CLAUDE.md') return 'Le guide du studio : lu par Claude au début de chaque session.'
   if (/^projects\/[^/]+\/CLAUDE\.md$/.test(path)) return 'Pris en compte à la prochaine session du projet.'
   return ''
 }
+
+/** How the editor names a file : its /work path, or claude/<path> in Claude's home. */
+const shownPath = (path, root) => (root === 'claude' ? `claude/${path}` : path)
 
 const editors = []
 let filesEditor = null
@@ -246,17 +289,18 @@ async function leaveEditor(editor) {
 }
 
 /**
- * A plain <textarea> editor on the /work file `path` : « Enregistrer » or
- * Ctrl/Cmd+S, an unsaved mark, and a conflict bar when the file changed
- * elsewhere since it was opened (Recharger / Écraser).
- * { node, path, dirty(), save(force), load() }
+ * A plain <textarea> editor on the file `path` of /work (or of Claude's
+ * home, `root` 'claude') : « Enregistrer » or Ctrl/Cmd+S, an unsaved mark,
+ * and a conflict bar when the file changed elsewhere since it was opened
+ * (Recharger / Écraser).
+ * { node, path, root, dirty(), save(force), load() }
  */
-export function textEditor(path) {
+export function textEditor(path, root = 'work') {
   const node = el('div', 'editor')
   const head = el('div', 'editor-head')
   const mark = el('span', 'editor-dirty', 'Non enregistré')
   mark.hidden = true
-  head.append(el('span', 'editor-path', path), mark)
+  head.append(el('span', 'editor-path', shownPath(path, root)), mark)
   const conflict = el('div', 'editor-conflict')
   conflict.setAttribute('role', 'alert')
   conflict.hidden = true
@@ -266,13 +310,13 @@ export function textEditor(path) {
   conflict.append(el('span', '', 'Modifié ailleurs depuis l\'ouverture — recharger (tes modifications sont perdues) ou écraser (la version d\'ailleurs est perdue) ?'), reload, overwrite)
   const area = el('textarea', 'editor-text')
   area.spellcheck = false
-  area.setAttribute('aria-label', `Contenu de ${path}`)
+  area.setAttribute('aria-label', `Contenu de ${shownPath(path, root)}`)
   area.disabled = true
   const foot = el('div', 'editor-foot')
   const status = el('span', 'editor-state muted small', 'Chargement…')
   const save = el('button', 'primary', 'Enregistrer')
   save.type = 'button'
-  foot.append(el('span', 'muted small', hintFor(path)), el('span', 'spacer'), status, save)
+  foot.append(el('span', 'muted small', hintFor(path, root)), el('span', 'spacer'), status, save)
   node.append(head, conflict, area, foot)
 
   let saved = ''
@@ -288,7 +332,7 @@ export function textEditor(path) {
     area.disabled = true
     status.textContent = 'Chargement…'
     try {
-      const res = await fetch(`/api/files/text?path=${encodeURIComponent(path)}`)
+      const res = await fetch(`/api/files/text?path=${encodeURIComponent(path)}${rootParam(root)}`)
       const body = await res.json()
       if (!res.ok) throw new Error(body.message || body.error)
       saved = area.value = body.text
@@ -307,7 +351,7 @@ export function textEditor(path) {
     const text = area.value
     save.disabled = true
     status.textContent = 'Enregistrement…'
-    const q = `path=${encodeURIComponent(path)}${mtime === null ? '' : `&mtime=${mtime}`}${force ? '&force=1' : ''}`
+    const q = `path=${encodeURIComponent(path)}${mtime === null ? '' : `&mtime=${mtime}`}${force ? '&force=1' : ''}${rootParam(root)}`
     try {
       const res = await fetch(`/api/files/text?${q}`, { method: 'PUT', headers: { 'content-type': 'text/plain; charset=utf-8' }, body: text })
       const body = await res.json().catch(() => ({}))
@@ -341,7 +385,7 @@ export function textEditor(path) {
   save.addEventListener('click', () => write(false))
   reload.addEventListener('click', load)
   overwrite.addEventListener('click', () => write(true))
-  const editor = { node, path, dirty, save: write, load }
+  const editor = { node, path, root, dirty, save: write, load }
   for (let i = editors.length - 1; i >= 0; i--) if (!editors[i].node.isConnected) editors.splice(i, 1)
   editors.push(editor)
   load()
@@ -366,21 +410,21 @@ let returnTo = null
 
 const panelView = () => ($('side-panel').hidden ? null : document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab || null)
 
-/** The panel's editor view on `path` (a project's « CLAUDE.md », the chat band's link). */
-export async function editInPanel(path) {
+/** The panel's editor view on `path` (a project's « CLAUDE.md », the chat band's link, « Tes consignes »). */
+export async function editInPanel(path, root = 'work') {
   const from = panelView()
   if (from !== 'editor') returnTo = from
-  if (!(viewEditor?.path === path && viewEditor.node.isConnected)) {
+  if (!(viewEditor?.path === path && viewEditor.root === root && viewEditor.node.isConnected)) {
     if (viewEditor && !(await leaveEditor(viewEditor))) return openPanel('editor')
-    viewEditor = textEditor(path)
+    viewEditor = textEditor(path, root)
     editorSection.replaceChildren(viewEditor.node)
     editorTab.textContent = path.split('/').pop()
-    editorTab.title = path
-    $('editor-close').setAttribute('aria-label', `Fermer ${path}`)
+    editorTab.title = shownPath(path, root)
+    $('editor-close').setAttribute('aria-label', `Fermer ${shownPath(path, root)}`)
   }
   openPanel('editor')
 }
-document.addEventListener('anim:edit', e => editInPanel(e.detail.path))
+document.addEventListener('anim:edit', e => editInPanel(e.detail.path, e.detail.root))
 
 /** « Fermer sans enregistrer ? » : resolves 'save', 'discard' or null (Annuler, Escape). */
 export function closeBox(name) {
@@ -430,7 +474,7 @@ export async function closeEditor() {
 $('editor-close').addEventListener('click', closeEditor)
 
 $('files-zip').addEventListener('click', async () => {
-  const q = `dir=${encodeURIComponent(cwd)}`
+  const q = `dir=${encodeURIComponent(work.cwd)}`
   try {
     const res = await fetch(`/api/files/zip?${q}&check=1`)
     const body = await res.json()
@@ -447,7 +491,7 @@ $('files-zip').addEventListener('click', async () => {
 
 /** Uploads into the current folder, one progress row per file. */
 async function uploadAll(files) {
-  const dir = cwd
+  const dir = work.cwd
   const rows = $('files-uploads')
   for (const file of files) {
     const row = el('li', 'upload')
@@ -463,7 +507,7 @@ async function uploadAll(files) {
       continue
     }
     let overwrite = false
-    if (dir === cwd && names[file.name]) {
+    if (dir === work.cwd && work.names[file.name]) {
       overwrite = confirm(`« ${file.name} » existe déjà dans ce dossier. Le remplacer ?`)
       if (!overwrite) {
         row.remove()
@@ -480,7 +524,7 @@ async function uploadAll(files) {
       state.textContent = status === 409 ? 'existe déjà' : body.message || `échec (${status || 'réseau'})`
     }
   }
-  if (dir === cwd) openDir(cwd)
+  if (dir === work.cwd) openDir(work.cwd)
 }
 
 $('files-pick').addEventListener('change', e => {
@@ -510,7 +554,13 @@ panel.addEventListener('drop', e => {
   uploadAll(files)
 })
 
-document.querySelector('.tabs [data-tab="files"]')?.addEventListener('click', () => openDir(cwd))
+document.querySelector('.tabs [data-tab="files"]')?.addEventListener('click', () => {
+  openDir(work.cwd)
+  if ($('root-claude').open) openDir(ROOTS.claude.cwd, ROOTS.claude)
+})
+showHidden.addEventListener('change', () => openDir(work.cwd))
+// « Claude » is folded : listed the first time it opens.
+$('root-claude').addEventListener('toggle', e => e.target.open && openDir(ROOTS.claude.cwd, ROOTS.claude))
 openDir('')
 
 // ── chat drops : into /work/uploads, an @reference typed in the composer ──
