@@ -5,9 +5,9 @@
 
 import { readFileSync } from 'node:fs'
 
-const NAMES = ['KINDS', 'viewOf', 'longTitle', 'createTabs', 'tabIcon', 'tabs', 'save', 'activeTab', 'tabsOf', 'latest', 'onBeforeClose', 'setTitle', 'render', 'show', 'openTab', 'selectTab', 'closeTab', 'goStep', 'stepTab', 'ago']
+const NAMES = ['KINDS', 'viewOf', 'longTitle', 'createTabs', 'tabIcon', 'tabs', 'save', 'activeTab', 'tabsOf', 'latest', 'onBeforeClose', 'setDirty', 'setTitle', 'render', 'show', 'openTab', 'selectTab', 'closeTab', 'goStep', 'stepTab', 'ago']
 // What the modules import by name (the rest stays in tabsUi : `save` or `show` would shadow page globals).
-const GLOBAL = ['viewOf', 'tabIcon', 'tabs', 'activeTab', 'tabsOf', 'setTitle', 'onBeforeClose', 'closeTab', 'goStep', 'stepTab']
+const GLOBAL = ['viewOf', 'tabIcon', 'tabs', 'activeTab', 'tabsOf', 'setDirty', 'setTitle', 'onBeforeClose', 'closeTab', 'goStep', 'stepTab']
 
 export function loadTabs(w) {
 	const code = readFileSync(new URL('../web/tabs.js', import.meta.url), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')

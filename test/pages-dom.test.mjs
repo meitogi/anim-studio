@@ -29,6 +29,7 @@ function studio() {
 	w.PREVIEW = PREVIEW
 	w.matchMedia = () => ({ matches: false })
 	w.formatLabel = () => ''
+	w.titleOf = name => name
 	// app.js switches the panel's tabs ; its socket stays closed here.
 	w.WebSocket = class {
 		static OPEN = 1

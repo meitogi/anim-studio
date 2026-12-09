@@ -130,3 +130,51 @@ test('a tab with a saved state (a reload, a reopen) : once ready, its time, play
 	assert.match(p.$('params-state').textContent, /^Non enregistré/)
 	assert.equal(p.$('preview-stage').style.getPropertyValue('--r'), String(16 / 9), 'its format, not the natural one')
 })
+
+test('timeline : under the stage, one notch per image ; a drag pauses on that image and the time says it ; playing moves it', async () => {
+	const p = page()
+	const { $ } = p
+	const scrub = $('preview-scrub')
+	assert.equal(scrub.disabled, true, 'no animation : nothing to scrub')
+	const f = p.show(p.tab('t1', 'exemple'))
+	p.ready(f)
+	assert.equal(scrub.disabled, false)
+	assert.equal(scrub.max, '4', 'the animation\'s duration')
+	assert.equal(Number(scrub.step), 1 / 25, 'one image at its frame rate')
+	p.from(f, { type: 'anim:time', t: 1 })
+	assert.equal(scrub.value, '1', 'playing moves it')
+	p.posts.length = 0
+	scrub.value = '2.4'
+	scrub.dispatchEvent(new p.w.Event('input', { bubbles: true }))
+	// A drag asks faster than frames come back : only the last one is sought after the one on its way.
+	scrub.value = '2.8'
+	scrub.dispatchEvent(new p.w.Event('input', { bubbles: true }))
+	scrub.value = '3'
+	scrub.dispatchEvent(new p.w.Event('input', { bubbles: true }))
+	await new Promise(r => setTimeout(r, 30))
+	const sought = p.posts.filter(([, m]) => m.type === 'anim:seek').map(([, m]) => m.t)
+	assert.deepEqual(sought, [2.4, 3], 'the first time, then the last one asked meanwhile')
+	assert.equal($('preview-play').dataset.paused, 'true', 'paused on that image')
+	assert.equal($('preview-time').textContent, '3.00 s / 4.00 s')
+	assert.equal($('preview-image').textContent, 'image 76 / 100')
+	assert.equal(scrub.value, '3')
+})
+
+test('« Rejouer » then « Comme la vidéo » at once : the stepping starts from 0, not from where the animation was', async () => {
+	const p = page()
+	const { $ } = p
+	const f = p.show(p.tab('t1', 'exemple'))
+	p.ready(f)
+	// At its end, as an animation that has finished.
+	p.from(f, { type: 'anim:time', t: 4 })
+	p.posts.length = 0
+	$('preview-replay').click()
+	assert.equal($('preview-time').textContent, '0.00 s / 4.00 s', 'the time says it at once')
+	// « Comme la vidéo » before the animation's next anim:time.
+	$('preview-asvideo').click()
+	await new Promise(r => setTimeout(r, 200))
+	const sought = p.posts.filter(([, m]) => m.type === 'anim:seek').map(([, m]) => m.t)
+	assert.ok(sought.length >= 3, `stepping on : ${JSON.stringify(sought)}`)
+	assert.equal(sought[0], 0, 'from the start')
+	$('preview-asvideo').click()
+})

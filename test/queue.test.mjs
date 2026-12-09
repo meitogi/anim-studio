@@ -303,3 +303,21 @@ test('« Exporter » : the job is queued whatever the motion setting ; the chip 
 		assert.equal(p.w.document.querySelector('.export-flight'), null, 'the chip is gone once landed')
 	}
 })
+
+test('queue : leaving the page while a video encodes gets the browser\'s warning, not once it is done', async () => {
+	const q = queue()
+	const leave = () => {
+		const e = new q.w.Event('beforeunload', { cancelable: true })
+		q.w.dispatchEvent(e)
+		return e.defaultPrevented
+	}
+	assert.equal(leave(), false, 'no export : the page leaves freely')
+	q.add('exemple')
+	await settle()
+	assert.equal(q.rows()[0].state, 'running')
+	assert.equal(leave(), true, 'an export running : the browser asks first')
+	q.encoded[0].resolve()
+	await settle(8)
+	assert.equal(q.rows()[0].state, 'done')
+	assert.equal(leave(), false, 'done : nothing to lose')
+})

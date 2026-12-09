@@ -137,35 +137,48 @@ async function copy(text, button) {
   setTimeout(() => (button.textContent = 'Copier'), 2000)
 }
 
-/** Fills Aide › « Lancer / mettre à jour ». */
+/** A command on its line, with « Copier ». */
+function commandRow(command) {
+  const copyButton = el('button', '', 'Copier')
+  copyButton.type = 'button'
+  copyButton.addEventListener('click', () => copy(command, copyButton))
+  const row = el('div', 'launch-row')
+  row.append(el('code', '', command), copyButton)
+  return row
+}
+
+/** Fills Aide › « Lancer / mettre à jour » : the install line first, then the update state and the other commands. */
 function buildLaunch() {
   const box = $('help-launch')
-  const intro = el('p', 'muted', 'À lancer dans PowerShell, depuis n\'importe quel dossier. Les conteneurs ne peuvent pas se mettre à jour eux-mêmes : c\'est toi qui lances la commande.')
-  const status = el('p', 'update-status')
-  status.id = 'update-status'
-  const news = el('a', '', 'Voir les nouveautés (tags GitHub)')
-  news.href = TAGS_PAGE
-  news.target = '_blank'
-  news.rel = 'noopener'
-  box.append(intro, status, news)
+  const [install, ...others] = COMMANDS
+  const first = el('section', 'launch-install')
+  first.append(
+    el('h3', '', install.label),
+    commandRow(install.command),
+    el('p', '', 'Colle-la dans PowerShell : elle installe le studio ou le met à jour, puis ouvre la page — tes fichiers et la mémoire de Claude restent tels quels.'),
+  )
+  box.append(first)
 
   const port = Number(location.port) || 80
   if (port !== PAGE_PORT) {
     box.append(el('p', 'launch-note', `Tes ports sont décalés : dans la même fenêtre PowerShell, tape d'abord $env:ANIM_STUDIO_PORTS="${port}-${port + 2}" et ouvre http://127.0.0.1:${port}.`))
   }
 
+  const status = el('p', 'update-status')
+  status.id = 'update-status'
+  const news = el('a', '', 'Voir les nouveautés (tags GitHub)')
+  news.href = TAGS_PAGE
+  news.target = '_blank'
+  news.rel = 'noopener'
+  box.append(status, news)
+
   const list = el('ul', 'launch-commands')
-  for (const { label, command } of COMMANDS) {
+  for (const { label, command } of others) {
     const item = el('li')
-    const copyButton = el('button', '', 'Copier')
-    copyButton.type = 'button'
-    copyButton.addEventListener('click', () => copy(command, copyButton))
-    const row = el('div', 'launch-row')
-    row.append(el('code', '', command), copyButton)
-    item.append(el('span', 'launch-label', label), row)
+    item.append(el('span', 'launch-label', label), commandRow(command))
     list.append(item)
   }
-  box.append(list)
+  box.append(el('p', 'muted', 'Les autres commandes, dans PowerShell depuis n\'importe quel dossier :'), list)
 
   const token = el('section', 'launch-token')
   token.append(

@@ -134,7 +134,14 @@ test('aide : the header icon opens « Lancer / mettre à jour » ; « H » too ;
 	assert.equal(p.dialog.hasAttribute('open'), true)
 	assert.equal(p.tab(), 'launch')
 	assert.equal(p.$('help-launch').hidden, false)
-	assert.equal(p.$('help-launch').querySelectorAll('.launch-commands li').length, 5, 'version.js fills it')
+	// The install line first : copyable, and one sentence saying what it does.
+	const first = p.$('help-launch').firstElementChild
+	assert.equal(first.className, 'launch-install', 'the install line is the first thing')
+	assert.equal(first.querySelector('h3').textContent, 'Installer ou mettre à jour')
+	assert.equal(first.querySelector('code').textContent, 'irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex')
+	assert.equal(first.querySelector('button').textContent, 'Copier')
+	assert.equal(first.querySelector('p').textContent, 'Colle-la dans PowerShell : elle installe le studio ou le met à jour, puis ouvre la page — tes fichiers et la mémoire de Claude restent tels quels.')
+	assert.deepEqual([...p.$('help-launch').querySelectorAll('.launch-commands .launch-label')].map(l => l.textContent), ['Ouvrir la page', 'Arrêter', 'Voir les journaux', 'Claude en console, si la page ne marche plus (demande le token)'], 'then the other commands')
 	let badge = 0
 	p.$('token-badge').addEventListener('click', () => badge++)
 	p.dialog.close = () => p.dialog.removeAttribute('open')

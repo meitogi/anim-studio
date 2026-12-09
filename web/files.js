@@ -8,7 +8,7 @@
 
 import { confirmBox, deletePath } from './confirm.js'
 import { openKind, showKind } from './layout.js'
-import { activeTab, closeTab, onBeforeClose, setTitle } from './tabs.js'
+import { activeTab, closeTab, onBeforeClose, setDirty, setTitle } from './tabs.js'
 import { mentionText } from './messages.js'
 
 const $ = id => document.getElementById(id)
@@ -348,9 +348,9 @@ async function leaveEditor(editor) {
  * home, `root` 'claude') : « Enregistrer » or Ctrl/Cmd+S, an unsaved mark,
  * and a conflict bar when the file changed elsewhere since it was opened
  * (Recharger / Écraser).
- * { node, path, root, dirty(), save(force), load() }
+ * { node, path, root, dirty(), save(force), load() } ; `onDirty(on)` hears it turn unsaved or saved.
  */
-export function textEditor(path, root = 'work') {
+export function textEditor(path, root = 'work', onDirty = null) {
   const node = el('div', 'editor')
   const head = el('div', 'editor-head')
   const mark = el('span', 'editor-dirty', 'Non enregistré')
@@ -377,9 +377,12 @@ export function textEditor(path, root = 'work') {
   let saved = ''
   let mtime = null
   const dirty = () => !area.disabled && area.value !== saved
+  let was = false
   const refresh = () => {
-    mark.hidden = !dirty()
-    save.disabled = area.disabled || !dirty()
+    const d = dirty()
+    mark.hidden = !d
+    save.disabled = area.disabled || !d
+    if (d !== was) onDirty?.((was = d))
   }
 
   async function load() {
@@ -735,7 +738,7 @@ document.addEventListener('anim:tab-leave', e => {
 document.addEventListener('anim:tab', async e => {
   const { tab } = e.detail
   if (tab.kind === 'editor') {
-    tabEditors[tab.id] ||= textEditor(tab.state.path, tab.state.root)
+    tabEditors[tab.id] ||= textEditor(tab.state.path, tab.state.root, on => setDirty(tab.id, on))
     editorSection.replaceChildren(tabEditors[tab.id].node)
     return
   }

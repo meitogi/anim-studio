@@ -16,5 +16,9 @@
 .launch-row { display: flex; gap: .4rem; align-items: center; }
 .launch-row code { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-ctl); padding: .25rem .5rem; overflow-wrap: anywhere; user-select: all; }
 .launch-row button { flex: none; }
+/* The install line : first, on its own, the whole width. */
+.launch-install { display: grid; gap: .35rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); }
+.launch-install h3 { font-size: var(--fs-ui); margin: 0; }
+.launch-install p { margin: 0; }
 .launch-token { border-top: 1px solid var(--line); padding-top: .5rem; }
 .launch-token h3 { font-size: var(--fs-ui); margin: 0; }

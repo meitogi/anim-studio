@@ -85,6 +85,7 @@ function studio({ stored = {}, files = {} } = {}) {
 	w.preview = { PREVIEW, state: () => ({ name: null }), open() {}, animationUrl: n => `${PREVIEW}/animations/${n}/` }
 	w.matchMedia = () => ({ matches: false })
 	w.formatLabel = () => ''
+	w.titleOf = name => name
 	const sent = []
 	w.WebSocket = class {
 		static OPEN = 1
@@ -489,4 +490,27 @@ test('editor tab : one per file, its × shows the tab beside it ; unsaved, « Fe
 	await settle()
 	assert.equal(files['projects/nitrites/CLAUDE.md'].text, '# Nitrites\n- fond vert\n', 'Fermer sans enregistrer : nothing written')
 	assert.equal(selected(), 'files')
+})
+
+test('editor tab : unsaved text puts a dot on its tab (named in its label and tooltip, with the path) ; saved, it goes', async () => {
+	const files = { 'projects/nitrites/CLAUDE.md': { text: '# Nitrites\n', mtime: 3 } }
+	const { w, files_ } = studio({ files })
+	await settle()
+	await files_.editInPanel('projects/nitrites/CLAUDE.md')
+	await settle()
+	const tab = () => w.document.querySelector('.tab-item[data-kind="editor"]')
+	const button = () => tab().querySelector('[role="tab"]')
+	assert.equal(tab().querySelector('.tab-dirty'), null, 'as on disk : no dot')
+	assert.equal(button().title, 'projects/nitrites/CLAUDE.md', 'the tooltip tells which CLAUDE.md')
+	const area = w.document.querySelector('[data-panel="editor"] .editor-text')
+	area.value = '# Nitrites\n- fond vert\n'
+	area.dispatchEvent(new w.Event('input'))
+	assert.ok(tab().querySelector('.tab-dirty'), 'typed : the dot')
+	assert.equal(button().getAttribute('aria-label'), 'CLAUDE.md, non enregistré')
+	assert.equal(button().title, 'projects/nitrites/CLAUDE.md — non enregistré')
+	w.document.querySelector('[data-panel="editor"] .editor-foot .primary').click()
+	await settle()
+	assert.equal(files['projects/nitrites/CLAUDE.md'].text, '# Nitrites\n- fond vert\n')
+	assert.equal(tab().querySelector('.tab-dirty'), null, 'saved : no dot')
+	assert.equal(button().hasAttribute('aria-label'), false)
 })

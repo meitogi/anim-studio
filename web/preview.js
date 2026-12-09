@@ -18,12 +18,17 @@ const stage = $('preview-stage')
 const video = $('preview-video')
 const reference = $('preview-reference')
 const timeEl = $('preview-time')
+const scrub = $('preview-scrub')
 const asVideoBtn = $('preview-asvideo')
 const fpsSelect = $('export-fps')
 const blurSelect = $('export-blur')
 
 let current = null
 let info = null
+// The time a seek is on its way to (null : none) : a drag on the timeline
+// asks faster than frames come back, so only the last time asked is sought next.
+let seeking = null
+
 // The Réglages values the animation on screen runs with (saved or not) : an export takes them.
 let values = {}
 // Its Réglages definitions, and the values params.json held when it loaded (or was last saved).
@@ -61,6 +66,8 @@ const imageEl = $('preview-image')
 function showTime(t) {
   if (!info) {
     imageEl.textContent = ''
+    scrub.disabled = true
+    scrub.value = '0'
     return (timeEl.textContent = '–')
   }
   const d = info.duration
@@ -68,6 +75,11 @@ function showTime(t) {
   timeEl.textContent = `${t.toFixed(2)} s / ${d.toFixed(2)} s`
   // The frame number an editor steps with ← → : at the export's frame rate, counted from 1.
   const fps = Number(fpsSelect.value) || info.fps
+  // The timeline : one notch per image of the export.
+  scrub.disabled = false
+  scrub.max = String(d)
+  scrub.step = String(1 / fps)
+  if (seeking === null) scrub.value = String(t)
   const count = Math.max(1, Math.round(d * fps))
   imageEl.textContent = `image ${Math.min(count, Math.floor(t * fps + 1e-6) + 1)} / ${count}`
 }
@@ -76,6 +88,7 @@ function setAspect(ratio) {
   aspect = ratio
   const [w, h] = ratio.split('/').map(Number)
   stage.style.setProperty('--r', String(w / h))
+  scrub.style.setProperty('--r', String(w / h))
   for (const b of document.querySelectorAll('[data-aspect]')) b.setAttribute('aria-pressed', String(b.dataset.aspect === ratio))
 }
 
@@ -261,6 +274,9 @@ fpsSelect.addEventListener('change', () => info && showTime(shown))
 
 $('preview-replay').addEventListener('click', () => {
   setPaused(false)
+  // From the start now, not when the animation next says its time : « Comme la vidéo » right after starts at 0.
+  shown = 0
+  if (info) showTime(0)
   if (current && asVideo && info) step(0)
   else if (current) frame.contentWindow.postMessage({ type: 'anim:play', t: 0 }, PREVIEW)
   if (background === 'video') {
@@ -301,21 +317,35 @@ function playPause() {
   stage.focus()
 }
 
-/** Pauses on the frame `seconds` away from the one shown. */
-async function seekBy(seconds) {
+/** Pauses on the frame at `t` seconds. */
+async function seekTo(t) {
   if (!current || !info) return
+  t = Math.min(info.duration, Math.max(0, t))
+  const busy = seeking !== null
+  seeking = t
+  if (busy) return
   run++
   setPaused(true)
   stage.removeAttribute('data-blurred')
-  const t = Math.min(info.duration, Math.max(0, shown + seconds))
-  try {
-    ;(await frameAt(t)).close()
-  } catch {
-    return
+  for (;;) {
+    const want = seeking
+    try {
+      ;(await frameAt(want)).close()
+    } catch {
+      seeking = null
+      return
+    }
+    shown = want
+    if (seeking === want) break
   }
-  shown = t
-  showTime(t)
+  seeking = null
+  showTime(shown)
 }
+
+/** Pauses on the frame `seconds` away from the one shown. */
+const seekBy = seconds => seekTo((seeking ?? shown) + seconds)
+
+scrub.addEventListener('input', () => seekTo(Number(scrub.value)))
 
 playBtn.addEventListener('click', playPause)
 // A click on the picture lands in the animation's frame, another origin that

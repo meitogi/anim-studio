@@ -150,20 +150,27 @@ test('raccourcis : click, press the new key : taken, stored, shown ; « Par déf
 	assert.equal(p.w.localStorage.getItem('anim-studio.shortcuts'), '{}')
 })
 
-test('raccourcis : a key already held is refused, naming the action that holds it', async () => {
+test('raccourcis : a key already held is refused, naming the action that holds it ; « Échanger » swaps the two', async () => {
 	const p = await page({ withApp: false })
 	p.w.openSettings('shortcuts')
 	p.keyButton('files').click()
 	p.press(p.keyButton('files'), 'g')
 	assert.equal(p.$('shortcut-msg').hidden, false)
-	assert.equal(p.$('shortcut-msg').textContent, 'G est déjà pris par « Galerie ». Choisis une autre touche, ou change d\'abord celle de « Galerie ».')
+	assert.equal(p.$('shortcut-msg').textContent, 'G est déjà pris par « Galerie ». Choisis une autre touche, ou échange : « Galerie » prendra F. Échanger')
 	assert.equal(p.$('shortcut-msg').getAttribute('role'), 'alert')
 	assert.equal(p.keyButton('files').textContent, 'F', 'unchanged')
+	p.$('shortcut-msg').querySelector('button.shortcut-swap').click()
+	assert.equal(p.keyButton('files').textContent, 'G', 'Échanger : Fichiers on G')
+	assert.equal(p.keyButton('gallery').textContent, 'F', 'and Galerie on F')
+	assert.equal(p.$('shortcut-msg').hidden, true)
+	assert.equal(p.w.document.activeElement, p.keyButton('files'))
+	p.w.document.getElementById('shortcut-reset-all').click()
 	// The history's fixed keys are held too.
 	p.keyButton('files').click()
 	assert.equal(p.$('shortcut-msg').hidden, true, 'a new try clears the message')
 	p.press(p.keyButton('files'), 'ArrowLeft', { altKey: true })
-	assert.match(p.$('shortcut-msg').textContent, /^Alt \+ ← est déjà pris par « Précédent »/)
+	assert.equal(p.$('shortcut-msg').textContent, 'Alt + ← est réservé à « Précédent » (la navigation du navigateur) : choisis une autre touche.', 'a history key : no swap, and nothing to change first')
+	assert.equal(p.$('shortcut-msg').querySelector('button'), null)
 })
 
 test('raccourcis : Échap cancels the wait, the dialog stays ; « Tout remettre par défaut »', async () => {

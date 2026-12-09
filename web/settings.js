@@ -64,9 +64,20 @@ let recording = null
 const SHORTCUT_DEFAULTS = {}
 for (const s of SHORTCUTS) SHORTCUT_DEFAULTS[s.id] = s.key
 
-function say(text) {
+/** The line over the list ; `offer` : { id, key } a refused key that « Échanger » gives anyway (the other action takes this one's key). */
+function say(text, offer = null) {
   message.textContent = text
   message.hidden = !text
+  if (!offer) return
+  const b = el('button', 'link shortcut-swap', 'Échanger')
+  b.type = 'button'
+  b.addEventListener('click', () => {
+    shortcuts.swap(offer.id, offer.key)
+    say('')
+    renderShortcuts()
+    table.querySelector(`.shortcut-key[data-id="${offer.id}"]`)?.focus()
+  })
+  message.append(' ', b)
 }
 
 function renderShortcuts() {
@@ -116,6 +127,8 @@ function renderShortcuts() {
 }
 
 const conflictText = (key, other) => `${keyLabel(key)} est déjà pris par « ${other.label} ». Choisis une autre touche, ou change d'abord celle de « ${other.label} ».`
+/** A key another action holds : « Échanger » offered (a fixed one, the history's, is only refused). */
+const swapText = (id, key, other) => `${keyLabel(key)} est déjà pris par « ${other.label} ». Choisis une autre touche, ou échange : « ${other.label} » prendra ${keyLabel(shortcuts.keyFor(id))}.`
 
 /** The key pressed while a line waits for one : Échap cancels. */
 function record(e) {
@@ -132,7 +145,9 @@ function record(e) {
   const id = recording
   const r = shortcuts.assign(id, key)
   recording = null
-  say(r.ok ? '' : conflictText(key, r.conflict))
+  if (r.ok || !r.conflict) say('')
+  else if (r.conflict.fixed) say(`${keyLabel(key)} est réservé à « ${r.conflict.label} » (la navigation du navigateur) : choisis une autre touche.`)
+  else say(swapText(id, key, r.conflict), { id, key })
   renderShortcuts()
   table.querySelector(`.shortcut-key[data-id="${id}"]`)?.focus()
 }

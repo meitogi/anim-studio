@@ -277,4 +277,10 @@ document.addEventListener('keydown', e => {
 })
 document.addEventListener('click', e => !pop.hidden && !e.target.closest('#exports, #export-queue') && openPop(false))
 document.addEventListener('anim:export', e => add(e.detail))
+// Reloading or leaving the page drops the videos still to encode : the browser's own warning.
+window.addEventListener('beforeunload', e => {
+  if (!jobs.some(j => j.state === 'waiting' || j.state === 'running')) return
+  e.preventDefault()
+  e.returnValue = ''
+})
 counter()

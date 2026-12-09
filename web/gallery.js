@@ -10,6 +10,7 @@ import './export.js'
 import { confirmBox, deletePath } from './confirm.js'
 import { TRASH, dragsPath, mention, sendFile } from './files.js'
 import { tagMenu } from './projects.js'
+import { setTitle, tabsOf } from './tabs.js'
 import { thumbnail, thumbKey } from './thumbs.js'
 
 const FOLDER = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v4M10 13h4"/></svg>'
@@ -287,6 +288,9 @@ sortBox.addEventListener('change', () => {
   list.replaceChildren(...sorted(last, sortBox.value).map(a => cards[a.name].li))
 })
 
+/** An animation's name as its page titles it (its <title>), else its folder's. */
+export const titleOf = name => last.find(a => a.name === name)?.title || name
+
 export async function refresh() {
   let anims = []
   try {
@@ -328,6 +332,8 @@ export async function refresh() {
   }
   list.replaceChildren(...nodes)
   $('gallery-empty').hidden = anims.length > 0
+  // The animation tabs read as the animations title themselves.
+  for (const t of tabsOf('animation')) setTitle(t.id, titleOf(t.key))
   fetch('/api/references').then(r => (r.ok ? r.json() : [])).then(preview.setReferences, () => {})
 }
 
