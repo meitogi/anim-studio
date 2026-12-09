@@ -267,7 +267,18 @@ function webPage(pkg) {
 	return /^https?:\/\//.test(url) ? url : ''
 }
 
-/** Each toolkit dependency with the version, licence and web page of the package installed. */
+// The order Aide shows them in : the engines an animator reaches for first,
+// then the rest by name, then icon sets, then fonts (one line each, many).
+const FIRST = ['three', 'gsap', 'pixi.js', 'lottie-web', 'd3']
+const ICON_SETS = { '@tabler/icons': true, 'lucide-static': true, 'simple-icons': true }
+function libraryRank(name) {
+	const i = FIRST.indexOf(name)
+	if (i >= 0) return i
+	if (name.startsWith('@fontsource/')) return FIRST.length + 2
+	return FIRST.length + (ICON_SETS[name] ? 1 : 0)
+}
+
+/** Each toolkit dependency with the version, licence and web page of the package installed, in Aide's order. */
 export function listLibraries({ manifest = join(ROOT, 'template', 'toolkit', 'package.json'), modules = TOOLKIT } = {}) {
 	const deps = JSON.parse(readFileSync(manifest, 'utf8')).dependencies || {}
 	const list = []
@@ -279,7 +290,7 @@ export function listLibraries({ manifest = join(ROOT, 'template', 'toolkit', 'pa
 		const license = typeof pkg.license === 'string' ? pkg.license : pkg.license?.type || ''
 		list.push({ name, version: pkg.version || '', license, homepage: webPage(pkg) })
 	}
-	return list
+	return list.sort((a, b) => libraryRank(a.name) - libraryRank(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
 export function createServer({ tokens, chat, sessions, work = WORK, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
