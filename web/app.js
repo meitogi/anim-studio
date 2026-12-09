@@ -197,6 +197,7 @@ const cards = {}
 function add(node) {
   const atBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 40
   messages.append(node)
+  if (working && node !== working) messages.append(working)
   if (atBottom) messages.scrollTop = messages.scrollHeight
   return node
 }
@@ -295,6 +296,42 @@ function appendText(text) {
 function setBusy(busy) {
   $('stop').hidden = !busy
   if (!busy) stopping = false
+  showWorking(busy)
+}
+
+// While Claude works : a line at the end of the chat — a moving mark, a verb
+// that changes every few seconds, the elapsed time, and the tool in use.
+const VERBS = ['Réfléchit', 'Compose', 'Anime', 'Ajuste', 'Dessine', 'Cale le rythme', 'Peaufine', 'Vérifie']
+let working = null
+let workTimer = 0
+function showWorking(on) {
+  if (!on) {
+    clearInterval(workTimer)
+    working?.remove()
+    working = null
+    return
+  }
+  if (working) return
+  const start = Date.now()
+  const mark = el('span', 'working-mark')
+  mark.setAttribute('aria-hidden', 'true')
+  const verb = el('span', 'working-verb', `${VERBS[0]}…`)
+  const time = el('span', 'working-time', '0 s')
+  const detail = el('span', 'working-detail')
+  working = el('div', 'working')
+  working.setAttribute('role', 'status')
+  working.append(mark, verb, time, detail)
+  let i = 0
+  workTimer = setInterval(() => {
+    const s = Math.floor((Date.now() - start) / 1000)
+    time.textContent = s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
+    if (s && s % 4 === 0) verb.textContent = `${VERBS[++i % VERBS.length]}…`
+  }, 1000)
+  add(working)
+}
+/** The tool Claude is using, shown on the working line. */
+function workingDetail(text) {
+  if (working) working.querySelector('.working-detail').textContent = text
 }
 
 function askCard(msg) {
@@ -427,6 +464,7 @@ const on = {
   },
   delta(m) {
     appendText(m.text)
+    workingDetail('')
   },
   'assistant-end'() {
     endBubble()
@@ -434,6 +472,7 @@ const on = {
   tool(m) {
     endBubble()
     add(el('div', 'tool', m.summary))
+    workingDetail(m.summary)
   },
   ask(m) {
     showCard(m, askCard)
