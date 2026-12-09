@@ -75,11 +75,29 @@ export function openPage(name) {
   openPanel(pages.openPage(name))
 }
 
+// The plan a chat card's « Voir le plan › » opened Vidéos on : router.js puts
+// it in the URL (/videos/<sujet>). Any tab click forgets it.
+let topic = null
+export const videosTopic = () => topic
+
+/** Opens Vidéos ; `name` : the plan (its videos/ folder) it was opened for. */
+export function openVideos(name = null) {
+  openPanel('videos')
+  topic = name
+}
+
 // « En grand » : the panel takes the whole width (rail, chat and splitter
 // hidden, the header stays). Remembered ; a narrow window's sheet already
 // covers the chat, so there the button goes.
 let wide = store.get(MODE_KEY) === 'wide'
 const wideButton = $('panel-wide')
+
+export const isWide = () => wide
+/** « En grand » on or off without remembering it : a URL's ?grand (router.js). */
+export function setWide(on) {
+  wide = on
+  changed()
+}
 
 function changed() {
   const open = !panel.hidden
@@ -109,10 +127,16 @@ function changed() {
     button.dataset.state = on ? 'open' : 'closed'
     button.textContent = on ? 'Ouvert à côté' : 'Voir le plan ›'
   }
+  // router.js : each move is a place in the browser's history.
+  document.dispatchEvent(new Event('anim:moved'))
 }
 
 // Delegated : page tabs come and go.
-document.querySelector('.tabs').addEventListener('click', e => e.target.closest('[data-tab]') && queueMicrotask(changed))
+document.querySelector('.tabs').addEventListener('click', e => {
+  if (!e.target.closest('[data-tab]')) return
+  topic = null
+  queueMicrotask(changed)
+})
 document.addEventListener('preview-open', changed)
 document.addEventListener('pages-open', changed)
 $('panel-close').addEventListener('click', closePanel)
@@ -246,7 +270,7 @@ export function resultCard(part) {
     card.append(el('div', 'thumb plan-icon', 'PLAN'))
     info.textContent = `videos/${part.topic}/PLAN.md`
     button.dataset.plan = part.topic
-    button.addEventListener('click', () => openPanel('videos'))
+    button.addEventListener('click', () => openVideos(part.topic))
   }
   meta.append(el('div', 'title', part.title), info)
   card.append(meta, button)

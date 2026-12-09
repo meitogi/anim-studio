@@ -31,6 +31,7 @@
 <script src="/projects.js" type="module"></script>
 <link rel="stylesheet" href="/mentions.css">
 <script src="/mentions.js" type="module"></script>
+<script src="/router.js" type="module"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -125,6 +126,7 @@
     <aside id="side-panel" class="side-panel" aria-label="Panneau" hidden>
       <div class="panel-head">
         <button id="panel-back" class="only-narrow" type="button">‹ Chat</button>
+        <button id="panel-history-back" class="panel-step" type="button" title="Revenir à la vue précédente (Alt+←)" aria-label="Revenir à la vue précédente" disabled>‹</button>
         <nav class="tabs" role="tablist">
           <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
           <button role="tab" aria-selected="true" data-tab="gallery">Galerie</button>
@@ -134,6 +136,7 @@
           <button role="tab" aria-selected="false" data-tab="pages" class="extra" hidden>Pages</button>
           <span class="editor-tab"><button role="tab" aria-selected="false" data-tab="editor" class="extra" hidden>CLAUDE.md</button><button id="editor-close" class="tab-close" type="button" title="Fermer ce fichier" aria-label="Fermer le fichier">×</button></span>
         </nav>
+        <a id="panel-newtab" class="panel-step" href="/" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet" aria-label="Ouvrir dans un nouvel onglet"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M12 9.5v3.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5H6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
         <button id="panel-wide" class="panel-wide" type="button" title="Afficher en grand" aria-label="Afficher en grand"><svg class="to-wide" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="to-beside" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 6.5h-4v-4M9.5 6.5 14 2M2.5 9.5h4v4M6.5 9.5 2 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="panel-close" class="panel-close" type="button" title="Fermer le panneau" aria-label="Fermer le panneau">×</button>
       </div>
