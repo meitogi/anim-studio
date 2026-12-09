@@ -143,6 +143,7 @@ those options with AskUserQuestion.
 
 1. `meta.json` matches `register()` (duration with the default settings,
    fps, size).
+   `poster` in `register()` names the second whose frame says what the animation is (the Galerie's thumbnail ; 40 % of the duration otherwise).
 2. Seek check : the animation looks right when paused at 0, at the middle
    and at the end (no state that depends on having played) — and still
    does after a setting changes mid-play (`build` starts from a fresh
