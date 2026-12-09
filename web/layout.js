@@ -6,7 +6,7 @@
 // The views themselves stay in their own modules ; this file only moves them.
 
 import * as preview from './preview.js'
-import { formatLabel } from './gallery.js'
+import { formatLabel, titleOf } from './gallery.js'
 import * as pages from './pages.js'
 import * as tabsUi from './tabs.js'
 
@@ -98,7 +98,7 @@ export function closePanel() {
 
 /** Opens `name` in its own tab (or the one it has), beside the chat. */
 export function openAnimation(name) {
-  return openKind('animation', { key: name })
+  return openKind('animation', { key: name, title: titleOf(name) })
 }
 
 /** Opens the page `name` (a mini-app in /work/pages/) in its own panel tab. */

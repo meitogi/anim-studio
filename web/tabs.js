@@ -285,6 +285,25 @@ export function onBeforeClose(kind, fn) {
   beforeClose[kind] = fn
 }
 
+// The tabs with unsaved work (an editor) : id → true. Not kept : a reload loses that text anyway.
+const dirty = {}
+
+/** Marks `id` as holding unsaved work (a dot on its tab, as in a code editor), or not. */
+export function setDirty(id, on) {
+  if (!!dirty[id] === !!on) return
+  if (on) dirty[id] = true
+  else delete dirty[id]
+  if (tabs.get(id)) render()
+}
+
+/** A tab's tooltip : an animation's folder, a file's path, and whether it is unsaved. */
+function tipOf(tab) {
+  let tip = longTitle(tab)
+  if (tab.kind === 'animation' && tab.title !== tab.key) tip = `${tab.title} — animations/${tab.key}/`
+  else if (tab.kind === 'editor' && tab.state.path) tip = tab.state.path
+  return dirty[tab.id] ? `${tip} — non enregistré` : tip
+}
+
 export function setTitle(id, title) {
   const tab = tabs.get(id)
   if (!tab || tab.title === title) return
@@ -297,17 +316,26 @@ function item(tab) {
   const wrap = el('span', 'tab-item')
   wrap.dataset.id = tab.id
   wrap.dataset.kind = tab.kind
+  if (tab.key != null) wrap.dataset.key = tab.key
   const b = el('button')
   b.type = 'button'
   b.setAttribute('role', 'tab')
-  b.setAttribute('aria-selected', String(tab.id === tabs.active()?.id))
+  const on = tab.id === tabs.active()?.id
+  b.setAttribute('aria-selected', String(on))
+  // One Tab stop for the whole row (← → Début Fin move between tabs, Suppr closes one).
+  b.tabIndex = on ? 0 : -1
   b.dataset.tab = viewOf(tab)
   b.dataset.id = tab.id
-  b.title = longTitle(tab)
+  b.title = tipOf(tab)
   b.innerHTML = tabIcon(tab.kind)
   b.append(el('span', 'tab-label', tab.title))
+  if (dirty[tab.id]) {
+    b.append(el('span', 'tab-dirty'))
+    b.setAttribute('aria-label', `${tab.title}, non enregistré`)
+  }
   const x = el('button', 'tab-close', '×')
   x.type = 'button'
+  x.tabIndex = -1
   x.dataset.closeId = tab.id
   x.title = tab.kind === 'terminal' ? 'Fermer (arrête ce terminal)' : 'Fermer'
   x.setAttribute('aria-label', `Fermer l'onglet ${longTitle(tab)}`)
@@ -317,7 +345,10 @@ function item(tab) {
 
 /** Redraws the tab row (and the open « ⌄ » list). */
 export function render() {
+  // The keyboard's place survives the redraw : the same tab, else the one shown.
+  const focused = row.contains(document.activeElement) ? document.activeElement.closest('[data-id]')?.dataset.id : null
   row.replaceChildren(...tabs.list().map(item))
+  if (focused) (row.querySelector(`[role="tab"][data-id="${focused}"]`) || row.querySelector('[role="tab"][tabindex="0"]'))?.focus()
   count()
   if (!listPop.hidden) fillList()
 }
@@ -333,6 +364,11 @@ function count() {
   const n = $('tabs-count')
   n.textContent = hidden ? `+${hidden}` : ''
   n.hidden = !hidden
+  // A cut edge fades out (tabs.css) : no half tab, no lone × against « ⌄ ».
+  const cut = []
+  if (row.scrollLeft > 1) cut.push('start')
+  if (row.scrollLeft + row.clientWidth < row.scrollWidth - 1) cut.push('end')
+  row.dataset.cut = cut.join(' ')
 }
 
 /**
@@ -342,7 +378,11 @@ function count() {
  */
 export function show(force = false) {
   const tab = tabs.active()
-  for (const b of row.querySelectorAll('[role="tab"]')) b.setAttribute('aria-selected', String(b.dataset.id === tab?.id))
+  for (const b of row.querySelectorAll('[role="tab"]')) {
+    const on = b.dataset.id === tab?.id
+    b.setAttribute('aria-selected', String(on))
+    b.tabIndex = on ? 0 : -1
+  }
   if (shown !== (tab?.id ?? null)) {
     const prev = tabs.get(shown)
     if (prev) leave(prev)
@@ -392,6 +432,7 @@ export async function closeTab(id) {
     shown = null
   }
   tabs.close(id)
+  delete dirty[id]
   fire('anim:tab-close', { tab })
   render()
   if (tabs.list().length) show()
@@ -571,6 +612,24 @@ if (page) {
     if (x) return closeTab(x.dataset.closeId)
     const b = e.target.closest('[role="tab"]')
     if (b) selectTab(b.dataset.id)
+  })
+  // The keyboard in the row : ← → Début Fin move the focus along the tabs, Entrée / Espace show one (the browser's click), Suppr (a Mac's ⌫) closes it.
+  row.addEventListener('keydown', e => {
+    const b = e.target.closest('[role="tab"]')
+    if (!b || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return
+    const all = [...row.querySelectorAll('[role="tab"]')]
+    const i = all.indexOf(b)
+    const to = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: all.length - 1 }[e.key]
+    if (to !== undefined) {
+      e.preventDefault()
+      const next = all[(to + all.length) % all.length]
+      for (const t of all) t.tabIndex = t === next ? 0 : -1
+      next.focus()
+      next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    } else if (e.key === 'Delete' || e.key === 'Backspace') {
+      e.preventDefault()
+      closeTab(b.dataset.id)
+    }
   })
   row.addEventListener('mousedown', e => e.button === 1 && e.target.closest('.tab-item') && e.preventDefault())
   row.addEventListener('auxclick', e => {

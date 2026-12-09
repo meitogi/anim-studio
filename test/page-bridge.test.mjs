@@ -53,6 +53,7 @@ function studio({ confirm = async () => true } = {}) {
 	w.PREVIEW = PREVIEW
 	w.matchMedia = () => ({ matches: false })
 	w.formatLabel = () => ''
+	w.titleOf = name => name
 	// The socket, open : what app.js sends is recorded.
 	const sent = []
 	w.WebSocket = class {

@@ -51,6 +51,9 @@ function page({ stored = {}, thumb } = {}) {
 	const p = w.eval(module('projects.js', 'setCurrent, applyFilters, tagMenu'))
 	Object.assign(w, p)
 	w.thumbKey = a => `${a.name}@${a.mtime}`
+	// tabs.js : no animation tab open here.
+	w.tabsOf = () => []
+	w.setTitle = () => {}
 	const asked = []
 	w.thumbnail = a => {
 		asked.push(w.thumbKey(a))

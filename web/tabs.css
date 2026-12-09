@@ -12,8 +12,17 @@
 /* The row : one tab per opened thing, scrolled sideways when they overflow. */
 .panel-head .tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
 .panel-head .tabs::-webkit-scrollbar { display: none; }
-.tab-item { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-ctl); }
-.tab-item [role="tab"] { display: inline-flex; align-items: center; gap: .3rem; max-width: 11rem; padding: 0 .2rem 0 .45rem; white-space: nowrap; }
+/* A cut edge fades out (tabs.js sets data-cut) : no half tab, no lone ×, against « ⌄ » ;
+   the tab shown is kept clear of the fade (scroll-padding), and never wider than the row
+   between the two fades (a narrow window) : its name ends in « … », its × stays. */
+.panel-head .tabs { --fade: 1.5rem; scroll-padding-inline: var(--fade); }
+.panel-head .tabs[data-cut="end"] { mask-image: linear-gradient(to right, #000 calc(100% - var(--fade)), transparent); }
+.panel-head .tabs[data-cut="start"] { mask-image: linear-gradient(to left, #000 calc(100% - var(--fade)), transparent); }
+.panel-head .tabs[data-cut="start end"] { mask-image: linear-gradient(to right, transparent, #000 var(--fade), #000 calc(100% - var(--fade)), transparent); }
+.tab-item { display: inline-flex; align-items: center; flex: none; max-width: calc(100% - 2 * var(--fade)); border-radius: var(--radius-ctl); }
+.tab-item [role="tab"] { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; max-width: 11rem; padding: 0 .2rem 0 .45rem; white-space: nowrap; }
+/* Unsaved work (an editor) : a dot after the name, as in a code editor. */
+.tab-dirty { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--warn); }
 .tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tab-icon { flex: none; }
 .tabs [aria-selected="true"] .tab-icon { color: var(--accent); }
@@ -48,6 +57,9 @@
 .pick-grid .pick-row { flex: none; border-color: var(--line-strong); background: var(--panel); }
 .pick-grid .pick-row[aria-selected="true"] { background: var(--user); }
 .pick-none { margin: .3rem .45rem; }
+
+/* « ‹ Chat » (narrow window) on one line beside the row. */
+#panel-back { flex: none; white-space: nowrap; }
 
 @media (max-width: 820px) {
   .panel-head .steps.only-narrow { display: inline-flex; }

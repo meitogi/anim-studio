@@ -123,8 +123,25 @@ export function createShortcuts({ list = SHORTCUTS, storage = null, active = () 
     if (!s || s.fixed || !key) return { ok: false, conflict: null }
     const other = holder(key, id)
     if (other) return { ok: false, conflict: other }
-    if (key === s.key) delete own[id]
+    put(id, key)
+    save()
+    return { ok: true }
+  }
+
+  const put = (id, key) => {
+    if (key === byId[id].key) delete own[id]
     else own[id] = key
+  }
+
+  /** `key` to `id`, and the key `id` had to the action holding `key` ; refused (with it) when that one is fixed. */
+  function swap(id, key) {
+    const s = byId[id]
+    const other = holder(key, id)
+    if (!s || s.fixed || !key) return { ok: false, conflict: null }
+    if (!other) return assign(id, key)
+    if (other.fixed) return { ok: false, conflict: other }
+    put(other.id, keyFor(id))
+    put(id, key)
     save()
     return { ok: true }
   }
@@ -161,7 +178,7 @@ export function createShortcuts({ list = SHORTCUTS, storage = null, active = () 
     return true
   }
 
-  return { rows, keyFor, assign, reset, resetAll, on, dispatch, holder }
+  return { rows, keyFor, assign, swap, reset, resetAll, on, dispatch, holder }
 }
 
 // ── page ─────────────────────────────────────────────────────────────────

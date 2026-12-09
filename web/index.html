@@ -220,6 +220,8 @@
               <iframe id="preview-frame" title="Aperçu" sandbox="allow-scripts allow-same-origin"></iframe>
               <p id="preview-empty" class="stage-empty">Choisis une animation dans la galerie.</p>
             </div>
+            <!-- The timeline : drag to any image, as in a video editor's viewer. -->
+            <input id="preview-scrub" class="scrub" type="range" min="0" max="1" step="any" value="0" disabled aria-label="Position dans l'animation" title="Glisse pour aller à une image (← → image par image)">
           </div>
           <div class="export-bar">
             <select id="export-format" aria-label="Format d'export" title="MP4 : H.264, sans transparence (fond noir, ou vert sur le fond Vert). WebM : VP9, garde la transparence.">

@@ -84,6 +84,25 @@ test('assign : a free key is taken and stored ; a held one refused with its hold
 	assert.equal(again.rows().find(s => s.id === 'videos').custom, false)
 })
 
+test('swap : the key goes to the action asking, the one holding it takes its old key ; never a fixed one', () => {
+	const storage = memory()
+	const r = createShortcuts({ storage })
+	assert.deepEqual(r.swap('gallery', 'F'), { ok: true })
+	assert.equal(r.keyFor('gallery'), 'F')
+	assert.equal(r.keyFor('files'), 'G', 'Fichiers takes the key Galerie had')
+	assert.deepEqual(JSON.parse(storage.data['anim-studio.shortcuts']), { gallery: 'F', files: 'G' })
+	// Back : both on their defaults, nothing stored.
+	assert.deepEqual(r.swap('gallery', 'G'), { ok: true })
+	assert.deepEqual(JSON.parse(storage.data['anim-studio.shortcuts']), {})
+	assert.deepEqual(r.swap('gallery', 'Alt+G'), { ok: true }, 'a free key : a plain assign')
+	assert.equal(r.keyFor('files'), 'F')
+	const fixed = r.swap('files', 'Alt+ArrowLeft')
+	assert.equal(fixed.ok, false)
+	assert.equal(fixed.conflict.id, 'back', 'the history keys stay')
+	assert.equal(r.keyFor('back'), 'Alt+ArrowLeft')
+	assert.equal(r.keyFor('files'), 'F')
+})
+
 test('reset : one line back to its default (refused while another holds it), then all', () => {
 	const storage = memory()
 	const r = createShortcuts({ storage })

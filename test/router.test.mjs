@@ -17,6 +17,8 @@ const PREVIEW = 'http://127.0.0.1:26301'
 const S1 = '11111111-1111-4111-8111-111111111111'
 const S2 = '22222222-2222-4222-8222-222222222222'
 const ANIMS = Array.from({ length: 120 }, (_, i) => ({ name: `a-${i + 1}`, mtime: 1_765_000_000_000 - i * 1000 }))
+// One animation titles itself (its <title>) : its tab reads that.
+ANIMS[6].title = 'Nitrites — S01 Titre'
 const PAGES = [{ name: 'notes', title: 'Carnet de notes', mtime: 1 }]
 const TREE = {
 	work: {
@@ -89,6 +91,7 @@ function studio(path = '/', { state, narrow = false } = {}) {
 	})
 	w.matchMedia = () => ({ matches: narrow })
 	w.formatLabel = () => ''
+	w.titleOf = name => name
 	const sent = []
 	w.WebSocket = class {
 		static OPEN = 1
@@ -111,7 +114,7 @@ function studio(path = '/', { state, narrow = false } = {}) {
 	w.pages = w.eval(module('pages.js', 'currentPage, openPage, refresh, titleOf'))
 	w.currentPage = w.pages.currentPage
 	Object.assign(w, w.eval(module('layout.js', 'openPanel, closePanel, openAnimation, openPage, openVideos, videosTopic, isWide, setWide, showKind, showPanel, openKind')))
-	Object.assign(w, w.eval(module('gallery.js', 'selectCard')))
+	Object.assign(w, w.eval(module('gallery.js', 'selectCard, titleOf')))
 	if (state) w.history.replaceState(state, '')
 	const router = w.eval(module('router.js', 'parse, format'))
 	const $ = id => w.document.getElementById(id)
@@ -441,4 +444,20 @@ test('steps : Back reopens a closed tab at its place ; a closed terminal is skip
 	await until('passed the terminal', () => at() === '/animation/a-5' && w.history.state.n === 2)
 	await tick()
 	assert.deepEqual(kinds(), ['gallery', 'animation'], 'the terminal is not reopened')
+})
+
+test('an animation tab reads as its <title> (the folder in its tooltip), the folder name when it has none ; a tab opened before the list came gets it', async () => {
+	const { w } = studio()
+	const tab = key => w.document.querySelector(`.tab-item[data-kind="animation"][data-key="${key}"]`)
+	// Before the list : the folder name, then the title once it comes.
+	w.openAnimation('a-7')
+	assert.equal(tab('a-7').querySelector('.tab-label').textContent, 'a-7')
+	for (let i = 0; i < 10; i++) await tick()
+	assert.equal(tab('a-7').querySelector('.tab-label').textContent, 'Nitrites — S01 Titre')
+	assert.equal(tab('a-7').querySelector('[role="tab"]').title, 'Nitrites — S01 Titre — animations/a-7/')
+	w.openAnimation('a-8')
+	assert.equal(tab('a-8').querySelector('.tab-label').textContent, 'a-8', 'no <title> : the folder name')
+	assert.equal(tab('a-8').querySelector('[role="tab"]').title, 'a-8')
+	for (let i = 0; i < 10; i++) await tick()
+	assert.equal(w.location.pathname, '/animation/a-8', 'the URL keeps the folder')
 })

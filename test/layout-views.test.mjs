@@ -46,6 +46,7 @@ function studio({ narrow = false, stored = {} } = {}) {
 	w.PREVIEW = PREVIEW
 	w.matchMedia = () => ({ matches: narrow })
 	w.formatLabel = () => ''
+	w.titleOf = name => name
 	w.WebSocket = class {
 		static OPEN = 1
 		readyState = 0
@@ -222,7 +223,7 @@ test('folded rail : only « › » and « + », no session list', async () => {
 	assert.equal(shown('#session-list'), true, 'back as it was before the panel')
 })
 
-test('every tab has a × reachable by Tab ; closing the active one shows its right neighbour, else its left ; the last closes the panel ; middle-click too', async () => {
+test('every tab has a × (out of the Tab order : Suppr closes the focused tab) ; closing the active one shows its right neighbour, else its left ; the last closes the panel ; middle-click too', async () => {
 	const { w, layout, $ } = studio()
 	const items = () => [...w.document.querySelectorAll('.tabs .tab-item')]
 	const kinds = () => items().map(i => i.dataset.kind)
@@ -236,7 +237,7 @@ test('every tab has a × reachable by Tab ; closing the active one shows its rig
 	for (const [i] of items().entries()) {
 		const x = closeOf(i)
 		assert.equal(x.tagName, 'BUTTON')
-		assert.equal(x.tabIndex, 0, 'in the Tab order')
+		assert.equal(x.tabIndex, -1, 'the row is one Tab stop : Suppr on a tab closes it')
 		assert.match(x.getAttribute('aria-label'), /^Fermer l'onglet /)
 	}
 	assert.equal(closeOf(3).title, 'Fermer (arrête ce terminal)', 'a terminal says its × stops it')
@@ -270,6 +271,59 @@ test('every tab has a × reachable by Tab ; closing the active one shows its rig
 	$('menu').querySelector('[data-open="gallery"]').click()
 	assert.equal($('side-panel').hidden, false)
 	assert.deepEqual(kinds(), ['gallery'])
+})
+
+test('keyboard in the tab row : one Tab stop (the tab shown), ← → Début Fin move along, Entrée shows, Suppr closes', async () => {
+	const { w, layout, $ } = studio()
+	for (const v of ['files', 'videos', 'terminal']) layout.openPanel(v)
+	const tabsEls = () => [...w.document.querySelectorAll('.tabs [role="tab"]')]
+	const labels = () => tabsEls().map(b => b.querySelector('.tab-label').textContent)
+	const stops = () => tabsEls().filter(b => b.tabIndex === 0).map(b => b.querySelector('.tab-label').textContent)
+	assert.deepEqual(labels(), ['Galerie', 'work', 'Vidéos', 'Terminal'])
+	assert.deepEqual(stops(), ['Terminal'], 'only the tab shown is in the Tab order')
+	const key = (k, target = w.document.activeElement) => target.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }))
+	tabsEls()[3].focus()
+	key('ArrowRight')
+	assert.equal(w.document.activeElement.querySelector('.tab-label').textContent, 'Galerie', '→ past the last : the first')
+	assert.deepEqual(stops(), ['Galerie'], 'the focused tab is the Tab stop')
+	assert.equal(w.document.querySelector('.tabs [aria-selected="true"] .tab-label').textContent, 'Terminal', 'moving the focus shows nothing yet')
+	key('End')
+	assert.equal(w.document.activeElement.querySelector('.tab-label').textContent, 'Terminal')
+	key('ArrowLeft')
+	key('ArrowLeft')
+	assert.equal(w.document.activeElement.querySelector('.tab-label').textContent, 'work')
+	w.document.activeElement.click()
+	assert.equal(w.document.querySelector('.tabs [aria-selected="true"] .tab-label').textContent, 'work', 'Entrée / Espace : the browser\'s click shows it')
+	key('Home')
+	assert.equal(w.document.activeElement.querySelector('.tab-label').textContent, 'Galerie')
+	key('Delete')
+	await tick()
+	assert.deepEqual(labels(), ['work', 'Vidéos', 'Terminal'], 'Suppr closes the focused tab')
+	assert.equal(w.document.activeElement.querySelector('.tab-label')?.textContent, 'work', 'the focus on the tab shown')
+	assert.equal($('side-panel').hidden, false)
+	// Alt+← stays Back's : the row leaves it alone.
+	const alt = new w.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true })
+	w.document.activeElement.dispatchEvent(alt)
+	assert.equal(alt.defaultPrevented, false)
+})
+
+test('tab row cut : the cut edge says so (tabs.css fades it), none when everything shows', () => {
+	const { w, layout } = studio()
+	for (const v of ['files', 'videos']) layout.openPanel(v)
+	const row = w.document.querySelector('.panel-head .tabs')
+	const size = (scrollLeft, clientWidth, scrollWidth) => {
+		Object.defineProperty(row, 'scrollLeft', { configurable: true, get: () => scrollLeft })
+		Object.defineProperty(row, 'clientWidth', { configurable: true, get: () => clientWidth })
+		Object.defineProperty(row, 'scrollWidth', { configurable: true, get: () => scrollWidth })
+		row.dispatchEvent(new w.Event('scroll'))
+		return row.dataset.cut
+	}
+	assert.equal(size(0, 400, 400), '', 'all in sight')
+	assert.equal(size(0, 400, 900), 'end', 'more at the right')
+	assert.equal(size(200, 400, 900), 'start end', 'scrolled into the middle')
+	assert.equal(size(500, 400, 900), 'start', 'at the right end')
+	const css = readFileSync(new URL('tabs.css', web), 'utf8')
+	for (const cut of ['end', 'start', 'start end']) assert.match(css, new RegExp(`\\.tabs\\[data-cut="${cut}"\\] \\{ mask-image`), `a fade for « ${cut} »`)
 })
 
 test('« + » : the search field focused ; animations recent first then pages, the open ones marked ; ↑ ↓ Enter opens ; Escape closes ; then a new tab of each view', async () => {
