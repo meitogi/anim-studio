@@ -415,8 +415,9 @@ const on = {
       refreshSessions()
     }
     for (const p of m.pending) on[p.type]?.(p)
-    // A reload loses the chat on screen : fetch the history back when idle.
-    if (!hadState && m.sessionId && !m.busy && !messages.children.length) send({ type: 'resume', sessionId: m.sessionId })
+    // A reload loses the chat on screen : fetch the history back when idle —
+    // unless router.js resumes the session named in the URL instead (it cancels this event).
+    if (!hadState && !m.busy && !messages.children.length && document.dispatchEvent(new CustomEvent('anim:reload-session', { detail: m.sessionId, cancelable: true })) && m.sessionId) send({ type: 'resume', sessionId: m.sessionId })
     if (!hadState && m.busy) system('Une réponse est en cours…')
     hadState = true
   },

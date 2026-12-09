@@ -40,6 +40,8 @@ const PAGE_HEADERS = {
 const FILES = {}
 for (const name of readdirSync(WEB)) FILES[`/${name}`] = name
 FILES['/'] = 'index.html'
+// The page's own places (web/router.js) : each is the page, which restores it.
+const PLACES = /^\/(?:galerie|pages|terminal|videos(?:\/[^/]+)?|(?:animation|page|session)\/[^/]+|(?:fichiers|editeur)(?:\/.*)?|animation)\/?$/
 
 // ── /work bootstrap ─────────────────────────────────────────────────────
 
@@ -324,7 +326,7 @@ export function createServer({ tokens, chat, sessions, work = WORK, libraries = 
 		// Static : Host check only (DNS rebinding) ; no Origin on navigation.
 		if (!hostAllowed(req)) return json(res, 403, { error: 'host refused' })
 		if (terminal.serve(req, res, path)) return
-		const file = FILES[path]
+		const file = FILES[path] || (PLACES.test(path) ? 'index.html' : undefined)
 		if (!file || req.method !== 'GET') return json(res, 404, { error: 'not found' })
 		res.writeHead(200, { ...PAGE_HEADERS, 'content-security-policy': pageCsp(PAGE_HEADERS['content-security-policy'], req.headers.host), 'content-type': TYPES[extname(file)] || 'application/octet-stream' })
 		res.end(readFileSync(join(WEB, file)))
