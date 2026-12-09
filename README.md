@@ -234,6 +234,17 @@ What it does **not** protect against :
   container as its server (not as Claude's commands) can read it — for
   example with `docker exec` on your computer.
 
+### If you think your token leaked
+
+A `claude setup-token` token is valid for one year and lets whoever holds it
+use Claude Code on your subscription (your usage limits), not read your
+claude.ai conversations. Anthropic offers no way to revoke one token on its
+own (2026-12) : on claude.ai, Settings › Account › « Log out of all
+sessions » cuts every session and every setup-token token at once ; then
+generate a new token and paste it in the page. Keep one token for the studio
+only, generated when you paste it, never saved elsewhere, and watch your
+usage on claude.ai for consumption you do not recognise.
+
 ## Limits
 
 - **One chat session at a time.** Two browser tabs on the studio show the

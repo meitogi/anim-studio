@@ -253,6 +253,18 @@ Ce contre quoi il **ne** protège **pas** :
   conteneur `app` en tant que serveur (pas en tant que commande de Claude)
   peut le lire — par exemple avec `docker exec` sur ton ordinateur.
 
+### Si tu penses que ton token a fui
+
+Un token `claude setup-token` vaut un an et permet à qui le détient
+d'utiliser Claude Code sur ton abonnement (tes limites d'usage), pas de lire
+tes conversations claude.ai. Anthropic ne propose aucun moyen de révoquer un
+seul token (décembre 2026) : sur claude.ai, Paramètres › Compte › « Se
+déconnecter de toutes les sessions » coupe toutes les sessions et tous les
+tokens setup-token à la fois ; génère ensuite un nouveau token et colle-le
+dans la page. Garde un token pour le studio seulement, généré au moment de le
+coller, jamais enregistré ailleurs, et surveille ton usage sur claude.ai :
+une consommation que tu ne reconnais pas est le signe d'une fuite.
+
 ## Limites
 
 - **Une seule session de chat à la fois.** Deux onglets du navigateur
