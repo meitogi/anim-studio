@@ -226,3 +226,15 @@ test('seek lets a GSAP timeline run its onUpdate (GSAP suppresses events unless 
 	await handleMessage({ type: 'anim:play', t: 2 }, ctx)
 	assert.equal(drawnAt, 2)
 })
+
+test('poster : the thumbnail\'s second, kept when declared, clamped to the duration, absent otherwise', async () => {
+	assert.equal(describe({ duration: 4, poster: 1.5 }).poster, 1.5)
+	assert.equal(describe({ duration: 4, poster: 0 }).poster, 0)
+	assert.equal(describe({ duration: 4, poster: 9 }).poster, 4, 'never past the end')
+	for (const poster of [undefined, -1, '2', Number.NaN]) assert.equal('poster' in describe({ duration: 4, poster }), false, `${poster} is no poster`)
+	// Through a build : anim:info carries it.
+	const ctx = { options: { build: () => gsapLike(3, []), poster: 2 }, params: {}, playing: true, t: 0 }
+	await applyValues(ctx, {})
+	assert.equal(ctx.info.poster, 2)
+	assert.equal((await handleMessage({ type: 'anim:info' }, ctx)).poster, 2)
+})

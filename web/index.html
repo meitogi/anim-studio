@@ -142,14 +142,16 @@
           <div class="gallery-head">
             <span id="gallery-count" class="muted small"></span>
             <label class="only-project" data-view="gallery" hidden><input type="checkbox"> Uniquement du projet en cours</label>
+            <select id="gallery-sort" class="gallery-sort" aria-label="Trier les animations" title="Trier les animations"><option value="recent">Récentes</option><option value="name">Nom</option></select>
             <span class="spacer"></span>
-            <span class="muted small hint">ou glisse des fichiers ici</span>
-            <label class="button" title="Envoie des fichiers dans work/uploads">+ Ajouter des fichiers<input id="gallery-pick" type="file" multiple hidden></label>
+            <span class="gallery-add"><span class="muted small hint">ou glisse des fichiers ici</span>
+            <label class="button" title="Envoie des fichiers dans work/uploads">+ Ajouter des fichiers<input id="gallery-pick" type="file" multiple hidden></label></span>
             <button id="gallery-refresh" type="button">Actualiser</button>
           </div>
           <p id="gallery-msg" class="gallery-msg" hidden></p>
           <p id="gallery-empty" class="placeholder" hidden>Les animations créées par Claude apparaîtront ici.</p>
           <ul id="gallery-list" class="gallery-list"></ul>
+          <button id="gallery-more" class="more-items" type="button" hidden>Afficher plus</button>
         </section>
         <section data-panel="files" class="files" hidden>
           <div class="files-bar">
@@ -171,6 +173,7 @@
             <select id="preview-select" aria-label="Animation"></select>
             <button id="preview-replay" type="button">Rejouer</button>
             <button id="preview-full" type="button">Plein écran</button>
+            <button id="preview-asvideo" type="button" aria-pressed="false" title="Joue l'animation comme la vidéo exportée : image par image, au nombre d'images par seconde choisi sous l'aperçu, avec son flou de mouvement. Avec le flou, la lecture est plus lente que la vidéo (chaque image est calculée).">Comme la vidéo</button>
             <span id="preview-time" class="time muted small">–</span>
             <span class="spacer"></span>
             <span class="seg" role="group" aria-label="Fond">
@@ -206,6 +209,12 @@
               <option value="30">30 i/s</option>
               <option value="50">50 i/s</option>
               <option value="60">60 i/s</option>
+            </select>
+            <select id="export-blur" aria-label="Flou de mouvement" title="Flou de mouvement : chaque image de la vidéo est la moyenne de 4 (léger), 8 (fort) ou 32 (film) instants pris pendant la moitié de l'intervalle entre deux images — un obturateur à 180°, comme une caméra de cinéma. L'export prend environ 4, 8 ou 32 fois plus de temps ; « film » efface les copies visibles des mouvements rapides.">
+              <option value="">Sans flou de mouvement</option>
+              <option value="4">Flou de mouvement léger</option>
+              <option value="8">Flou de mouvement fort</option>
+              <option value="32">Flou de mouvement film (lent)</option>
             </select>
             <span class="split">
               <button id="export-start" type="button" class="primary" title="Ajoute la vidéo aux exports (en haut à droite) : elle est encodée puis enregistrée dans /work/exports/">Exporter</button>

@@ -10,3 +10,8 @@
 .page-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabs .page-tab .tab-close { width: 1.4rem; min-height: 0; height: 1.4rem; padding: 0; display: inline-grid; place-items: center; font-size: 14px; }
 .tabs .page-tab .tab-close:hover { background: var(--hover); }
+/* « Afficher plus » (gallery.js's pager) : the panel scrolls, the button follows the list. */
+[data-panel="pages"] { overflow-y: auto; }
+[data-panel="pages"] > .pages-list { overflow-y: visible; flex: none; }
+.pages-list > .beyond { display: none; }
+[data-panel="pages"] > .more-items { align-self: center; margin: 0 .75rem .8rem; }

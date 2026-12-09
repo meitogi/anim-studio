@@ -99,6 +99,7 @@ register({ params, build, duration, fps, width, height, background })
   for 9:16, 1080×1080 for 1:1) ;
 - `background` : `'transparent'` by default, so the animation can sit as a
   layer over their footage ; a full-screen sequence may set a colour.
+- `poster` : optional, the second whose frame is the Galerie's thumbnail (40 % of the duration when left out).
 
 **Settings : as many as make sense.** Every animation uses
 `register({ params, build })` and exposes everything the person may want
@@ -150,8 +151,8 @@ yourself, but your timeline must survive them :
   when `build` throws ;
 - the runtime also sends `{ type: 'anim:ready', …info }` once built and
   `{ type: 'anim:time', t }` about ten times a second while playing ;
-- a page URL ending in `?thumb` (the gallery's thumbnails) pauses the
-  animation at mid-duration : the middle frame should already say what the
+- a page URL ending in `?thumb` pauses the animation at its `poster` frame
+  (the Galerie's thumbnail) : that frame should already say what the
   animation is about.
 
 `/work/anim-runtime.js` is replaced by anim-studio when its image has a
