@@ -176,10 +176,10 @@ function buildPanel() {
 
   const token = el('section', 'launch-token')
   token.append(
-    el('h3', '', 'Recoller le token après une mise à jour'),
+    el('h3', '', 'Le token après une mise à jour'),
     el('p', 'muted', 'Le token n\'est gardé qu\'en mémoire : après une mise à jour ou un redémarrage, colle-le à nouveau.'),
   )
-  const paste = el('button', 'primary', 'Recoller le token')
+  const paste = el('button', 'primary', 'Coller ou changer le token')
   paste.type = 'button'
   paste.addEventListener('click', () => {
     dialog.close()
