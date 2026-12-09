@@ -61,6 +61,12 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
 .panel-close, .panel-wide { border-color: transparent; background: transparent; color: var(--muted); font-size: 16px; }
 .panel-wide { width: var(--ctl-h); padding: 0; display: inline-grid; place-items: center; }
 .panel-wide:hover, .panel-close:hover { color: var(--fg); }
+/* « ‹ » (one panel step back) and « Ouvrir dans un nouvel onglet » (router.js). */
+.panel-step { width: var(--ctl-h); height: var(--ctl-h); padding: 0; display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: var(--radius-ctl); background: transparent; color: var(--muted); font-size: 16px; }
+.panel-step:hover:not(:disabled) { color: var(--fg); background: var(--hover); }
+.panel-step:disabled { opacity: .35; cursor: default; background: transparent; }
+/* The card opened last : Back comes back to it. */
+.anim-card.selected { outline: 2px solid var(--accent); outline-offset: -1px; }
 .panel-wide .to-beside, .app[data-panel="wide"] .panel-wide .to-wide { display: none; }
 .app[data-panel="wide"] .panel-wide .to-beside { display: block; }
 /* « En grand » : the panel over the whole width, the header stays. */

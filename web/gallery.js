@@ -86,8 +86,12 @@ function card(a) {
   credits.hidden = !a.credits
   const open = el('button', '', 'Ouvrir')
   open.type = 'button'
-  open.addEventListener('click', () => openAnimation(a.name))
-  thumb.addEventListener('click', () => openAnimation(a.name))
+  const pick = () => {
+    selectCard(a.name)
+    openAnimation(a.name)
+  }
+  open.addEventListener('click', pick)
+  thumb.addEventListener('click', pick)
   const del = el('button', 'delete')
   del.type = 'button'
   del.title = `Supprimer ${a.name}`
@@ -225,6 +229,23 @@ export function pager(list, more, onPage) {
   new MutationObserver(update).observe(list, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] })
   update()
   return { update }
+}
+
+/**
+ * Marks the card of `name` as the one opened last : Back (router.js) comes
+ * back to it, « Afficher plus » clicked until it shows. Its <li>, null when
+ * there is no such card.
+ */
+export function selectCard(name) {
+  let li = null
+  for (const item of list.children) {
+    const on = item.dataset.name === name
+    item.classList.toggle('selected', on)
+    if (on) li = item
+  }
+  const more = $('gallery-more')
+  while (li?.classList.contains('beyond') && !more.hidden) more.click()
+  return li
 }
 
 const plural = n => `${n} animation${n > 1 ? 's' : ''}`

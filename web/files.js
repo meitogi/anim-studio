@@ -116,6 +116,15 @@ const showHidden = $('files-hidden')
 /** At the top of « Claude » : the two entries meant for the person, first, with what they are. */
 const PINNED = { 'CLAUDE.md': 'tes consignes', memory: 'sa mémoire' }
 
+// Where Fichiers stands, for the URL (router.js) : the folder or the file the
+// person opened last ; { root: 'work' | 'claude', path, kind: 'dir' | 'file' }.
+let place = { root: 'work', path: '', kind: 'dir' }
+export const filesPlace = () => place
+function setPlace(root, path, kind) {
+  place = { root, path, kind }
+  document.dispatchEvent(new Event('anim:moved'))
+}
+
 /** Hidden in « Mes fichiers » unless « Afficher les fichiers cachés » : dot entries, and the sandbox's stubs at the top. */
 export const hiddenEntry = (dir, name) => name[0] === '.' || (dir === '' && STUBS[name] === true)
 
@@ -132,14 +141,17 @@ function crumbs(root) {
   const link = (label, dir) => {
     const b = el('button', 'crumb', label)
     b.type = 'button'
-    b.addEventListener('click', () => openDir(dir, root))
+    b.addEventListener('click', () => {
+      setPlace(root.name, dir, 'dir')
+      openDir(dir, root)
+    })
     return b
   }
   nav.append(link(root.name, ''))
   for (let i = 0; i < parts.length; i++) nav.append(el('span', 'sep', '/'), link(parts[i], parts.slice(0, i + 1).join('/')))
 }
 
-/** Lists `dir` of `root` (« Mes fichiers » by default). */
+/** Lists `dir` of `root` (« Mes fichiers » by default) ; its entries, undefined when it cannot be read. */
 async function openDir(dir, root = work) {
   let body
   try {
@@ -180,7 +192,11 @@ async function openDir(dir, root = work) {
     main.type = 'button'
     main.append(el('span', 'icon', kind === 'dir' ? '▸' : ''), el('span', 'label', name))
     if (inClaude && cwd === '' && PINNED[name]) main.append(el('span', 'pinned muted small', PINNED[name]))
-    main.addEventListener('click', () => (kind === 'dir' ? openDir(path, root) : preview(path, entry, root.name)))
+    main.addEventListener('click', () => {
+      if (kind !== 'dir') return preview(path, entry, root.name)
+      setPlace(root.name, path, 'dir')
+      openDir(path, root)
+    })
     li.append(main, el('span', 'size', kind === 'file' ? humanSize(entry.size) : ''), el('span', 'when', whenFr(entry.mtime)))
     if (kind === 'file') {
       const dl = el('a', 'download', 'Télécharger')
@@ -209,6 +225,7 @@ async function openDir(dir, root = work) {
     list.append(li)
   }
   if (!shown) list.append(el('li', 'empty', inClaude ? 'Dossier vide.' : body.entries.length ? 'Rien d\'autre que des fichiers cachés ici.' : 'Dossier vide. Glisse des fichiers ici pour les envoyer.'))
+  return body.entries
 }
 
 async function remove(path, kind, root = work) {
@@ -224,6 +241,7 @@ async function preview(path, entry, root = 'work') {
   const box = $('files-preview')
   if (filesEditor && !(await leaveEditor(filesEditor))) return
   filesEditor = null
+  setPlace(root, path, 'file')
   box.replaceChildren()
   const name = entry.name
   if (EDIT_EXT.test(name) && entry.size <= TEXT_MAX) {
@@ -624,10 +642,35 @@ document.addEventListener('anim:mention', e => {
 document.addEventListener('anim:files', async e => {
   const { path, kind, size } = e.detail
   const slash = path.lastIndexOf('/')
+  // Set before the panel moves : the URL gets this place, not the folder shown before.
+  place = { root: 'work', path: path.replace(/\/+$/, ''), kind: kind === 'dir' ? 'dir' : 'file' }
   openPanel('files')
   await openDir(kind === 'dir' ? path : slash < 0 ? '' : path.slice(0, slash))
   if (kind === 'file') preview(path, { name: path.slice(slash + 1), size })
 })
+
+/** Fichiers at `to` (router.js : Back, a reload, a link) : that folder, or that file shown beside its folder. */
+export async function showPlace(to) {
+  const root = ROOTS[to.root] || work
+  const path = to.path || ''
+  const file = to.kind === 'file'
+  const slash = path.lastIndexOf('/')
+  const dir = file ? (slash < 0 ? '' : path.slice(0, slash)) : path
+  place = { root: root.name, path, kind: file ? 'file' : 'dir' }
+  // The tab's own refresh (and « Claude » unfolding) list root.cwd : the same folder.
+  root.cwd = dir
+  if (root === ROOTS.claude) $('root-claude').open = true
+  openPanel('files')
+  const entries = await openDir(dir, root)
+  const name = path.slice(slash + 1)
+  const entry = file && entries?.find(e => e.name === name)
+  if (entry) await preview(path, entry, root.name)
+  // Gone since : its folder is the place.
+  else if (file) place = { root: root.name, path: dir, kind: 'dir' }
+}
+
+/** The file open in the editor view, for the URL (router.js) ; null when none. */
+export const editorPlace = () => (viewEditor ? { root: viewEditor.root, path: viewEditor.path } : null)
 
 /** Asks for the @mention of `path` in the composer (anim:mention). */
 export const mention = path => document.dispatchEvent(new CustomEvent('anim:mention', { detail: { path } }))
