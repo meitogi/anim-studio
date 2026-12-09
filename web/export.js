@@ -139,11 +139,13 @@ async function add(toDisk) {
   if (!name) return (status.textContent = 'Choisis d\'abord une animation.')
   if (!info) return (status.textContent = 'L\'animation n\'est pas encore prête (elle doit appeler register() de /anim-runtime.js).')
   const format = $('export-format').value
-  const why = await unsupported(format, info)
+  // The video's frame rate : the animation's own, or one picked here (each frame is computed at its time, not repeated).
+  const fps = Number($('export-fps').value) || info.fps
+  const why = await unsupported(format, { ...info, fps })
   if (why) return (status.textContent = why)
   // MP4 has no transparency : transparent pixels go on black, or on green when that is the preview's background.
   const fill = format === 'mp4' ? (background === 'green' ? preview.CHROMA_GREEN : '#000') : null
-  document.dispatchEvent(new CustomEvent('anim:export', { detail: { name, format, values: { ...values }, fill, toDisk } }))
+  document.dispatchEvent(new CustomEvent('anim:export', { detail: { name, format, fps, values: { ...values }, fill, toDisk } }))
   status.textContent = `${fileName(name, format)} ajouté aux exports : tu peux continuer pendant l'encodage.`
   $('export-queue').hidden = false
 }

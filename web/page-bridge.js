@@ -138,7 +138,9 @@ const FNS = {
     const values = options.values ?? (await savedValues(page, anim))
     const fill = options.fill ?? (format === 'mp4' ? '#000' : null)
     if (fill !== null && !/^#(?:[0-9a-f]{3}){1,2}$/i.test(fill)) throw new Refused('fill : une couleur #rrggbb')
-    const job = addExport({ name: anim, format, values, fill, toDisk: options.toDisk === true })
+    const fps = options.fps === undefined ? undefined : Number(options.fps)
+    if (fps !== undefined && ![24, 25, 30, 50, 60].includes(fps)) throw new Refused('fps : 24, 25, 30, 50 ou 60')
+    const job = addExport({ name: anim, format, ...(fps ? { fps } : {}), values, fill, toDisk: options.toDisk === true })
     ;(jobs[page] ||= {})[job.id] = job
     return jobState(job)
   },

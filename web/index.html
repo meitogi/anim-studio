@@ -191,6 +191,14 @@
               <option value="mp4">MP4 (H.264)</option>
               <option value="webm">WebM (VP9 + transparence)</option>
             </select>
+            <select id="export-fps" aria-label="Images par seconde de la vidéo" title="Images par seconde de la vidéo : celles de l'animation, ou plus (l'animation est recalculée à chaque image, pas étirée)">
+              <option value="">i/s de l'animation</option>
+              <option value="24">24 i/s</option>
+              <option value="25">25 i/s</option>
+              <option value="30">30 i/s</option>
+              <option value="50">50 i/s</option>
+              <option value="60">60 i/s</option>
+            </select>
             <span class="split">
               <button id="export-start" type="button" class="primary" title="Ajoute la vidéo aux exports (en haut à droite) : elle est encodée puis enregistrée dans /work/exports/">Exporter</button>
               <button id="export-more" type="button" class="primary more" aria-haspopup="menu" aria-expanded="false" aria-controls="export-menu" aria-label="Autres façons d'exporter" title="Autres façons d'exporter"><svg viewBox="0 0 10 6" width="10" height="6" aria-hidden="true"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

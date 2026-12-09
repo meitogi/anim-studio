@@ -29,7 +29,7 @@ function hasKeys(o) {
   return false
 }
 
-/** Adds a job : { name, format, values, fill, toDisk }. */
+/** Adds a job : { name, format, fps (optional : the animation's when absent), values, fill, toDisk }. */
 export function add(spec) {
   const job = { ...spec, id: ++seq, file: fileName(spec.name, spec.format), state: 'waiting', progress: 0, text: '', href: '', controller: new AbortController() }
   jobs.push(job)
@@ -137,7 +137,7 @@ async function encodeJob(job, onProgress) {
       frame.contentWindow.postMessage({ type: 'anim:params', values: job.values }, PREVIEW)
       m = await applied
     }
-    const info = { duration: m.duration, fps: m.fps, width: m.width, height: m.height }
+    const info = { duration: m.duration, fps: job.fps || m.fps, width: m.width, height: m.height }
     const win = frame.contentWindow
     const out = await encode({ format: job.format, info, fill: job.fill, frame: t => frameAt(t, win), onProgress, signal })
     return { ...out, info }
@@ -182,7 +182,7 @@ function row(job) {
   const li = el('li', 'export-job')
   const head = el('div', 'export-job-head')
   const state = el('span', 'export-job-state small')
-  head.append(el('span', 'export-job-name', job.name), el('span', 'export-job-format small', LABEL[job.format] + (job.toDisk ? ' · à télécharger' : '')), state)
+  head.append(el('span', 'export-job-name', job.name), el('span', 'export-job-format small', LABEL[job.format] + (job.fps ? ` · ${job.fps} i/s` : '') + (job.toDisk ? ' · à télécharger' : '')), state)
   const progress = el('progress')
   progress.max = 1
   const text = el('div', 'export-job-text small')
