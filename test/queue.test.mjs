@@ -114,7 +114,7 @@ test('export bar : « Exporter » hands the job to the queue at once, with the v
 test('export bar : « Flou de mouvement » says what it costs and goes with the job', async () => {
 	const p = bar()
 	const blur = p.$('export-blur')
-	assert.deepEqual([...blur.options].map(o => [o.value, o.textContent]), [['', 'Sans flou de mouvement'], ['4', 'Flou de mouvement léger'], ['8', 'Flou de mouvement fort']])
+	assert.deepEqual([...blur.options].map(o => [o.value, o.textContent]), [['', 'Sans flou de mouvement'], ['4', 'Flou de mouvement léger'], ['8', 'Flou de mouvement fort'], ['32', 'Flou de mouvement film (lent)']])
 	assert.match(blur.title, /180°/, 'the tooltip names the shutter')
 	blur.value = '8'
 	blur.dispatchEvent(new p.w.Event('change'))

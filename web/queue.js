@@ -29,7 +29,7 @@ function hasKeys(o) {
   return false
 }
 
-/** Adds a job : { name, format, fps (optional : the animation's when absent), blur (4 or 8 sub-frames, 0 = none), values, fill, toDisk }. */
+/** Adds a job : { name, format, fps (optional : the animation's when absent), blur (4, 8 or 32 sub-frames, 0 = none), values, fill, toDisk }. */
 export function add(spec) {
   const job = { ...spec, id: ++seq, file: fileName(spec.name, spec.format), state: 'waiting', progress: 0, text: '', href: '', controller: new AbortController() }
   jobs.push(job)

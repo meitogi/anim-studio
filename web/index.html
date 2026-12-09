@@ -206,10 +206,11 @@
               <option value="50">50 i/s</option>
               <option value="60">60 i/s</option>
             </select>
-            <select id="export-blur" aria-label="Flou de mouvement" title="Flou de mouvement : chaque image de la vidéo est la moyenne de 4 (léger) ou 8 (fort) instants pris pendant la moitié de l'intervalle entre deux images — un obturateur à 180°, comme une caméra de cinéma. L'export prend environ 4 ou 8 fois plus de temps.">
+            <select id="export-blur" aria-label="Flou de mouvement" title="Flou de mouvement : chaque image de la vidéo est la moyenne de 4 (léger), 8 (fort) ou 32 (film) instants pris pendant la moitié de l'intervalle entre deux images — un obturateur à 180°, comme une caméra de cinéma. L'export prend environ 4, 8 ou 32 fois plus de temps ; « film » efface les copies visibles des mouvements rapides.">
               <option value="">Sans flou de mouvement</option>
               <option value="4">Flou de mouvement léger</option>
               <option value="8">Flou de mouvement fort</option>
+              <option value="32">Flou de mouvement film (lent)</option>
             </select>
             <span class="split">
               <button id="export-start" type="button" class="primary" title="Ajoute la vidéo aux exports (en haut à droite) : elle est encodée puis enregistrée dans /work/exports/">Exporter</button>
