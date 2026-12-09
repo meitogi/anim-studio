@@ -18,8 +18,9 @@
 //   Animations : listAnimations() → [{ name, mtime, … }] ; openAnimation(nom)
 //     → opens it in Aperçu ; writeParams(nom, values) → its params.json ;
 //     deleteAnimation(nom) ; exportAnimation(nom, { format: 'mp4'|'webm',
-//     values, toDisk, fill }) → the job, queued in « Exports » (values : the
-//     saved settings when left out) ; listExports() → this page's jobs
+//     values, toDisk, fill, fps: 24|25|30|50|60 }) → the job, queued in
+//     « Exports » (values : the saved settings when left out ; fps : the
+//     animation's own when left out) ; listExports() → this page's jobs
 //     [{ id, state, progress, text, … }] ; cancelExport(id) ; listReferences()
 //   Files of /work : writeWork(path, data, { overwrite, mtime }) → text, Blob or
 //     ArrayBuffer, into an existing folder (mtime : a text file's mtime from

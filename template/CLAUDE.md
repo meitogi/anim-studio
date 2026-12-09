@@ -376,7 +376,7 @@ insertInPrompt('Refais la séquence 3')       // into the message box ; the pers
 |---|---|
 | Galerie : list, open in Aperçu, delete | `listAnimations()`, `openAnimation(nom)`, `deleteAnimation(nom)` |
 | Réglages : save the settings | `writeParams(nom, values)` (read them : `readWork('animations/<nom>/params.json', 'json')`) |
-| Exporter (MP4 / WebM), the Exports list, Annuler | `exportAnimation(nom, { format, values, toDisk })`, `listExports()`, `cancelExport(id)` |
+| Exporter (MP4 / WebM), the Exports list, Annuler | `exportAnimation(nom, { format, values, toDisk, fps })` (fps : 24, 25, 30, 50 or 60 ; the animation's own when left out), `listExports()`, `cancelExport(id)` |
 | Aperçu's reference videos | `listReferences()` |
 | Fichiers : list, read, write, upload, delete, download, zip | `listWork`, `readWork`, `writeWork(path, data, { overwrite })`, `uploadWork(file, { dir, name })`, `deleteWork(path)`, `downloadFile(path)`, `downloadFolder(dir)` |
 | « Ajouter au prompt » (@path) | `mention(path)` |
