@@ -12,9 +12,8 @@ const $ = id => document.getElementById(id)
 export const PREVIEW = `${location.protocol}//${location.hostname}:${(Number(location.port) || 80) + 1}`
 export const CHROMA_GREEN = '#00b140'
 
-const first = $('preview-frame')
 // The animation on screen's iframe (it carries the id preview-frame).
-let frame = first
+let frame = $('preview-frame')
 const stage = $('preview-stage')
 const video = $('preview-video')
 const reference = $('preview-reference')
@@ -345,9 +344,9 @@ document.addEventListener('anim:shortcut', e => {
 
 /** The Aperçu of each animation tab not on screen : tab id → what hold() gave. */
 const held = {}
-// The tab on screen, and the tab the page's first iframe belongs to.
+// The tab on screen ; the page's own iframe, while no tab has used it.
 let shownTab = null
-let firstOwner = null
+let blank = frame
 
 const hold = () => ({ frame, current, info, values, params, saved, background, reference: reference.value, aspect, asVideo, paused, shown, restore })
 /** What a tab keeps across a reload or a close. */
@@ -470,14 +469,17 @@ function showTab(tab) {
     }
     return
   }
-  // A tab new to this page : a frame of its own (the page's first one while free).
-  let f = first
-  if (firstOwner !== null) {
+  // A tab new to this page : a frame of its own, new — an iframe sent
+  // elsewhere would add an entry to the browser's history (Back would move
+  // the frame, not the panel). The page's own one while unused.
+  let f = blank
+  blank = null
+  if (!f) {
     f = document.createElement('iframe')
     f.title = 'Aperçu'
-    f.setAttribute('sandbox', first.getAttribute('sandbox'))
-    first.after(f)
-  } else firstOwner = tab.id
+    f.setAttribute('sandbox', 'allow-scripts allow-same-origin')
+    stage.querySelector('#preview-empty').before(f)
+  }
   front(f)
   const r = tab.state || {}
   setAsVideo(!!r.asVideo)
@@ -505,10 +507,7 @@ document.addEventListener('anim:tab-close', e => {
   const h = held[tab.id]
   if (!h) return
   delete held[tab.id]
-  if (h.frame === first) {
-    firstOwner = null
-    first.removeAttribute('src')
-  } else h.frame.remove()
+  h.frame.remove()
   if (frame === h.frame) {
     current = null
     info = null

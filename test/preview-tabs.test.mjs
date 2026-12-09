@@ -107,6 +107,12 @@ test('switching animation tabs : each its frame, kept and paused ; back as it wa
 	p.fire('anim:tab-close', b)
 	assert.equal(fb.isConnected, false)
 	assert.equal(fa.isConnected, true)
+	// The page's own first frame too : removed, never sent elsewhere (that would be a browser history entry).
+	const was = fa.getAttribute('src')
+	p.fire('anim:tab-leave', a)
+	p.fire('anim:tab-close', a)
+	assert.equal(fa.isConnected, false)
+	assert.equal(fa.getAttribute('src'), was)
 })
 
 test('a tab with a saved state (a reload, a reopen) : once ready, its time, play state, look and unsaved Réglages', async () => {

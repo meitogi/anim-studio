@@ -1,9 +1,13 @@
 /* The side panel's tabs (tabs.js) : the row, its « ⌄ » list and « + » picker,
    and ← → (the panel's steps, router.js) in the header. */
 
-/* ← → : first in the header ; in the panel's row on a narrow window. */
+/* ← → : first in the header ; in the panel's row instead on a narrow window. */
 .steps { display: inline-flex; gap: 2px; flex: none; }
 .head-steps { margin-right: .25rem; }
+/* Where ← → go : a tooltip of their own, at once (router.js writes data-tip). */
+.steps { position: relative; }
+.steps button { position: relative; }
+.steps button[data-tip]:hover::after, .steps button[data-tip]:focus-visible::after { content: attr(data-tip); position: absolute; z-index: 45; top: calc(100% + 6px); left: 0; padding: .3rem .6rem; border-radius: var(--radius-ctl); background: var(--fg); color: var(--bg); font-size: var(--fs-small); font-weight: 400; white-space: nowrap; pointer-events: none; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }
 
 /* The row : one tab per opened thing, scrolled sideways when they overflow. */
 .panel-head .tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
@@ -15,7 +19,7 @@
 .tabs [aria-selected="true"] .tab-icon { color: var(--accent); }
 .tab-item:has([aria-selected="true"]) { background: var(--hover); box-shadow: inset 0 -2px 0 var(--accent); }
 .tab-item [role="tab"][aria-selected="true"] { box-shadow: none; background: transparent; }
-.tab-close { width: 1.4rem; min-height: 0; height: 1.4rem; padding: 0; display: inline-grid; place-items: center; flex: none; font-size: 14px; border-color: transparent; background: transparent; color: var(--muted); }
+.tab-close { width: 1.5rem; height: var(--ctl-h); padding: 0; display: inline-grid; place-items: center; flex: none; font-size: 14px; border-color: transparent; background: transparent; color: var(--muted); }
 .tab-close:hover { background: var(--press); color: var(--fg); }
 
 /* « ⌄ » (every tab, « +N » when some are out of sight) and « + » (the picker). */
@@ -47,6 +51,7 @@
 
 @media (max-width: 820px) {
   .panel-head .steps.only-narrow { display: inline-flex; }
-  .head-steps { margin-right: 0; }
+  /* The header has no room for them : the panel's row has them (the sheet covers the header). */
+  .head-steps { display: none; }
   .tab-item [role="tab"] { max-width: 9rem; }
 }

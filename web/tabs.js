@@ -429,11 +429,12 @@ const picker = page && $('tabs-picker')
 const search = page && $('tabs-search')
 const results = page && $('tabs-results')
 
-/** Places `pop` under `button`, inside the window. */
+/** Places `pop` under `button`, its right edge on the button's, inside the window (a narrow one included). */
 function place(pop, button) {
   const r = button.getBoundingClientRect()
   pop.style.top = `${Math.round(r.bottom + 4)}px`
-  pop.style.right = `${Math.max(8, Math.round(innerWidth - r.right))}px`
+  pop.style.right = 'auto'
+  pop.style.left = `${Math.max(8, Math.round(Math.min(r.right, innerWidth - 8) - pop.offsetWidth))}px`
 }
 
 function openPop(pop, button) {
@@ -589,7 +590,12 @@ if (page) {
     { passive: false },
   )
   row.addEventListener('scroll', count, { passive: true })
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(count).observe(row)
+  // A narrower row (the window, the splitter) : the active tab kept in sight.
+  const fit = () => {
+    row.querySelector(`[data-id="${tabs.active()?.id}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    count()
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(row)
 
   $('tabs-all').addEventListener('click', e => {
     if (!listPop.hidden) return closePop(listPop)

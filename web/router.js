@@ -119,9 +119,10 @@ function sync() {
     const n = tabs.target(dir)
     const to = tabs.step(n)
     const label = n < 0 ? `${word} : rien ${dir < 0 ? 'avant' : 'après'}` : to ? `${word} : ${to.title} (${key})` : `${word} (${key})`
+    // Its own tooltip (tabs.css) : under the header's edge, where a title would hide nothing.
     for (const b of buttons) {
       b.disabled = n < 0
-      b.title = label
+      b.dataset.tip = label
       b.setAttribute('aria-label', label)
     }
   }
@@ -309,7 +310,7 @@ function showSteps(button, dir) {
   stepsPop.hidden = false
   const r = button.getBoundingClientRect()
   stepsPop.style.top = `${Math.round(r.bottom + 4)}px`
-  stepsPop.style.left = `${Math.max(8, Math.round(r.left))}px`
+  stepsPop.style.left = `${Math.max(8, Math.min(Math.round(r.left), innerWidth - 8 - stepsPop.offsetWidth))}px`
   stepsPop.style.right = 'auto'
   stepsPop.querySelector('button')?.focus()
 }
