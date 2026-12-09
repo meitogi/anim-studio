@@ -23,10 +23,10 @@
 .tab-close:hover { background: var(--press); color: var(--fg); }
 
 /* « ⌄ » (every tab, « +N » when some are out of sight) and « + » (the picker). */
-.tabs-all { flex: none; display: inline-flex; align-items: center; gap: .15rem; height: var(--ctl-h); padding: 0 .3rem; border-color: var(--line); background: transparent; color: var(--muted); }
+.tabs-all { flex: none; display: inline-flex; align-items: center; gap: .15rem; height: var(--ctl-h); padding: 0 .3rem; border-color: var(--line-strong); background: transparent; color: var(--muted); }
 .tabs-all:hover { color: var(--fg); }
 .tabs-count { color: var(--accent); font-size: var(--fs-small); font-weight: 600; }
-.tabs-add { border-color: var(--line); flex: none; }
+.tabs-add { border-color: var(--line-strong); flex: none; }
 
 /* The popovers : under their button, inside the window. */
 .tabs-pop { position: fixed; z-index: 40; width: min(22rem, calc(100vw - 1rem)); max-height: min(32rem, 75vh); overflow-y: auto; display: grid; align-content: start; gap: .15rem; padding: .4rem; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
