@@ -579,6 +579,17 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			else stopQuery()
 			broadcast(state())
 		},
+		/**
+		 * Sessions `ids` are being deleted : answers the open one's id when it
+		 * runs a turn (it is kept), else null ; the open idle one gives way to
+		 * a new empty session.
+		 */
+		forget(ids) {
+			if (!sessionId || !ids.includes(sessionId)) return null
+			if (busy) return sessionId
+			handlers.new(null, {})
+			return null
+		},
 		/** The token changed : the next message restarts `claude` with it, same session. */
 		tokenChanged() {
 			stopQuery()

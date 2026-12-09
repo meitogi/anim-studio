@@ -112,8 +112,11 @@ function writeTarget(req, path) {
 export async function pageRefusal(req, path, work) {
 	if (path === '/api/token') return 'Une page ne touche pas au token.'
 	if (req.method === 'GET' || req.method === 'HEAD') return ''
+	const q = new URL(req.url || '/', 'http://x').searchParams
 	// Claude's home (Fichiers' « Claude ») : read, never written by a page.
-	if (new URL(req.url || '/', 'http://x').searchParams.get('root') === 'claude') return 'Une page lit le dossier de Claude, elle ne le modifie pas.'
+	if (q.get('root') === 'claude') return 'Une page lit le dossier de Claude, elle ne le modifie pas.'
+	// Sessions live in Claude's home too : deleting them (alone or with a project) is the person's call.
+	if (path.startsWith('/api/sessions/') || (path.startsWith('/api/projects/') && q.has('sessions'))) return 'Une page ne supprime pas de sessions.'
 	const rel = writeTarget(req, path)
 	if (rel === null) return 'Une page ne peut pas faire ça.'
 	if (rel.includes('\0')) return 'Chemin invalide.'

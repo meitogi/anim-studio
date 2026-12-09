@@ -1,8 +1,10 @@
 // Projects in the page : the sessions rail grouped by project (folding per
 // project, remembered ; « Sans projet » last), « + Nouveau projet », each
 // project's « + » (a new session in it), « CLAUDE.md » (Fichiers' editor, in
-// the panel) and its menu (Renommer, Supprimer), each session's « Déplacer
-// vers… », the band above the chat naming the open session's project, the
+// the panel) and its menu (Renommer, Supprimer, with or without its
+// sessions), each session's menu (« Déplacer vers… », Supprimer), the rail's
+// « Sélectionner » (checkboxes, Maj+clic for a range, a box per project, the
+// bar at the bottom deleting them), the band above the chat naming the open session's project, the
 // « Ajouter au projet… » menu of a gallery card, and the « Uniquement du
 // projet en cours » boxes of Galerie, Pages and Vidéos, and their search
 // fields (beside each box ; not remembered across reloads).
@@ -50,8 +52,12 @@ const store = {
 
 const whenFr = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
 
-/** What the rail and the filters know : the last lists fetched, the open session and its project. */
-const state = { sessions: [], projects: [], session: null, project: null }
+/**
+ * What the rail and the filters know : the last lists fetched, the open
+ * session and its project ; in selection mode, the ticked ids ({ id: true })
+ * and the last one clicked (Maj+clic's start).
+ */
+const state = { sessions: [], projects: [], session: null, project: null, selecting: false, selected: {}, anchor: null }
 
 const projectNamed = nom => state.projects.find(p => p.nom === nom) || null
 export const currentProject = () => projectNamed(state.project)
@@ -162,6 +168,10 @@ export function menu(anchor, items) {
   const node = el('div', 'proj-menu')
   node.setAttribute('role', 'menu')
   for (const item of items) {
+    if (item.separator) {
+      node.append(el('hr', 'proj-menu-sep'))
+      continue
+    }
     if (item.heading) {
       node.append(el('div', 'proj-menu-heading', item.heading))
       continue
@@ -191,10 +201,14 @@ document.addEventListener('pointerdown', e => {
   if (openMenu && !openMenu.node.contains(e.target) && !openMenu.anchor.contains(e.target)) closeMenu()
 })
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && openMenu) {
+  if (e.key !== 'Escape') return
+  if (openMenu) {
     const anchor = openMenu.anchor
     closeMenu()
     anchor.focus()
+  } else if (state.selecting && !document.querySelector('dialog[open]')) {
+    setSelecting(false)
+    $('rail-select').focus()
   }
 })
 
@@ -233,12 +247,121 @@ export function editClaudeMd(nom) {
   document.dispatchEvent(new CustomEvent('anim:edit', { detail: { path: `projects/${nom}/CLAUDE.md` } }))
 }
 
-function moveMenu(anchor, s, from) {
+function sessionMenu(anchor, s, from) {
   const items = [{ heading: 'Déplacer vers…' }]
   for (const p of state.projects) items.push({ label: p.title, checked: p.nom === from, action: () => p.nom !== from && moveSession(s.id, p.nom, from) })
   items.push({ label: 'Sans projet', checked: from === null, action: () => from !== null && moveSession(s.id, null, from) })
+  items.push({ separator: true }, { label: 'Supprimer…', action: () => deleteSession(s) })
   menu(anchor, items)
 }
+
+// ── deleting sessions : one, the ticked ones, a project's ─────────────────
+
+const titleOf = s => s.title || 'Sans titre'
+
+/** Sessions `ids` are deleted : out of the rail and the selection. */
+function forgetSessions(ids) {
+  const gone = {}
+  for (const id of ids) gone[id] = true
+  state.sessions = state.sessions.filter(s => !gone[s.id])
+  for (const id of ids) delete state.selected[id]
+  refreshProjects()
+}
+
+/** The refusals of a deletion, one line each. */
+function refusals(refused) {
+  const byId = {}
+  for (const s of state.sessions) byId[s.id] = s
+  return refused.map(r => `« ${byId[r.id] ? titleOf(byId[r.id]) : r.id} » : ${r.reason}`).join('\n')
+}
+
+async function deleteSession(s) {
+  const title = titleOf(s)
+  if (!(await confirmBox(`Supprimer la session « ${title} » ?`, 'Son historique sera effacé, c\'est définitif. Les animations, pages et plans restent.'))) return
+  try {
+    await call(`/api/sessions/${encodeURIComponent(s.id)}`, 'DELETE')
+  } catch (e) {
+    return notice(`« ${title} » n'est pas supprimée`, e.message)
+  }
+  forgetSessions([s.id])
+}
+
+/** The ticked sessions, newest first. */
+const selectedIds = () => state.sessions.filter(s => state.selected[s.id]).map(s => s.id)
+
+async function deleteSelected() {
+  const ids = selectedIds()
+  const n = ids.length
+  if (!n) return
+  const names = []
+  for (const s of state.sessions) if (state.selected[s.id] && names.length < 3) names.push(`« ${titleOf(s)} »`)
+  const rest = n - names.length
+  const more = rest ? ` et ${rest} autre${rest > 1 ? 's' : ''}` : ''
+  const title = n > 1 ? `Supprimer ${n} sessions ?` : 'Supprimer 1 session ?'
+  if (!(await confirmBox(title, `${names.join(', ')}${more}. ${n > 1 ? 'Leur' : 'Son'} historique sera effacé, c'est définitif. Les animations, pages et plans restent.`))) return
+  let out
+  try {
+    out = await call('/api/sessions/delete', 'POST', { ids })
+  } catch (e) {
+    return notice('Rien n\'a été supprimé', e.message)
+  }
+  const lines = refusals(out.refused)
+  forgetSessions(out.deleted)
+  setSelecting(false)
+  if (lines) notice(`${out.refused.length} session${out.refused.length > 1 ? 's' : ''} gardée${out.refused.length > 1 ? 's' : ''}`, lines)
+}
+
+/** Turns selection mode on or off ; off forgets the ticks. */
+function setSelecting(on) {
+  state.selecting = on
+  state.selected = {}
+  state.anchor = null
+  renderRail()
+}
+
+/** The session rows shown (not in a folded project), in order. */
+const shownIds = () => [...$('session-list').querySelectorAll('.session-open')].filter(b => !b.closest('[hidden]')).map(b => b.dataset.id)
+
+function tick(ids, on) {
+  for (const id of ids) {
+    if (on) state.selected[id] = true
+    else delete state.selected[id]
+  }
+}
+
+/** Ticks (or unticks) `id` ; with Maj, every shown row from the last one clicked to it. */
+function pick(id, on, range) {
+  const ids = shownIds()
+  const from = range && state.anchor ? ids.indexOf(state.anchor) : -1
+  const to = ids.indexOf(id)
+  tick(from !== -1 && to !== -1 ? ids.slice(Math.min(from, to), Math.max(from, to) + 1) : [id], on)
+  state.anchor = id
+  syncSelection()
+}
+
+/** The boxes and the bar from state.selected, in place (the focus stays where it is). */
+function syncSelection() {
+  const list = $('session-list')
+  for (const box of list.querySelectorAll('.session-check')) box.checked = !!state.selected[box.dataset.id]
+  for (const box of list.querySelectorAll('.group-check')) {
+    const boxes = box.closest('.project').querySelectorAll('.session-check')
+    let ticked = 0
+    for (const b of boxes) if (b.checked) ticked++
+    box.checked = ticked > 0 && ticked === boxes.length
+    box.indeterminate = ticked > 0 && ticked < boxes.length
+  }
+  const n = selectedIds().length
+  $('select-bar').hidden = !state.selecting
+  $('select-count').textContent = `${n} sélectionnée${n > 1 ? 's' : ''}`
+  $('select-delete').disabled = n === 0
+  const toggle = $('rail-select')
+  toggle.setAttribute('aria-pressed', String(state.selecting))
+  toggle.textContent = state.selecting ? 'Terminer' : 'Sélectionner'
+}
+
+$('rail-select').addEventListener('click', () => setSelecting(!state.selecting))
+$('select-cancel').addEventListener('click', () => setSelecting(false))
+$('select-delete').addEventListener('click', deleteSelected)
 
 export async function moveSession(id, to, from) {
   try {
@@ -258,13 +381,22 @@ function sessionItem(s, from, used) {
   const title = s.title || 'Sans titre'
   b.title = title
   b.append(el('span', 'initial', railLabel(title, used)), el('span', 'title', title), el('span', 'when', whenFr(s.lastModified)))
-  b.addEventListener('click', () => {
-    if (s.id !== state.session) resumeSession(s.id)
+  b.addEventListener('click', e => {
+    if (state.selecting) pick(s.id, !state.selected[s.id], e.shiftKey)
+    else if (s.id !== state.session) resumeSession(s.id)
   })
-  const move = button('session-move', '⋯', `Déplacer « ${title} » vers…`)
+  if (state.selecting) {
+    const box = el('input', 'session-check')
+    box.type = 'checkbox'
+    box.dataset.id = s.id
+    box.setAttribute('aria-label', `Sélectionner « ${title} »`)
+    box.addEventListener('click', e => pick(s.id, box.checked, e.shiftKey))
+    li.append(box)
+  }
+  const move = button('session-move', '⋯', `Déplacer ou supprimer « ${title} »`)
   move.setAttribute('aria-haspopup', 'menu')
   move.setAttribute('aria-expanded', 'false')
-  move.addEventListener('click', () => moveMenu(move, s, from))
+  move.addEventListener('click', () => sessionMenu(move, s, from))
   li.append(b, move)
   return li
 }
@@ -289,14 +421,25 @@ async function renameProject(p) {
 
 async function deleteProject(p) {
   const n = p.sessions.length
-  const sessions = n ? ` Ses ${n} session${n > 1 ? 's' : ''} passe${n > 1 ? 'nt' : ''} dans « Sans projet ».` : ''
-  if (!(await confirmBox(`Supprimer le projet « ${p.title} » ?`, `Le dossier projects/${p.nom}/ sera effacé.${sessions} Les animations, pages et plans restent.`))) return
+  const s = n > 1 ? 's' : ''
+  const sessions = n ? ` Ses ${n} session${s} passe${n > 1 ? 'nt' : ''} dans « Sans projet », sauf si tu coches la case.` : ''
+  const answer = await confirmBox(`Supprimer le projet « ${p.title} » ?`, `Le dossier projects/${p.nom}/ sera effacé, c'est définitif.${sessions} Les animations, pages et plans restent.`, 'Supprimer', n ? `Supprimer aussi ${n > 1 ? `ses ${n} sessions` : 'sa session'} (historique effacé)` : '')
+  if (!answer) return
+  const withSessions = answer.checked === true
   try {
-    await call(itemPath(p.nom), 'DELETE')
+    await call(`${itemPath(p.nom)}${withSessions ? '?sessions=1' : ''}`, 'DELETE')
   } catch (e) {
     await notice(`« ${p.title} » n'est pas supprimé`, e.message)
+    // Some of its sessions may be gone already : the list is read again.
+    if (withSessions) {
+      try {
+        setSessions(await call('/api/sessions', 'GET'))
+      } catch {}
+      return refreshProjects()
+    }
   }
-  refreshProjects()
+  if (withSessions) forgetSessions(p.sessions)
+  else refreshProjects()
 }
 
 export async function createProject() {
@@ -325,6 +468,16 @@ function group(key, title, sessions, used, p) {
     setFolded(key, !isFolded)
     render()
   })
+  if (state.selecting && sessions.length) {
+    const box = el('input', 'group-check')
+    box.type = 'checkbox'
+    box.setAttribute('aria-label', `Sélectionner toutes les sessions de « ${title} »`)
+    box.addEventListener('click', () => {
+      tick(sessions.map(s => s.id), box.checked)
+      syncSelection()
+    })
+    row.append(box)
+  }
   row.append(fold)
   if (p) {
     const claude = button('project-claude', 'CLAUDE.md', `Ouvrir le CLAUDE.md de « ${p.title} »`)
@@ -351,6 +504,11 @@ function group(key, title, sessions, used, p) {
 
 /** Draws #session-list : one group per project, then « Sans projet » ; a flat list while there is no project. */
 function renderRail() {
+  drawRail()
+  syncSelection()
+}
+
+function drawRail() {
   const ul = $('session-list')
   const used = {}
   const owner = {}
@@ -377,6 +535,9 @@ function renderRail() {
 /** app.js : the sessions list fetched again. */
 export function setSessions(list) {
   state.sessions = list
+  const kept = {}
+  for (const s of list) if (state.selected[s.id]) kept[s.id] = true
+  state.selected = kept
   render()
 }
 

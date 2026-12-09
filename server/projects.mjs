@@ -108,7 +108,7 @@ export function resultsIn(text) {
  * session changes project (chat.mjs restarts the running one with its new
  * CLAUDE.md).
  */
-export function createProjects({ work = process.env.WORK_DIR || '/work', onSessionMoved = () => {}, log = console.error } = {}) {
+export function createProjects({ work = process.env.WORK_DIR || '/work', onSessionMoved = () => {}, deleteSessions = null, log = console.error } = {}) {
 	const root = join(work, 'projects')
 	// Read-modify-write of project.json files, one at a time.
 	let chain = Promise.resolve()
@@ -267,18 +267,48 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 		return `Le dossier projects/${nom}/ contient ${extra.join(', ')}. Vide-le d'abord (dans Fichiers, ou demande à Claude), ou garde le projet : rien n'est effacé sans toi.`
 	}
 
-	async function remove(nom) {
-		let moved = []
-		await serial(async () => {
+	/**
+	 * Deletes projects/<nom>/ ; its sessions go to « Sans projet », or, with
+	 * `withSessions`, are deleted first (sessions.mjs) — the folder stays when
+	 * one of them is refused.
+	 */
+	async function remove(nom, withSessions = false) {
+		const check = async () => {
 			const all = await readAll()
 			known(all, nom)
 			const refusal = await deleteRefusal(nom)
 			if (refusal) throw new HttpError(409, refusal)
-			moved = all[nom].sessions
+			return all[nom].sessions
+		}
+		if (withSessions) {
+			if (!deleteSessions) throw new HttpError(400, 'Les sessions ne peuvent pas être supprimées ici.')
+			const ids = await serial(check)
+			const { refused } = ids.length ? await deleteSessions(ids) : { refused: [] }
+			if (refused.length) throw new HttpError(409, `${refused.length} session${refused.length > 1 ? 's' : ''} du projet n'${refused.length > 1 ? 'ont' : 'a'} pas été supprimée${refused.length > 1 ? 's' : ''} : ${refused[0].reason} Le projet est gardé.`)
+		}
+		let moved = []
+		await serial(async () => {
+			moved = await check()
 			await rm(join(root, nom), { recursive: true })
 		})
 		for (const id of moved) onSessionMoved(id, null)
 		return { deleted: nom }
+	}
+
+	/** Takes sessions `ids` (deleted) out of every project.json. */
+	function forget(ids) {
+		const gone = {}
+		for (const id of ids) gone[id] = true
+		return update(all => {
+			const touched = []
+			for (const nom in all) {
+				const kept = all[nom].sessions.filter(id => !gone[id])
+				if (kept.length === all[nom].sessions.length) continue
+				all[nom].sessions = kept
+				touched.push(nom)
+			}
+			return touched
+		})
 	}
 
 	/** Adds `item` to project `nom`'s `kind` ; a session leaves its former project. */
@@ -363,7 +393,7 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 		if (nom === null || !NOM_RE.test(nom)) throw new HttpError(400, 'Nom de projet invalide.')
 		if (parts.length === 1) {
 			if (method === 'PATCH') return json(res, 200, await renameTitle(nom, JSON.parse(await readBody(req)).title))
-			if (method === 'DELETE') return json(res, 200, await remove(nom))
+			if (method === 'DELETE') return json(res, 200, await remove(nom, new URL(req.url, 'http://x').searchParams.get('sessions') === '1'))
 			return json(res, 405, { error: 'method' })
 		}
 		const [, kind, item] = parts
@@ -387,6 +417,6 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 		return true
 	}
 
-	return { list, projectOf, create, rename: renameTitle, remove, add, drop, record, handle, dir: nom => join(root, nom) }
+	return { list, projectOf, create, rename: renameTitle, remove, forget, add, drop, record, handle, dir: nom => join(root, nom) }
 }
 

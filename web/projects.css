@@ -65,3 +65,17 @@
 @media (max-width: 820px) {
   .project-band { margin-inline: .8rem; }
 }
+
+/* Deleting sessions : « Sélectionner » in the rail head, a box per row and per project, the bar at the bottom. */
+.rail-select { margin-left: auto; min-height: 22px; height: 22px; padding: 0 .45rem; font-size: 11px; border-color: transparent; background: transparent; color: var(--muted); }
+.rail-select:hover, .rail-select[aria-pressed="true"] { color: var(--fg); border-color: var(--line); }
+.session-check, .group-check { flex: none; margin: 0 .15rem 0 .3rem; }
+.select-bar { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; padding: .4rem .3rem 0; border-top: 1px solid var(--line); }
+.select-bar .select-count { white-space: nowrap; min-width: max-content; }
+.select-count { flex: 1; min-width: 0; font-size: var(--fs-small); color: var(--muted); }
+.select-bar button { min-height: 24px; height: 24px; padding: 0 .5rem; font-size: var(--fs-small); }
+.proj-menu-sep { margin: .2rem .3rem; border: 0; border-top: 1px solid var(--line); }
+.confirm-check { display: flex; align-items: center; gap: .4rem; margin: .2rem 0 .6rem; cursor: pointer; }
+@media (min-width: 821px) {
+  .app[data-rail="collapsed"] .rail-select, .app[data-rail="collapsed"] .select-bar { display: none; }
+}

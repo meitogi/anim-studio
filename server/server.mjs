@@ -15,6 +15,7 @@ import { createChat } from './chat.mjs'
 import { listPlans } from './plans.mjs'
 import { createFiles } from './files.mjs'
 import { createProjects } from './projects.mjs'
+import { createSessions } from './sessions.mjs'
 import { createTerminal } from './terminal.mjs'
 import { bootstrapGallery, handleGallery, pageCsp, startPreview } from './gallery.mjs'
 import { handleParams } from './params.mjs'
@@ -293,7 +294,7 @@ export function listLibraries({ manifest = join(ROOT, 'template', 'toolkit', 'pa
 	return list.sort((a, b) => libraryRank(a.name) - libraryRank(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
-export function createServer({ tokens, chat, sessions, work = WORK, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
+export function createServer({ tokens, chat, sessions, deletion = null, work = WORK, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
 	let libs = null
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
@@ -325,6 +326,7 @@ export function createServer({ tokens, chat, sessions, work = WORK, libraries = 
 					return json(res, 200, await status)
 				}
 				if (path === '/api/sessions' && req.method === 'GET') return json(res, 200, await sessions())
+				if (deletion?.handle(req, res, path)) return
 				if (path === '/api/plans' && req.method === 'GET') return json(res, 200, listPlans(WORK))
 				if (path === '/api/libraries' && req.method === 'GET') return json(res, 200, (libs ??= libraries()))
 				if (files(req, res, path)) return
@@ -404,7 +406,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	bootstrapWork()
 	const tokens = createTokenStore()
 	// A session moved to another project : the chat reloads its CLAUDE.md.
-	const projects = createProjects({ work: WORK, onSessionMoved: (id, nom) => chat.sessionMoved(id, nom) })
+	const projects = createProjects({ work: WORK, onSessionMoved: (id, nom) => chat.sessionMoved(id, nom), deleteSessions: ids => deletion.remove(ids) })
 	const chat = createChat({
 		query,
 		getSessionMessages,
@@ -420,7 +422,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		out.sort((a, b) => b.lastModified - a.lastModified)
 		return out
 	}
-	createServer({ tokens, chat, sessions, projects }).listen(PAGE_PORT, () => console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`))
+	const deletion = createSessions({ chat, projects })
+	createServer({ tokens, chat, sessions, deletion, projects }).listen(PAGE_PORT, () => console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`))
 	startPreview({ work: WORK, port: PREVIEW_PORT }).catch(e => console.error(`preview: ${e.message}`))
 	process.on('SIGTERM', () => process.exit(0))
 }
