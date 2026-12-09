@@ -1,6 +1,6 @@
 // The Réglages tab's save : PUT /api/animations/<name>/params writes the
 // values the page sends to work/animations/<name>/params.json, and nothing
-// else. The runtime (template/anim-runtime.js) reads that file and checks
+// else. The runtime (runtime/anim-runtime.js) reads that file and checks
 // each value against the animation's definitions ; here a value only has to
 // be a JSON scalar.
 

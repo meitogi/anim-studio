@@ -51,7 +51,7 @@ after(() => {
 	rmSync(root, { recursive: true, force: true })
 })
 
-test('page-guard : the protected list is the Dockerfile managed settings\' Edit denies', () => {
+test('page-guard : every path the Dockerfile\'s managed settings deny is protected for pages ; memory/ stays open to Claude', () => {
 	const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8')
 	const managed = /COPY <<'EOF' \/etc\/claude-code\/managed-settings\.json\n([\s\S]*?)\nEOF/.exec(dockerfile)
 	assert.ok(managed, 'managed-settings.json heredoc found')
@@ -62,7 +62,27 @@ test('page-guard : the protected list is the Dockerfile managed settings\' Edit 
 		assert.ok(m, `an Edit deny on an absolute path : ${d}`)
 		paths.push(m[1])
 	}
-	assert.deepEqual([...PROTECTED].sort(), paths.sort())
+	for (const p of paths) {
+		// A glob segment (settings*.json, agents/**) : one concrete name under it.
+		const concrete = p.replace('/**', '/x.md').replace('*', '')
+		assert.equal(isProtected(concrete), true, `${p} (as ${concrete})`)
+	}
+	for (const p of paths) assert.doesNotMatch(p, /^\/home\/node\/\.claude\/(memory|\*\*)/, `Claude keeps its memory/ : ${p}`)
+	// Claude's home : the person's CLAUDE.md and the settings among the exact paths.
+	for (const p of ['/home/node/.claude/CLAUDE.md', '/home/node/.claude/settings.json', '/home/node/.claude/.claude.json', '/home/node/.claude/skills/**', '/home/node/.claude/projects/**']) assert.ok(paths.includes(p), p)
+	assert.ok(PROTECTED.length <= paths.length)
+})
+
+test('page-guard : a page reads Claude\'s home, never writes it', async () => {
+	for (const [method, path] of [
+		['PUT', '/api/files/text?root=claude&path=memory/MEMORY.md'],
+		['DELETE', '/api/files?root=claude&path=memory/MEMORY.md'],
+		['POST', '/api/files/upload?root=claude&dir=memory&name=x.md'],
+	]) {
+		const r = await fromPage(method, path, method === 'DELETE' ? undefined : 'x')
+		assert.equal(r.status, 403, `${method} ${path} : ${r.text}`)
+		assert.match(JSON.parse(r.text).message, /dossier de Claude/)
+	}
 })
 
 test('page-guard : the matcher — the files, their folders, case and Windows spellings ; nothing beside them', () => {

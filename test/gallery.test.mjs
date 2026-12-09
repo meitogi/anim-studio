@@ -5,9 +5,9 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, utimes
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { bootstrapGallery, handleGallery, listAnimations, listReferences, pageCsp, previewOrigin, runtimeVersion, startPreview } from '../server/gallery.mjs'
+import { bootstrapGallery, handleGallery, listAnimations, listReferences, pageCsp, previewOrigin, startPreview } from '../server/gallery.mjs'
 import { createServer } from '../server/server.mjs'
-import { describe, handleMessage } from '../template/anim-runtime.js'
+import { describe, handleMessage } from '../runtime/anim-runtime.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const tmp = () => mkdtempSync(join(tmpdir(), 'anim-gallery-'))
@@ -75,24 +75,14 @@ test('runtime : info, play from t, pause, capture failure, unknown messages', as
 
 // ── /work bootstrap ─────────────────────────────────────────────────────
 
-test('bootstrap : runtime copied when absent or older, kept when newer ; sample copied once', () => {
+test('bootstrap : the sample is copied once ; no runtime lands in /work (the preview serves it)', () => {
 	const work = tmp()
-	const shipped = runtimeVersion(readFileSync(join(ROOT, 'template', 'anim-runtime.js'), 'utf8'))
-	assert.ok(shipped >= 1)
-	assert.equal(runtimeVersion('// something else'), 0)
 	bootstrapGallery(work, ROOT)
-	assert.equal(runtimeVersion(readFileSync(join(work, 'anim-runtime.js'), 'utf8')), shipped)
 	assert.ok(existsSync(join(work, 'animations', 'exemple', 'index.html')))
-
-	writeFileSync(join(work, 'anim-runtime.js'), '// anim-runtime 0\nold')
+	assert.equal(existsSync(join(work, 'anim-runtime.js')), false)
 	writeFileSync(join(work, 'animations', 'exemple', 'index.html'), 'edited by Claude')
 	bootstrapGallery(work, ROOT)
-	assert.equal(runtimeVersion(readFileSync(join(work, 'anim-runtime.js'), 'utf8')), shipped, 'older copy replaced')
 	assert.equal(readFileSync(join(work, 'animations', 'exemple', 'index.html'), 'utf8'), 'edited by Claude', 'sample never overwritten')
-
-	writeFileSync(join(work, 'anim-runtime.js'), `// anim-runtime ${shipped + 1}\nnewer`)
-	bootstrapGallery(work, ROOT)
-	assert.match(readFileSync(join(work, 'anim-runtime.js'), 'utf8'), /newer/)
 })
 
 // ── listing ─────────────────────────────────────────────────────────────
@@ -210,9 +200,21 @@ test('preview origin : serves /work through Vite, read-only, no /api, no way out
 		assert.match(csp, /default-src 'self'/)
 		assert.match(csp, /frame-ancestors http:\/\/localhost:26300/)
 		assert.doesNotMatch(csp, /26300.*(script|connect)-src|\*/, 'nothing but itself as a source')
+		// The runtimes come from the image, not from /work ; a module importing one gets it resolved.
+		assert.equal(existsSync(join(work, 'anim-runtime.js')), false)
 		const runtime = await request(port, { path: '/anim-runtime.js', headers: h })
 		assert.equal(runtime.status, 200)
 		assert.match(runtime.text, /anim:seek/)
+		const pages = await request(port, { path: '/pages-runtime.js', headers: h })
+		assert.equal(pages.status, 200)
+		assert.match(pages.text, /pages-runtime/)
+		mkdirSync(join(work, 'animations', 'mod'))
+		writeFileSync(join(work, 'animations', 'mod', 'main.js'), "import { register } from '/anim-runtime.js'\nexport { register }\n")
+		const mod = await request(port, { path: '/animations/mod/main.js', headers: h })
+		assert.equal(mod.status, 200)
+		assert.match(mod.text, /from "[^"]*anim-runtime\.js"/)
+		const resolved = /from "([^"]*anim-runtime\.js)"/.exec(mod.text)[1]
+		assert.equal((await request(port, { path: resolved, headers: h })).status, 200, `${resolved} is served`)
 
 		for (const path of ['/../etc/passwd', '/%2e%2e/etc/passwd', '/animations/%2e%2e/%2e%2e/etc/passwd', '/api/token', '/api/animations']) {
 			const r = await request(port, { path, headers: h })

@@ -2,8 +2,8 @@
 // Runs in the `app` container, reachable only through the gateway.
 
 import http from 'node:http'
-import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdirSync, accessSync, constants } from 'node:fs'
-import { cp, readFile, writeFile } from 'node:fs/promises'
+import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdirSync, accessSync, constants, cpSync, rmSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname, join, extname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,7 +18,7 @@ import { createProjects } from './projects.mjs'
 import { createTerminal } from './terminal.mjs'
 import { bootstrapGallery, handleGallery, pageCsp, startPreview } from './gallery.mjs'
 import { handleParams } from './params.mjs'
-import { bootstrapPages, handlePagesList } from './pages.mjs'
+import { handlePagesList } from './pages.mjs'
 import { PAGE_HEADER, pageRefusal } from './page-guard.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -43,13 +43,14 @@ FILES['/'] = 'index.html'
 
 // ── /work bootstrap ─────────────────────────────────────────────────────
 
-// The toolkit installed in the image (template/toolkit's package.json + lock).
-const TOOLKIT = process.env.TOOLKIT_DIR || join(ROOT, 'toolkit')
-// Top-level template entries not copied file by file : the toolkit (below),
-// the examples (copied by hand), and the runtime + sample animation, which
-// gallery.mjs copies with their own rule (runtime version, sample once), and
-// pages-runtime.js, copied by version too (pages.mjs).
-const NOT_COPIED = { toolkit: true, examples: true, 'anim-runtime.js': true, animations: true, 'pages-runtime.js': true }
+// The toolkit installed in the image : /node_modules, an ancestor of /work.
+const TOOLKIT = process.env.TOOLKIT_DIR || '/node_modules'
+// The runtimes the preview serves (gallery.mjs) : read-only, outside /work.
+const RUNTIME = join(ROOT, 'runtime')
+// Top-level template entries not copied file by file : the toolkit's
+// manifest (installed in the image), the examples (copied by hand) and the
+// sample animation, which gallery.mjs copies once.
+const NOT_COPIED = { toolkit: true, examples: true, animations: true }
 
 const sha256 = buf => createHash('sha256').update(buf).digest('hex')
 
@@ -83,19 +84,94 @@ function copyTracked(src, dest, rel, stamp) {
 	return true
 }
 
+/** The hash of `path`'s content, null when it cannot be read. */
+function hashOf(path) {
+	try {
+		return sha256(readFileSync(path))
+	} catch {
+		return null
+	}
+}
+
+/** Top-level package names of a node_modules (scoped ones as `@scope/name`), dot entries left out. */
+function packagesIn(dir) {
+	const out = []
+	for (const name of readdirSync(dir)) {
+		if (name[0] === '.') continue
+		if (name[0] !== '@') out.push(name)
+		else for (const sub of readdirSync(join(dir, name))) out.push(`${name}/${sub}`)
+	}
+	return out
+}
+
 /**
- * Fills /work from the image : template/ (CLAUDE.md, the skills) file
- * by file, /work/package.json + lockfile from the toolkit, and the toolkit's
- * node_modules. Synchronous for the small files ; returns a promise for the
- * node_modules copy, which runs once per toolkit version (marker file
- * node_modules/.anim-studio-toolkit holds the version's lockfile hash).
+ * Takes out of /work what earlier images put at its top — the guide, the
+ * toolkit's lockfile and its node_modules copy, the two runtimes — when it
+ * is exactly what anim-studio wrote there : a file whose hash is the stamp's
+ * (or, for a runtime, the shipped one's), a node_modules holding the copy's
+ * marker and only the toolkit's packages. Anything else stays, logged. Returns
+ * the entries removed ; the image serves or installs each of them elsewhere.
  */
-export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), toolkit = TOOLKIT, log = console.log } = {}) {
+export function clearOldPlumbing({ work, stamp, runtime = RUNTIME, toolkit = TOOLKIT, log }) {
+	const moved = []
+	const kept = []
+	const drop = rel => {
+		rmSync(join(work, rel), { recursive: true, force: true })
+		delete stamp[rel]
+		moved.push(rel)
+	}
+	// package.json is a template file now (a small one) : copyTracked replaced the toolkit's.
+	for (const rel of ['CLAUDE.md', 'package-lock.json']) {
+		const have = hashOf(join(work, rel))
+		if (have === null || !stamp[rel]) continue
+		if (have === stamp[rel]) drop(rel)
+		else kept.push(rel)
+	}
+	for (const rel of ['anim-runtime.js', 'pages-runtime.js']) {
+		const have = hashOf(join(work, rel))
+		if (have === null) continue
+		if (have === hashOf(join(runtime, rel))) drop(rel)
+		else kept.push(rel)
+	}
+	const modules = join(work, 'node_modules')
+	if (existsSync(join(modules, '.anim-studio-toolkit'))) {
+		let foreign = []
+		try {
+			const shipped = {}
+			for (const name of packagesIn(toolkit)) shipped[name] = true
+			for (const name of packagesIn(modules)) if (!shipped[name]) foreign.push(name)
+		} catch (e) {
+			foreign = [`(${e.code || e.message})`]
+		}
+		if (foreign.length) kept.push(`node_modules (${foreign.slice(0, 5).join(', ')}${foreign.length > 5 ? '…' : ''} not from the toolkit)`)
+		else {
+			// Thousands of files on a Windows bind mount : in the background, the server starts meanwhile.
+			moved.push('node_modules')
+			rm(modules, { recursive: true, force: true }).then(
+				() => log(`bootstrap : the old toolkit copy ${modules} is removed`),
+				e => log(`bootstrap : ${modules} not fully removed (${e.message})`),
+			)
+		}
+	}
+	if (moved.length) log(`bootstrap : removed from ${work} what earlier versions put there (${moved.join(', ')}) — the image now holds them`)
+	if (kept.length) log(`bootstrap : left in ${work}, changed since anim-studio wrote it : ${kept.join(', ')}`)
+	return moved
+}
+
+/**
+ * Fills /work from the image : template/ (.claude/CLAUDE.md, the skills, a
+ * small package.json) file by file, then takes out what earlier images put
+ * at its top (clearOldPlumbing) and copies the sample animation once.
+ * package.json : Claude Code creates an empty one at each session start
+ * (its sandbox stubs) ; Node and Vite then refuse every bare import under
+ * /work, so a valid one has to be there.
+ */
+export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), runtime = RUNTIME, toolkit = TOOLKIT, log = console.log } = {}) {
 	try {
 		accessSync(work, constants.W_OK)
 	} catch {
 		console.error(`${work} is not writable by uid ${process.getuid()} : create ./work next to compose.yaml before \`docker compose up\`.`)
-		return Promise.resolve({ files: [], toolkit: false })
+		return { files: [], moved: [] }
 	}
 	const stampPath = join(work, '.anim-studio', 'stamp.json')
 	let stamp = {}
@@ -107,34 +183,52 @@ export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), 
 		if (NOT_COPIED[rel.split('/')[0]] || !statSync(join(template, rel)).isFile()) continue
 		if (copyTracked(join(template, rel), join(work, rel), rel, stamp)) files.push(rel)
 	}
-	const hasToolkit = existsSync(join(toolkit, 'node_modules'))
-	if (hasToolkit) {
-		for (const rel of ['package.json', 'package-lock.json']) {
-			if (copyTracked(join(toolkit, rel), join(work, rel), rel, stamp)) files.push(rel)
-		}
-	} else log(`bootstrap : no toolkit in ${toolkit} (not an image build) ; /work/node_modules left as is`)
-	if (files.length) {
+	const moved = clearOldPlumbing({ work, stamp, runtime, toolkit, log })
+	if (files.length || moved.length) {
 		mkdirSync(dirname(stampPath), { recursive: true })
 		writeFileSync(stampPath, JSON.stringify({ files: stamp }, null, '\t'))
-		log(`bootstrap : ${files.length} file(s) written in ${work} (${files.join(', ')})`)
 	}
+	if (files.length) log(`bootstrap : ${files.length} file(s) written in ${work} (${files.join(', ')})`)
 	bootstrapGallery(work, dirname(template))
-	bootstrapPages(work, template)
-	if (!hasToolkit) return Promise.resolve({ files, toolkit: false })
-	return copyToolkit(work, toolkit, log).then(copied => ({ files, toolkit: copied }))
+	return { files, moved }
 }
 
-async function copyToolkit(work, toolkit, log) {
-	const version = sha256(readFileSync(join(toolkit, 'package-lock.json'))).slice(0, 16)
-	const marker = join(work, 'node_modules', '.anim-studio-toolkit')
-	if ((await readFile(marker, 'utf8').catch(() => '')).trim() === version) return false
-	const started = Date.now()
-	log(`bootstrap : copying the toolkit ${version} into ${work}/node_modules…`)
-	// Packages the person added stay ; the toolkit's own are overwritten.
-	await cp(join(toolkit, 'node_modules'), join(work, 'node_modules'), { recursive: true, force: true, verbatimSymlinks: true })
-	await writeFile(marker, `${version}\n`)
-	log(`bootstrap : toolkit copied in ${((Date.now() - started) / 1000).toFixed(1)} s`)
-	return true
+// ── Claude's home ───────────────────────────────────────────────────────
+
+/** What a fresh claude/CLAUDE.md says : the person's own instructions, read in every session. */
+export const PERSONAL_CLAUDE_MD = `# Mes consignes pour Claude
+
+Claude lit ce fichier au début de chaque session, dans tous les projets.
+Écris ici ce qui vaut pour tout ton travail : ta langue, ton ton, tes
+couleurs, tes polices, ta façon de citer les sources.
+`
+
+/**
+ * Claude's home (/home/node/.claude, the install folder's claude/) : copies
+ * the old named volume (mounted read-only at `legacy`) once, when
+ * claude/projects is absent ; creates memory/ and the person's CLAUDE.md
+ * when absent.
+ */
+export function prepareClaudeHome({ dir = process.env.CLAUDE_CONFIG_DIR, legacy = process.env.CLAUDE_LEGACY_DIR || '/home/node/.claude-legacy', log = console.log } = {}) {
+	if (!dir) return
+	try {
+		accessSync(dir, constants.W_OK)
+	} catch {
+		console.error(`${dir} is not writable by uid ${process.getuid()} : create ./claude next to compose.yaml before \`docker compose up\`.`)
+		return
+	}
+	let old = []
+	try {
+		old = readdirSync(legacy)
+	} catch {}
+	if (old.length && !existsSync(join(dir, 'projects'))) {
+		cpSync(legacy, dir, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true })
+		log(`bootstrap : Claude's home copied from the old volume into ${dir} (${old.length} entries)`)
+	}
+	mkdirSync(join(dir, 'memory'), { recursive: true })
+	try {
+		writeFileSync(join(dir, 'CLAUDE.md'), PERSONAL_CLAUDE_MD, { flag: 'wx' })
+	} catch {}
 }
 
 // ── HTTP ────────────────────────────────────────────────────────────────
@@ -264,8 +358,9 @@ export function prepareClaudeConfig({ dir = process.env.CLAUDE_CONFIG_DIR, work 
 // ── main ────────────────────────────────────────────────────────────────
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+	prepareClaudeHome()
 	prepareClaudeConfig()
-	bootstrapWork().catch(e => console.error(`bootstrap : the toolkit copy failed (${e.message}) ; it is retried at the next start.`))
+	bootstrapWork()
 	const tokens = createTokenStore()
 	// A session moved to another project : the chat reloads its CLAUDE.md.
 	const projects = createProjects({ work: WORK, onSessionMoved: (id, nom) => chat.sessionMoved(id, nom) })

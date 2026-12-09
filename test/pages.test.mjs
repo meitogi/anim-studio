@@ -14,7 +14,7 @@ const work = mkdtempSync(join(tmpdir(), 'anim-pages-'))
 process.env.WORK_DIR = work
 const { createServer } = await import('../server/server.mjs')
 const { startPreview } = await import('../server/gallery.mjs')
-const { MAX_PAGE_FILE, bootstrapPages, pagesRuntimeVersion } = await import('../server/pages.mjs')
+const { MAX_PAGE_FILE } = await import('../server/pages.mjs')
 
 const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port)))
 
@@ -168,20 +168,6 @@ test('GET /api/pages : name, title from <title>, date ; newest first ; Origin-ch
 	}
 })
 
-test('pages-runtime.js : copied into /work when absent or older, never downgraded', () => {
-	const w = mkdtempSync(join(tmpdir(), 'anim-pages-boot-'))
-	const t = mkdtempSync(join(tmpdir(), 'anim-pages-tpl-'))
-	writeFileSync(join(t, 'pages-runtime.js'), '// pages-runtime 2\nnew')
-	bootstrapPages(w, t)
-	assert.equal(readFileSync(join(w, 'pages-runtime.js'), 'utf8'), '// pages-runtime 2\nnew')
-	writeFileSync(join(w, 'pages-runtime.js'), '// pages-runtime 3\nnewer')
-	bootstrapPages(w, t)
-	assert.equal(pagesRuntimeVersion(readFileSync(join(w, 'pages-runtime.js'), 'utf8')), 3)
-	writeFileSync(join(w, 'pages-runtime.js'), '// pages-runtime 1\nold')
-	bootstrapPages(w, t)
-	assert.equal(pagesRuntimeVersion(readFileSync(join(w, 'pages-runtime.js'), 'utf8')), 2)
-	assert.equal(pagesRuntimeVersion(readFileSync(new URL('../template/pages-runtime.js', import.meta.url), 'utf8')) > 0, true, 'the shipped runtime has a version line')
-})
 
 test('pages-runtime.js against the real preview server : own folder read/write/list/delete, /work read, the two studio messages, the studio calls', async () => {
 	// What the browser gives a page at /pages/notes/ : its location, fetch with
@@ -197,7 +183,7 @@ test('pages-runtime.js against the real preview server : own folder read/write/l
 		return realFetch(new URL(url, base), { ...init, headers })
 	}
 	try {
-		const rt = await import('../template/pages-runtime.js')
+		const rt = await import('../runtime/pages-runtime.js')
 		assert.equal(rt.pageName, 'notes')
 		await rt.writeFile('sous dossier/état.json', { a: [1, 2] })
 		assert.deepEqual(JSON.parse(readFileSync(page('notes', 'sous dossier', 'état.json'), 'utf8')), { a: [1, 2] })

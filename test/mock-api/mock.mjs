@@ -7,7 +7,7 @@
 //   SLOW → a long, slow stream (to test Stop)
 //   MARKS? → replies with the MARK-… words found anywhere in the request
 //          (system prompt, CLAUDE.md reminders, messages) : which CLAUDE.md
-//          files Claude Code sent, and whether /work/CLAUDE.md (the
+//          files Claude Code sent, and whether /work/.claude/CLAUDE.md (the
 //          template's « # anim-studio — your workspace ») was in it
 //   a request holding « termine chacune de tes réponses par le mot X » (a
 //          project's CLAUDE.md, suites/live-projects.mjs) → the plain reply
@@ -94,7 +94,7 @@ function plan(body, raw = '') {
 	}
 	if (/\bMARKS\?/.test(said || text)) {
 		const marks = marksIn(raw).filter(m => !(said || text).includes(m))
-		return { text: `Marqueurs vus : ${marks.join(', ') || 'aucun'} ; /work/CLAUDE.md : ${hasWorkGuide(raw) ? 'oui' : 'non'}` }
+		return { text: `Marqueurs vus : ${marks.join(', ') || 'aucun'} ; /work/.claude/CLAUDE.md : ${hasWorkGuide(raw) ? 'oui' : 'non'}` }
 	}
 	if (/\bPRETE\b/.test(said || text)) return { text: `C'est fait.\nAnimation prête : [Mock](/animations/${process.env.MOCK_ANIM || 'nitrites-s01-titre'}/)` }
 	const run = /\bRUN: (.+)$/s.exec(text)

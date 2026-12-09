@@ -1,5 +1,6 @@
 // @mentions : the composer's « @ » list (files and folders of /work, from
-// /api/files/search), and the @paths of the chat drawn as chips that open
+// /api/files/search, and two files of Claude's home : « Tes consignes »,
+// « Mémoire de Claude »), and the @paths of the chat drawn as chips that open
 // what they name. The inserted form is the one Claude Code attaches
 // (messages.js : mentionText, splitMentions).
 
@@ -48,6 +49,23 @@ export function pathType(path, kind) {
 }
 
 const HINTS = { animation: 'animation', page: 'page', folder: 'dossier' }
+
+/** Claude's home, as Claude Code sees it : its two files the « @ » list offers, by absolute path. */
+const HOME = '/home/node/.claude'
+export const CLAUDE_FILES = [
+  { path: `${HOME}/CLAUDE.md`, rel: 'CLAUDE.md', label: 'Tes consignes' },
+  { path: `${HOME}/memory/MEMORY.md`, rel: 'memory/MEMORY.md', label: 'Mémoire de Claude' },
+]
+/** Case- and accent-insensitive. */
+const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+/** The fixed entries a query names by their name or their claude/… path (all of them for a bare « @ »). */
+export function claudeEntries(query) {
+  const q = fold(query)
+  const out = []
+  for (const f of CLAUDE_FILES) if (!q || fold(f.label).includes(q) || fold(`claude/${f.rel}`).includes(q)) out.push({ ...f, kind: 'file', root: 'claude' })
+  return out
+}
 
 // ── the composer's list ──────────────────────────────────────────────────
 
@@ -146,6 +164,7 @@ function place() {
 function render(entries, query) {
   list.replaceChildren()
   rows = []
+  entries = entries.concat(claudeEntries(query))
   if (!entries.length) {
     const empty = el('li', 'mention-empty', query ? `Rien dans /work ne correspond à « ${query} ».` : 'Ce dossier est vide.')
     empty.setAttribute('role', 'presentation')
@@ -153,12 +172,13 @@ function render(entries, query) {
   }
   let n = 0
   for (const e of entries) {
-    const type = pathType(e.path, e.kind)
+    const type = e.root === 'claude' ? 'text' : pathType(e.path, e.kind)
     const row = el('li', 'mention-row')
     row.id = `mention-row-${n++}`
     row.setAttribute('role', 'option')
     row.dataset.type = type
-    row.append(icon(type), el('span', 'mention-path', e.kind === 'dir' ? `${e.path}/` : e.path), el('span', 'mention-hint', HINTS[type] || humanSize(e.size)))
+    if (e.root === 'claude') row.append(icon(type), el('span', 'mention-path', e.label), el('span', 'mention-hint', `claude/${e.rel}`))
+    else row.append(icon(type), el('span', 'mention-path', e.kind === 'dir' ? `${e.path}/` : e.path), el('span', 'mention-hint', HINTS[type] || humanSize(e.size)))
     const entry = { ...e, node: row }
     // mousedown would take the focus from the textarea.
     row.addEventListener('mousedown', ev => ev.preventDefault())
@@ -260,8 +280,9 @@ function listing(dir) {
   return promise
 }
 
-/** The entry `path` names in /work : { path, kind, size, type }, or null. */
+/** The entry `path` names in /work : { path, kind, size, type }, or null ; one of CLAUDE_FILES : { …, root: 'claude', rel, label }. */
 export async function resolveMention(path) {
+  for (const f of CLAUDE_FILES) if (f.path === path) return { ...f, kind: 'file', type: 'text', root: 'claude' }
   const clean = path.replace(/\/+$/, '')
   if (!clean || clean.startsWith('/') || clean.includes('\\') || /(^|\/)\.\.?(\/|$)/.test(clean)) return null
   const slash = clean.lastIndexOf('/')
@@ -277,6 +298,7 @@ export function openMention(target) {
   const name = target.path.split('/').pop()
   if (type === 'animation') openAnimation(name)
   else if (type === 'page') openPage(name)
+  else if (target.root === 'claude') document.dispatchEvent(new CustomEvent('anim:edit', { detail: { path: target.rel, root: 'claude' } }))
   else if (type === 'text') document.dispatchEvent(new CustomEvent('anim:edit', { detail: { path: target.path } }))
   else document.dispatchEvent(new CustomEvent('anim:files', { detail: { path: target.path, kind: target.kind, size: target.size } }))
 }
@@ -288,8 +310,8 @@ function chip(target) {
   b.type = 'button'
   b.dataset.type = target.type
   b.dataset.path = target.path
-  b.title = `${OPENS[target.type] || 'Montrer dans Fichiers'} : ${target.path}`
-  b.append(icon(target.type), el('span', '', target.kind === 'dir' ? `${target.path}/` : target.path))
+  b.title = `${OPENS[target.type] || 'Montrer dans Fichiers'} : ${target.root === 'claude' ? `claude/${target.rel}` : target.path}`
+  b.append(icon(target.type), el('span', '', target.label || (target.kind === 'dir' ? `${target.path}/` : target.path)))
   b.addEventListener('click', () => openMention(target))
   return b
 }

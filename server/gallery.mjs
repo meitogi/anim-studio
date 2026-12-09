@@ -8,13 +8,16 @@
 
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, copyFileSync, openSync, readSync, closeSync } from 'node:fs'
+import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, openSync, readSync, closeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { pipeline } from 'node:stream/promises'
 import { hostAllowed, originAllowed } from './origin.mjs'
 import { handlePagesApi } from './pages.mjs'
+import { runtimes } from '../runtime/vite.config.mjs'
 
 const WORK = process.env.WORK_DIR || '/work'
+const RUNTIME = join(dirname(fileURLToPath(import.meta.url)), '..', 'runtime')
 const EXPORT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(mp4|webm)$/
 const EXPORT_TYPES = { mp4: 'video/mp4', webm: 'video/webm' }
 const EXPORT_LIMIT = 8 * 1024 ** 3
@@ -22,21 +25,10 @@ const VIDEO_EXT = /\.(mp4|webm|mov|m4v)$/i
 
 // ── /work bootstrap ─────────────────────────────────────────────────────
 
-/** The number on the runtime's first line (`// anim-runtime 3`), 0 if none. */
-export function runtimeVersion(text) {
-	const m = /^\/\/ anim-runtime (\d+)/.exec(text || '')
-	return m ? Number(m[1]) : 0
-}
-
-/** Copies the runtime when absent or older, and the sample animation when absent. */
+/** Copies the sample animation when absent (`root` holds template/). */
 export function bootstrapGallery(work, root) {
-	const template = join(root, 'template')
-	const shipped = readFileSync(join(template, 'anim-runtime.js'), 'utf8')
-	const target = join(work, 'anim-runtime.js')
-	const current = existsSync(target) ? readFileSync(target, 'utf8') : ''
-	if (runtimeVersion(shipped) > runtimeVersion(current)) copyFileSync(join(template, 'anim-runtime.js'), target)
 	const sample = join(work, 'animations', 'exemple')
-	if (!existsSync(sample)) cpSync(join(template, 'animations', 'exemple'), sample, { recursive: true })
+	if (!existsSync(sample)) cpSync(join(root, 'template', 'animations', 'exemple'), sample, { recursive: true })
 }
 
 // ── preview origin ──────────────────────────────────────────────────────
@@ -73,10 +65,12 @@ function plain(res, status, text) {
 
 /**
  * Serves `work` read-only on `port` through Vite (dev server : bare imports
- * resolved from /work/node_modules, reload when Claude edits a file).
+ * resolved up the folders — an animation's own node_modules, then the
+ * toolkit in /node_modules — reload when Claude edits a file), plus
+ * /anim-runtime.js and /pages-runtime.js from `runtime`.
  * Resolves to the http.Server once listening.
  */
-export async function startPreview({ work = WORK, port, host } = {}) {
+export async function startPreview({ work = WORK, port, host, runtime = RUNTIME, toolkit = process.env.TOOLKIT_DIR || '/node_modules' } = {}) {
 	const { createServer } = await import('vite')
 	const server = http.createServer()
 	const vite = await createServer({
@@ -89,10 +83,11 @@ export async function startPreview({ work = WORK, port, host } = {}) {
 		server: {
 			middlewareMode: true,
 			hmr: { server },
-			fs: { strict: true, allow: [work] },
+			fs: { strict: true, allow: [work, runtime, toolkit] },
 			allowedHosts: ['localhost', '127.0.0.1'],
 			watch: { ignored: ['**/exports/**'] },
 		},
+		plugins: [runtimes(runtime)],
 	})
 	server.on('request', (req, res) => {
 		if (!hostAllowed(req)) return plain(res, 403, 'host refused\n')

@@ -395,7 +395,7 @@ function renderBand() {
   if (!p) return
   const text = $('project-band-text')
   const strong = el('strong', '', p.title)
-  text.replaceChildren('Projet ', strong, ` — Claude lit /work/CLAUDE.md et projects/${p.nom}/CLAUDE.md`)
+  text.replaceChildren('Projet ', strong, ` — Claude lit aussi projects/${p.nom}/CLAUDE.md`)
   band.title = `Les sessions de ce projet lisent aussi projects/${p.nom}/CLAUDE.md`
 }
 

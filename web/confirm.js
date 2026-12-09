@@ -35,9 +35,9 @@ export function confirmBox(title, detail, ok = 'Supprimer') {
 }
 
 /** DELETE /api/files ; resolves to '' when done, else the reason in French. */
-export async function deletePath(path) {
+export async function deletePath(path, root = 'work') {
   try {
-    const res = await fetch(`/api/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' })
+    const res = await fetch(`/api/files?path=${encodeURIComponent(path)}${root === 'claude' ? '&root=claude' : ''}`, { method: 'DELETE' })
     if (res.ok) return ''
     const body = await res.json().catch(() => ({}))
     return body.message || (res.status === 404 ? 'Déjà supprimé.' : `La suppression a échoué (${res.status}).`)

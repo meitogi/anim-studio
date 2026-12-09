@@ -5,7 +5,7 @@ description: Motion-design recipes and rules for anim-studio animations — sett
 
 # Motion design for anim-studio
 
-Read `/work/CLAUDE.md` first : one `<canvas>`, a paused GSAP timeline made
+Read `/work/.claude/CLAUDE.md` first : one `<canvas>`, a paused GSAP timeline made
 by `build(values)` and registered with `register({ params, build })` from
 `/anim-runtime.js`, every frame a pure function of time,
 transparent background by default, `meta.json` and `CREDITS.md` in every
@@ -132,7 +132,7 @@ then `await document.fonts.load('<weight> 64px <Family>')` before drawing.
 ## Video edits : what ffmpeg can and cannot do
 
 Fixed region and fixed interval : yes (overlay, delogo / boxblur, insert or
-replace a passage, colour keying) — recipes in `/work/CLAUDE.md`. An
+replace a passage, colour keying) — recipes in `/work/.claude/CLAUDE.md`. An
 object that **moves**, or a region to track : **no**. Say it plainly :
 « Effacer ou suivre un objet qui bouge demande des modèles d'IA avec un
 GPU, que ce conteneur n'a pas. Je peux plutôt le couvrir avec un calque

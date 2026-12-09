@@ -155,7 +155,7 @@
         </section>
         <section data-panel="files" class="files" hidden>
           <div class="files-bar">
-            <nav id="files-crumbs" class="crumbs" aria-label="Dossier"></nav>
+            <label class="files-hidden small"><input id="files-hidden" type="checkbox"> Afficher les fichiers cachés</label>
             <span class="spacer"></span>
             <button id="files-zip" type="button">Tout télécharger (.zip)</button>
             <label class="button">Envoyer des fichiers<input id="files-pick" type="file" multiple hidden></label>
@@ -163,7 +163,18 @@
           <p id="files-msg" class="files-msg" hidden></p>
           <ul id="files-uploads" class="uploads"></ul>
           <div class="files-body">
-            <ul id="files-list" class="files-list"></ul>
+            <div class="files-roots">
+              <details id="root-work" class="files-root" open>
+                <summary><span class="root-name">Mes fichiers</span><span class="root-hint muted small">tes animations, vidéos, pages, projets</span></summary>
+                <nav id="files-crumbs" class="crumbs" aria-label="Dossier"></nav>
+                <ul id="files-list" class="files-list"></ul>
+              </details>
+              <details id="root-claude" class="files-root">
+                <summary><span class="root-name">Claude</span><span class="root-hint muted small">tes consignes, sa mémoire, son historique</span></summary>
+                <nav id="claude-crumbs" class="crumbs" aria-label="Dossier de Claude"></nav>
+                <ul id="claude-list" class="files-list"></ul>
+              </details>
+            </div>
             <div id="files-preview" class="files-preview"><p class="muted">Clique sur un fichier pour l'afficher ici. Glisse des fichiers sur cet onglet pour les envoyer dans le dossier ouvert.</p></div>
           </div>
           <div class="drop-hint">Dépose ici pour envoyer dans ce dossier</div>

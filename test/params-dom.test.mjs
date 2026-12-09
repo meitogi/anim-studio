@@ -9,7 +9,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
-import { describeParams } from '../template/anim-runtime.js'
+import { describeParams } from '../runtime/anim-runtime.js'
 
 const web = new URL('../web/', import.meta.url)
 const windows = []

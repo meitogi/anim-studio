@@ -1,5 +1,5 @@
 // Projects : sessions grouped under /work/projects/<nom>/, each with its own
-// CLAUDE.md (loaded by Claude in addition to /work/CLAUDE.md, see chat.mjs)
+// CLAUDE.md (loaded by Claude in addition to /work/.claude/CLAUDE.md, see chat.mjs)
 // and a project.json :
 //   { "title": "<titre libre>", "sessions": [ids], "animations": [noms],
 //     "pages": [noms], "plans": [topics] }
@@ -27,13 +27,15 @@ export const CLAUDE_TEMPLATE = `# Projet
 
 <!--
 Ce fichier est lu par Claude au début de chaque session de ce projet, en plus
-de /work/CLAUDE.md. Écris ici ce qui vaut pour tout le projet, par exemple :
+du guide du studio et de tes consignes. Écris ici ce qui vaut pour tout le projet, par exemple :
 - les couleurs, les polices, le fond (transparent ou non) ;
 - le format (16:9, 9:16…) et le nombre d'images par seconde ;
 - le ton, le public, les sources à utiliser pour les chiffres.
 Il est pris en compte à la prochaine session du projet.
 -->
 `
+/** The same, as projects made before the guide moved to /work/.claude/ have it (still « untouched »). */
+const OLD_TEMPLATE = CLAUDE_TEMPLATE.replace('du guide du studio et de tes consignes.', 'de /work/CLAUDE.md.')
 
 class HttpError extends Error {
 	constructor(status, message) {
@@ -255,7 +257,7 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 			if (d.name === 'project.json') continue
 			if (d.name === 'CLAUDE.md' && d.isFile()) {
 				const text = await readFile(join(dir, d.name), 'utf8')
-				if (text.trim() === '' || text === CLAUDE_TEMPLATE) continue
+				if (text.trim() === '' || text === CLAUDE_TEMPLATE || text === OLD_TEMPLATE) continue
 				extra.push('un CLAUDE.md écrit')
 				continue
 			}

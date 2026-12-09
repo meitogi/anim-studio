@@ -21,7 +21,7 @@ const module = (file, names) => `{\n${source(file)}\nObject.assign(window, { ${n
 const dir = (name, mtime = 1) => ({ name, kind: 'dir', size: null, mtime, deletable: false })
 const file = (name, size = 10) => ({ name, kind: 'file', size, mtime: 1, deletable: true })
 const LISTINGS = {
-	'': [dir('animations'), dir('pages'), dir('img'), dir('uploads'), file('notes.md'), file('clip.bin', 2048)],
+	'': [dir('.claude'), dir('animations'), dir('pages'), dir('img'), dir('node_modules'), dir('uploads'), file('.env', 0), file('notes.md'), file('clip.bin', 2048), file('package.json', 120), file('yarn.lock', 0)],
 	animations: [dir('nitrites-s01-titre')],
 	'animations/nitrites-s01-titre': [file('index.html'), file('meta.json')],
 	pages: [dir('outil')],
@@ -57,7 +57,10 @@ function page() {
 		const url = new URL(path, 'http://x')
 		let body = null
 		if (url.pathname === '/api/files/search') body = { entries: SEARCH[url.searchParams.get('q')] || [], truncated: false }
-		else if (url.pathname === '/api/files') {
+		else if (url.pathname === '/api/files' && url.searchParams.get('root') === 'claude') {
+			const d = url.searchParams.get('dir')
+			body = { root: 'claude', dir: d, entries: d === '' ? [dir('memory'), dir('projects'), file('.claude.json'), file('CLAUDE.md')] : [file('MEMORY.md')] }
+		} else if (url.pathname === '/api/files') {
 			const d = url.searchParams.get('dir')
 			if (LISTINGS[d]) body = { dir: d, entries: LISTINGS[d] }
 			else return { ok: false, status: 404, json: async () => ({ error: 'not-found' }) }
@@ -87,7 +90,7 @@ function page() {
 	w.eval(source('copy.js'))
 	w.eval(module('app.js', 'receive'))
 	w.eval(module('files.js', 'humanSize, openDir'))
-	w.eval(module('mentions.js', 'tokenAt, pathType, resolveMention, mentionsSettled'))
+	w.eval(module('mentions.js', 'tokenAt, pathType, resolveMention, mentionsSettled, claudeEntries'))
 	const doc = w.document
 	const prompt = doc.getElementById('prompt')
 	const settle = () => new Promise(r => setTimeout(r, 0))
@@ -325,4 +328,66 @@ test('mentions : a path out of /work or with « .. » never becomes a chip', asy
 	for (const path of ['/etc/hostname', '../x', 'img/../notes.md', 'a\\b']) assert.equal(await p.w.resolveMention(path), null, path)
 	assert.equal(await p.w.resolveMention('notes.md/'), null, 'a file named as a folder')
 	assert.deepEqual(JSON.parse(JSON.stringify(await p.w.resolveMention('notes.md'))), { path: 'notes.md', kind: 'file', size: 10, type: 'text' })
+})
+
+// ── Claude's home : two fixed entries, their chips, and Fichiers' « Claude » root ──
+
+test('mentions : « Tes consignes » and « Mémoire de Claude » are offered by name and insert their absolute path', async () => {
+	const p = page()
+	await p.type('@consig')
+	assert.deepEqual(p.rows(), ['Tes consignes'])
+	assert.equal(p.list().querySelector('.mention-hint').textContent, 'claude/CLAUDE.md')
+	await p.key('Enter')
+	assert.equal(p.prompt.value, '@/home/node/.claude/CLAUDE.md ')
+	await p.type('@memoire')
+	assert.deepEqual(p.rows(), ['Mémoire de Claude'], 'accents do not matter')
+	await p.type('@')
+	assert.deepEqual(p.rows().slice(-2), ['Tes consignes', 'Mémoire de Claude'], 'a bare @ lists them after /work')
+	await p.type('@animations/')
+	assert.ok(!p.rows().includes('Tes consignes'), 'not inside a folder of /work')
+	assert.deepEqual([...p.w.claudeEntries('claude/memory')].map(e => e.rel), ['memory/MEMORY.md'])
+})
+
+test('mentions : their chips carry the name and open the editor on Claude\'s home ; any other path there stays text', async () => {
+	const p = page()
+	p.w.receive({ type: 'user', text: 'Relis @/home/node/.claude/memory/MEMORY.md et @/home/node/.claude/settings.json' })
+	await p.w.mentionsSettled()
+	const chips = [...p.doc.querySelectorAll('.msg.user .mention-chip')]
+	assert.deepEqual(chips.map(c => c.textContent), ['Mémoire de Claude'])
+	assert.equal(chips[0].title, 'Ouvrir dans l\'éditeur : claude/memory/MEMORY.md')
+	const edits = []
+	p.doc.addEventListener('anim:edit', e => edits.push(e.detail))
+	chips[0].click()
+	assert.deepEqual(JSON.parse(JSON.stringify(edits)), [{ path: 'memory/MEMORY.md', root: 'claude' }])
+	await p.settle()
+	assert.equal(p.doc.querySelector('[data-panel="editor"] .editor-path').textContent, 'claude/memory/MEMORY.md')
+	assert.ok(p.asked.includes('/api/files/text?path=memory%2FMEMORY.md&root=claude'), 'the editor reads it from Claude\'s home')
+	assert.equal(await p.w.resolveMention('/home/node/.claude/settings.json'), null)
+})
+
+test('Fichiers : « Mes fichiers » open, « Claude » folded ; dot entries and the sandbox stubs hidden until the toggle', async () => {
+	const p = page()
+	await p.settle()
+	await p.settle()
+	const labels = id => [...p.doc.querySelectorAll(`#${id} .entry .label`)].map(e => e.textContent)
+	assert.equal(p.doc.getElementById('root-work').open, true)
+	assert.equal(p.doc.getElementById('root-claude').open, false)
+	assert.deepEqual(labels('files-list'), ['animations', 'pages', 'img', 'uploads', 'notes.md', 'clip.bin'])
+	const toggle = p.doc.getElementById('files-hidden')
+	toggle.checked = true
+	toggle.dispatchEvent(new p.w.Event('change'))
+	await p.settle()
+	await p.settle()
+	assert.deepEqual(labels('files-list'), ['.claude', 'animations', 'pages', 'img', 'node_modules', 'uploads', '.env', 'notes.md', 'clip.bin', 'package.json', 'yarn.lock'])
+	assert.ok(!p.asked.some(a => a.includes('root=claude')), 'Claude\'s home is not listed while folded')
+	const claude = p.doc.getElementById('root-claude')
+	claude.open = true
+	claude.dispatchEvent(new p.w.Event('toggle'))
+	await p.settle()
+	await p.settle()
+	assert.ok(p.asked.includes('/api/files?dir=&root=claude'))
+	assert.deepEqual(labels('claude-list'), ['CLAUDE.md', 'memory', 'projects', '.claude.json'], 'nothing hidden in « Claude » ; the person\'s two entries first')
+	assert.deepEqual([...p.doc.querySelectorAll('#claude-list .pinned')].map(e => e.textContent), ['tes consignes', 'sa mémoire'])
+	assert.equal(p.doc.getElementById('claude-crumbs').textContent, 'claude')
+	assert.equal(p.doc.querySelectorAll('#claude-list .mention').length, 0, 'no « @ » on Claude\'s files')
 })

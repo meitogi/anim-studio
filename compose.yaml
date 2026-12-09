@@ -30,9 +30,15 @@ services:
     restart: unless-stopped
     depends_on: [gateway]
     networks: [internal]
+    # work/ : the person's things, Claude's working directory. claude/ :
+    # Claude's home (history, memory, the person's own CLAUDE.md, settings),
+    # outside /work. Both must exist before `up` (owned by uid 1000).
     volumes:
       - ./work:/work
-      - claude-home:/home/node/.claude
+      - ./claude:/home/node/.claude
+      # The named volume that held Claude's home before claude/ : read once,
+      # copied into claude/ when claude/projects is absent. Remove after 0.2.
+      - claude-home:/home/node/.claude-legacy:ro
     cap_drop: [ALL]
     read_only: true
     # Claude Code runs every command in a bubblewrap sandbox (own PID and user
@@ -57,5 +63,6 @@ networks:
   external: {}
 
 volumes:
+  # Remove after 0.2 (see app's volumes).
   claude-home:
   gateway-data:

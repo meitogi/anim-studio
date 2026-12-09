@@ -1,5 +1,7 @@
 // The Files API : browse, download, zip, upload and delete inside /work,
-// nothing else.
+// and read / edit inside Claude's home (`root=claude` : /home/node/.claude,
+// the install folder's claude/) — nothing else. In Claude's home nothing is
+// uploaded, and only the memory files are deleted.
 //
 // Every path comes from the page as a path relative to /work. It is resolved
 // twice : lexically (no `..` or absolute path out of /work), then with
@@ -97,7 +99,7 @@ async function openInside(base, real) {
 
 // ── list ────────────────────────────────────────────────────────────────
 
-async function list(work, dir) {
+async function list(work, dir, root) {
 	const { base, real, rel } = await resolveInside(work, dir)
 	const entries = []
 	for (const d of await readdir(real, { withFileTypes: true })) {
@@ -112,7 +114,7 @@ async function list(work, dir) {
 		}
 		const kind = st.isDirectory() ? 'dir' : st.isFile() ? 'file' : 'other'
 		// What DELETE would accept (a link is removed as a link, so judged as one).
-		const deletable = deleteRefusal(rel ? `${rel}/${d.name}` : d.name, d.isDirectory()) === ''
+		const deletable = refusalIn(root)(rel ? `${rel}/${d.name}` : d.name, d.isDirectory()) === ''
 		entries.push({ name: d.name, kind, size: kind === 'file' ? st.size : null, mtime: st.mtimeMs, deletable })
 	}
 	entries.sort((a, b) => (a.kind === 'dir') !== (b.kind === 'dir') ? (a.kind === 'dir' ? -1 : 1) : a.name.localeCompare(b.name))
@@ -288,10 +290,10 @@ function zipSize(files) {
 export const TOO_BIG =
 	'Ce dossier est trop gros pour un zip (plus de 4 Go ou plus de 65 535 fichiers). Télécharge les fichiers un par un, ou zippe un sous-dossier.'
 
-async function zip(work, res, url) {
+async function zip(work, res, url, root) {
 	const { base, real, rel } = await resolveInside(work, url.searchParams.get('dir') ?? '')
 	if (!(await stat(real)).isDirectory()) throw new HttpError(400, 'not-a-dir')
-	const top = rel === '' ? 'work' : basename(real)
+	const top = rel === '' ? root : basename(real)
 	const files = await walk(base, real, `${top}/`)
 	if (files.length > ZIP_MAX_ENTRIES || zipSize(files) > ZIP_MAX) throw new HttpError(413, 'too-large', TOO_BIG)
 	if (url.searchParams.get('check') === '1') return json(res, 200, { files: files.length, bytes: zipSize(files) })
@@ -365,7 +367,8 @@ async function freeName(dir, name) {
 	throw new HttpError(409, 'exists')
 }
 
-async function upload(work, req, res, url) {
+async function upload(work, req, res, url, root) {
+	if (root === 'claude') throw new HttpError(403, 'read-only', 'Le dossier de Claude ne reçoit pas de fichiers.')
 	const params = url.searchParams
 	const name = params.get('name')
 	const dir = params.get('dir') ?? ''
@@ -432,11 +435,19 @@ export function deleteRefusal(rel, isDir) {
 	return ''
 }
 
+/** In Claude's home, only a memory file goes (memory/<…>, not the folder itself). */
+export function claudeDeleteRefusal(rel, isDir) {
+	if (!isDir && rel.startsWith('memory/')) return ''
+	return 'Dans le dossier de Claude, seuls les fichiers de sa mémoire (memory/) se suppriment.'
+}
+
+const refusalIn = root => (root === 'claude' ? claudeDeleteRefusal : deleteRefusal)
+
 /**
  * Deletes one entry. The entry itself is what is deleted : a symlink is
  * removed as a link, never followed ; its parent must really be in /work.
  */
-async function remove(work, req, res, url) {
+async function remove(work, req, res, url, root) {
 	const rel = url.searchParams.get('path') ?? ''
 	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\')) throw new HttpError(400, 'bad-path')
 	const base = await workRoot(work)
@@ -454,7 +465,7 @@ async function remove(work, req, res, url) {
 		throw new HttpError(404, 'not-found')
 	}
 	const relReal = target === base ? '' : target.slice(base.length + 1)
-	const refusal = deleteRefusal(relReal, st.isDirectory())
+	const refusal = refusalIn(root)(relReal, st.isDirectory())
 	if (refusal) throw new HttpError(403, 'protected', refusal)
 	if (st.isDirectory()) await rm(target, { recursive: true })
 	else await unlink(target)
@@ -541,8 +552,10 @@ async function writeText(work, req, res, url) {
 /** Entries looked at per search, at most : a huge /work answers partly, never slowly. */
 export const SEARCH_VISIT_MAX = 20_000
 const SEARCH_LIMIT_MAX = 50
-/** Not offered : dot folders and files, the toolkit. */
-const searchHidden = name => name[0] === '.' || name === 'node_modules'
+/** Left at the top of /work by Claude Code's command sandbox (and anim-studio's small package.json) : not offered. */
+const STUBS = { 'package.json': true, 'package-lock.json': true, 'yarn.lock': true, 'pnpm-lock.yaml': true, 'bunfig.toml': true }
+/** Not offered : dot folders and files, node_modules, the stubs at the top. */
+const searchHidden = (name, at) => name[0] === '.' || name === 'node_modules' || (at === '' && STUBS[name] === true)
 /** Case- and accent-insensitive. */
 const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
@@ -552,7 +565,7 @@ const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
  * symlink (stat is what makes a walk slow).
  */
 async function searchEntry(base, dir, at, d, times) {
-	if (searchHidden(d.name)) return null
+	if (searchHidden(d.name, at)) return null
 	const path = at + d.name
 	const abs = join(dir, d.name)
 	try {
@@ -660,10 +673,10 @@ async function search(work, url) {
 // ── dispatch ────────────────────────────────────────────────────────────
 
 const ROUTES = {
-	'GET /api/files': (work, req, res, url) => list(work, url.searchParams.get('dir') ?? '').then(body => json(res, 200, body)),
+	'GET /api/files': (work, req, res, url, root) => list(work, url.searchParams.get('dir') ?? '', root).then(body => json(res, 200, { root, ...body })),
 	'GET /api/files/raw': raw,
 	'HEAD /api/files/raw': raw,
-	'GET /api/files/zip': (work, req, res, url) => zip(work, res, url),
+	'GET /api/files/zip': (work, req, res, url, root) => zip(work, res, url, root),
 	'GET /api/files/search': (work, req, res, url) => search(work, url).then(body => json(res, 200, body)),
 	'POST /api/files/upload': upload,
 	'DELETE /api/files': remove,
@@ -671,13 +684,23 @@ const ROUTES = {
 	'PUT /api/files/text': writeText,
 }
 
-/** The request handler : true when the request was a Files API route. */
-export function createFiles({ work = process.env.WORK_DIR || '/work', log = console.error } = {}) {
+/**
+ * The request handler : true when the request was a Files API route.
+ * `?root=claude` points it at Claude's home ; the @ search stays on /work.
+ */
+export function createFiles({ work = process.env.WORK_DIR || '/work', claude = process.env.CLAUDE_CONFIG_DIR || '/home/node/.claude', log = console.error } = {}) {
+	const ROOTS = { work, claude }
 	return (req, res, path) => {
 		const route = ROUTES[`${req.method} ${path}`]
 		if (!route) return false
 		const url = new URL(req.url, 'http://x')
-		route(work, req, res, url).catch(e => {
+		const root = url.searchParams.get('root') || 'work'
+		if (root !== 'work' && root !== 'claude') {
+			json(res, 400, { error: 'bad-root' })
+			return true
+		}
+		const onWork = route === ROUTES['GET /api/files/search']
+		route(onWork ? work : ROOTS[root], req, res, url, onWork ? 'work' : root).catch(e => {
 			if (res.headersSent) return res.destroy()
 			if (e instanceof HttpError) return json(res, e.status, { error: e.code, message: e.message, ...(e.mtime !== undefined && { mtime: e.mtime }) })
 			if (e.code === 'ENOENT') return json(res, 404, { error: 'not-found' })

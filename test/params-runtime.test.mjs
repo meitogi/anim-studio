@@ -5,7 +5,7 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { applyValues, describe, describeParams, handleMessage, mergeValues, serialRebuild } from '../template/anim-runtime.js'
+import { applyValues, describe, describeParams, handleMessage, mergeValues, serialRebuild } from '../runtime/anim-runtime.js'
 
 /**
  * A stand-in for a GSAP timeline with only the GSAP methods the runtime
