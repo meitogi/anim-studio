@@ -84,7 +84,7 @@ function queue({ saveOk = true } = {}) {
 		label: li.querySelector('.export-job-state').textContent,
 		text: li.querySelector('.export-job-text').hidden ? '' : li.querySelector('.export-job-text').textContent,
 	}))
-	const add = (name, format = 'webm', toDisk = false) => w.document.dispatchEvent(new w.CustomEvent('anim:export', { detail: { name, format, values: {}, fill: null, toDisk } }))
+	const add = (name, format = 'webm', toDisk = false, extra = {}) => w.document.dispatchEvent(new w.CustomEvent('anim:export', { detail: { name, format, values: {}, fill: null, toDisk, ...extra } }))
 	return { w, $, encoded, notes, downloads, fetched, rows, add }
 }
 
@@ -93,7 +93,8 @@ test('export bar : « Exporter » hands the job to the queue at once, with the v
 	p.$('export-format').value = 'webm'
 	p.$('export-start').click()
 	await settle()
-	assert.deepEqual(p.added, [{ name: 'exemple', format: 'webm', fps: INFO.fps, values: { title: 'Bonjour' }, fill: null, toDisk: false }], 'the animation\'s own frame rate by default')
+	assert.deepEqual(p.added, [{ name: 'exemple', format: 'webm', fps: INFO.fps, blur: 0, values: { title: 'Bonjour' }, fill: null, toDisk: false }], 'the animation\'s own frame rate, no blur by default')
+	assert.equal(p.$('export-blur').value, '', 'motion blur is off by default')
 	assert.equal(p.$('export-status').textContent, 'exemple.webm ajouté aux exports : tu peux continuer pendant l\'encodage.')
 	assert.equal(p.$('export-queue').hidden, false, '« Voir les exports » beside it')
 
@@ -108,6 +109,25 @@ test('export bar : « Exporter » hands the job to the queue at once, with the v
 	f.$('export-start').click()
 	await settle()
 	assert.equal(f.added[0].fps, 60, 'a frame rate picked on the bar goes with the job')
+})
+
+test('export bar : « Flou de mouvement » says what it costs and goes with the job', async () => {
+	const p = bar()
+	const blur = p.$('export-blur')
+	assert.deepEqual([...blur.options].map(o => [o.value, o.textContent]), [['', 'Sans flou de mouvement'], ['4', 'Flou de mouvement léger'], ['8', 'Flou de mouvement fort'], ['32', 'Flou de mouvement film (lent)']])
+	assert.match(blur.title, /180°/, 'the tooltip names the shutter')
+	blur.value = '8'
+	blur.dispatchEvent(new p.w.Event('change'))
+	assert.equal(p.$('export-status').textContent, 'Flou de mouvement ×8 : l\'export prend environ 8 fois plus de temps.')
+	blur.value = '4'
+	blur.dispatchEvent(new p.w.Event('change'))
+	p.$('export-start').click()
+	await settle()
+	assert.equal(p.added[0].blur, 4)
+	assert.equal(p.$('export-status').textContent, 'exemple.mp4 ajouté aux exports : tu peux continuer pendant l\'encodage. Flou de mouvement ×4 : l\'export prend environ 4 fois plus de temps.')
+	blur.value = ''
+	blur.dispatchEvent(new p.w.Event('change'))
+	assert.equal(p.$('export-status').textContent, '', 'back to no blur : nothing to say')
 })
 
 test('export bar : the arrow opens « Exporter et télécharger », Esc closes it, the choice queues a download', async () => {
@@ -221,6 +241,18 @@ test('queue : « Exporter et télécharger » downloads when done ; a failure sa
 	await settle()
 	assert.equal(r.rows()[0].text, 'L\'enregistrement dans /work a échoué (HTTP 500) : la vidéo reste téléchargeable.')
 	assert.equal(r.w.document.querySelector('#exports-list a').hidden, false)
+})
+
+test('queue : a blurred job says « flou ×N » on its line and hands its blur to the encoder', async () => {
+	const q = queue()
+	q.add('nitrites', 'webm', false, { fps: 30, blur: 4 })
+	q.add('exemple', 'mp4', true, { fps: 60 })
+	await settle()
+	const formats = [...q.w.document.querySelectorAll('#exports-list .export-job-format')].map(e => e.textContent)
+	assert.deepEqual(formats, ['MP4 · 60 i/s · à télécharger', 'WebM · 30 i/s · flou ×4'])
+	assert.equal(q.encoded[0].job.blur, 4)
+	// encodeJob passes the job's blur to encode() (the real one, read from the source : jsdom cannot run it).
+	assert.match(source('queue.js'), /encode\(\{[^}]*blur: job\.blur/)
 })
 
 test('queue : the header popover opens and closes (button, Esc, a click outside)', () => {

@@ -5,6 +5,7 @@
 
 import { BufferTarget, Mp4OutputFormat, Output, Quality, VideoSample, VideoSampleSource, WebMOutputFormat, canEncodeVideo } from '/vendor/mediabunny.mjs'
 import * as preview from './preview.js'
+import { blender, subTimes } from './blur.js'
 
 // mediabunny's timer worker, from this origin (the page's CSP refuses blob: workers).
 globalThis[Symbol.for('mediabunny:workerUrl')] = '/vendor/mediabunny.worker.js'
@@ -25,10 +26,12 @@ export async function unsupported(format, info) {
 /**
  * Encodes the whole animation. `frame(t)` resolves to an ImageBitmap ;
  * `fill` is the colour under transparent pixels (null keeps the alpha).
+ * `blur` (4 or 8 ; 0 = none) makes each frame the average of that many
+ * sub-frames over a 180° shutter (blur.js).
  * Resolves to { blob, check } : check.still when every frame came out the
  * same, check.empty / check.firstEmpty for fully transparent frames.
  */
-export async function encode({ format, info, frame, fill, onProgress, signal }) {
+export async function encode({ format, info, frame, fill, blur = 0, onProgress, signal }) {
   const f = FORMATS[format]
   const { width, height, fps } = info
   const count = Math.max(1, Math.round(info.duration * fps))
@@ -44,12 +47,14 @@ export async function encode({ format, info, frame, fill, onProgress, signal }) 
   const g = canvas.getContext('2d')
   const step = 1_000_000 / fps
   const check = { still: count > 1, empty: 0, firstEmpty: null }
+  const mix = blur > 1 ? blender(width, height) : null
   let first = null
   try {
     for (let i = 0; i < count; i++) {
       if (signal.aborted) throw new DOMException('annulé', 'AbortError')
-      const bitmap = await frame(i / fps)
-      const sig = signature(bitmap)
+      const t = i / fps
+      const image = mix ? await mix.frame(subTimes(t, fps, blur), frame) : await frame(t)
+      const sig = signature(image)
       if (first === null) first = sig
       else if (sig !== first) check.still = false
       if (sig === EMPTY) {
@@ -60,8 +65,8 @@ export async function encode({ format, info, frame, fill, onProgress, signal }) 
         g.fillStyle = fill
         g.fillRect(0, 0, width, height)
       } else g.clearRect(0, 0, width, height)
-      g.drawImage(bitmap, 0, 0, width, height)
-      bitmap.close()
+      g.drawImage(image, 0, 0, width, height)
+      if (!mix) image.close()
       const sample = new VideoSample(new VideoFrame(canvas, { timestamp: Math.round(i * step), duration: Math.round(step) }))
       await source.add(sample)
       sample.close()
@@ -80,10 +85,10 @@ export async function encode({ format, info, frame, fill, onProgress, signal }) 
 // from a real export, in the page, without opening the file.
 const EMPTY = -1
 let thumb = null
-function signature(bitmap) {
+function signature(image) {
   thumb ||= new OffscreenCanvas(32, 18).getContext('2d', { willReadFrequently: true })
   thumb.clearRect(0, 0, 32, 18)
-  thumb.drawImage(bitmap, 0, 0, 32, 18)
+  thumb.drawImage(image, 0, 0, 32, 18)
   const d = thumb.getImageData(0, 0, 32, 18).data
   let h = 0
   let alpha = 0
@@ -115,6 +120,10 @@ const moreBtn = $('export-more')
 const menu = $('export-menu')
 const downloadBtn = $('export-download-now')
 const status = $('export-status')
+const blurSelect = $('export-blur')
+
+/** What motion blur costs, said on the bar. */
+export const slower = n => `Flou de mouvement ×${n} : l'export prend environ ${n} fois plus de temps.`
 
 export const fileName = (name, ext) => `${name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '') || 'animation'}.${ext}`
 export const size = bytes => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} ko` : `${(bytes / 1e6).toFixed(1).replace('.', ',')} Mo`)
@@ -141,12 +150,13 @@ async function add(toDisk) {
   const format = $('export-format').value
   // The video's frame rate : the animation's own, or one picked here (each frame is computed at its time, not repeated).
   const fps = Number($('export-fps').value) || info.fps
+  const blur = Number(blurSelect.value) || 0
   const why = await unsupported(format, { ...info, fps })
   if (why) return (status.textContent = why)
   // MP4 has no transparency : transparent pixels go on black, or on green when that is the preview's background.
   const fill = format === 'mp4' ? (background === 'green' ? preview.CHROMA_GREEN : '#000') : null
-  document.dispatchEvent(new CustomEvent('anim:export', { detail: { name, format, fps, values: { ...values }, fill, toDisk } }))
-  status.textContent = `${fileName(name, format)} ajouté aux exports : tu peux continuer pendant l'encodage.`
+  document.dispatchEvent(new CustomEvent('anim:export', { detail: { name, format, fps, blur, values: { ...values }, fill, toDisk } }))
+  status.textContent = `${fileName(name, format)} ajouté aux exports : tu peux continuer pendant l'encodage.${blur ? ` ${slower(blur)}` : ''}`
   $('export-queue').hidden = false
 }
 
@@ -157,6 +167,7 @@ $('preview-mention').addEventListener('click', () => {
 })
 
 $('export-start').addEventListener('click', () => add(false))
+blurSelect.addEventListener('change', () => (status.textContent = blurSelect.value ? slower(blurSelect.value) : ''))
 downloadBtn.addEventListener('click', () => add(true))
 moreBtn.addEventListener('click', () => openMenu(menu.hidden))
 document.addEventListener('keydown', e => {

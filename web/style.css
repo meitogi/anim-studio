@@ -133,3 +133,9 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
 .copy-inline { cursor: pointer; position: relative; }
 .copy-inline:hover { outline: 1px solid var(--line); }
 .copy-inline[data-copied]::after { content: attr(data-copied); position: absolute; left: 50%; bottom: calc(100% + .2rem); transform: translateX(-50%); white-space: nowrap; font: .72rem system-ui, sans-serif; color: var(--accent-fg); background: var(--accent); border-radius: 5px; padding: .1rem .4rem; pointer-events: none; }
+
+/* Aperçu « Comme la vidéo » : the toggle, and the blurred frames drawn over the animation. */
+#preview-asvideo[aria-pressed="true"] { border-color: var(--accent); background: var(--user); }
+.stage .stage-blur { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; display: none; }
+.stage[data-blurred] .stage-blur { display: block; }
+.stage[data-blurred] iframe { opacity: 0; }
