@@ -301,10 +301,74 @@ test('keyboard in the tab row : one Tab stop (the tab shown), ← → Début Fin
 	assert.deepEqual(labels(), ['work', 'Vidéos', 'Terminal'], 'Suppr closes the focused tab')
 	assert.equal(w.document.activeElement.querySelector('.tab-label')?.textContent, 'work', 'the focus on the tab shown')
 	assert.equal($('side-panel').hidden, false)
+	// Suppr on the tab shown : its neighbour is shown and keeps the keyboard.
+	key('Delete')
+	await tick()
+	assert.deepEqual(labels(), ['Vidéos', 'Terminal'])
+	assert.equal(w.document.querySelector('.tabs [aria-selected="true"] .tab-label').textContent, 'Vidéos')
+	assert.equal(w.document.activeElement.querySelector('.tab-label')?.textContent, 'Vidéos', 'the focus follows to the tab now shown')
 	// Alt+← stays Back's : the row leaves it alone.
 	const alt = new w.KeyboardEvent('keydown', { key: 'ArrowLeft', altKey: true, bubbles: true, cancelable: true })
 	w.document.activeElement.dispatchEvent(alt)
 	assert.equal(alt.defaultPrevented, false)
+})
+
+test('keyboard in the tab row and a terminal : Suppr or Entrée onto a terminal keeps the focus on the row ; a mouse click gives it to the terminal', async () => {
+	const { w, layout } = studio()
+	// xterm.js as far as terminal.js uses it : focus() goes to its helper textarea.
+	w.Terminal = class {
+		cols = 80
+		rows = 24
+		open(box) {
+			this.input = w.document.createElement('textarea')
+			this.input.className = 'xterm-helper-textarea'
+			box.append(this.input)
+		}
+		focus() {
+			this.input.focus()
+		}
+		loadAddon() {}
+		onData() {}
+		onResize() {}
+		reset() {}
+		dispose() {}
+	}
+	w.FitAddon = class {
+		fit() {}
+	}
+	w.ResizeObserver = class {
+		observe() {}
+	}
+	w.requestAnimationFrame = cb => setTimeout(cb, 0)
+	w.eval(`{\n${source('terminal.js')}\n}`)
+	layout.openPanel('terminal')
+	await tick()
+	const tabOf = label => [...w.document.querySelectorAll('.tabs [role="tab"]')].find(b => b.querySelector('.tab-label').textContent === label)
+	const where = () => (w.document.activeElement.getAttribute('role') === 'tab' ? `tab ${w.document.activeElement.querySelector('.tab-label').textContent}` : w.document.activeElement.className)
+	assert.equal(where(), 'xterm-helper-textarea', 'opened from the menu : the terminal takes the keys')
+	// Galerie shown, its tab focused, Suppr : the terminal beside it is shown, the focus stays on the row.
+	tabOf('Galerie').click()
+	tabOf('Galerie').focus()
+	tabOf('Galerie').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Delete', bubbles: true, cancelable: true }))
+	await tick()
+	await tick()
+	assert.equal(w.document.querySelector('.tabs [aria-selected="true"] .tab-label').textContent, 'Terminal')
+	assert.equal(where(), 'tab Terminal', 'Suppr onto a terminal : still on the row')
+	// Entrée on a tab (a click with no pointer, detail 0) onto a terminal : the same.
+	layout.openPanel('files')
+	await tick()
+	tabOf('Terminal').focus()
+	tabOf('Terminal').dispatchEvent(new w.MouseEvent('click', { bubbles: true, detail: 0 }))
+	await tick()
+	await tick()
+	assert.equal(where(), 'tab Terminal', 'Entrée onto a terminal : still on the row')
+	// A mouse click (detail 1) on a terminal tab : the terminal takes the keys, as before.
+	tabOf('work').click()
+	await tick()
+	tabOf('Terminal').dispatchEvent(new w.MouseEvent('click', { bubbles: true, detail: 1 }))
+	await tick()
+	await tick()
+	assert.equal(where(), 'xterm-helper-textarea', 'a mouse click : the terminal')
 })
 
 test('tab row cut : the cut edge says so (tabs.css fades it), none when everything shows', () => {

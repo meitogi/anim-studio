@@ -159,3 +159,22 @@ test('timeline : under the stage, one notch per image ; a drag pauses on that im
 	assert.equal($('preview-image').textContent, 'image 76 / 100')
 	assert.equal(scrub.value, '3')
 })
+
+test('« Rejouer » then « Comme la vidéo » at once : the stepping starts from 0, not from where the animation was', async () => {
+	const p = page()
+	const { $ } = p
+	const f = p.show(p.tab('t1', 'exemple'))
+	p.ready(f)
+	// At its end, as an animation that has finished.
+	p.from(f, { type: 'anim:time', t: 4 })
+	p.posts.length = 0
+	$('preview-replay').click()
+	assert.equal($('preview-time').textContent, '0.00 s / 4.00 s', 'the time says it at once')
+	// « Comme la vidéo » before the animation's next anim:time.
+	$('preview-asvideo').click()
+	await new Promise(r => setTimeout(r, 200))
+	const sought = p.posts.filter(([, m]) => m.type === 'anim:seek').map(([, m]) => m.t)
+	assert.ok(sought.length >= 3, `stepping on : ${JSON.stringify(sought)}`)
+	assert.equal(sought[0], 0, 'from the start')
+	$('preview-asvideo').click()
+})

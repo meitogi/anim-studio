@@ -96,7 +96,8 @@ function start(t, resume) {
   })
   socket.addEventListener('open', () => {
     setState(t, resume ? `Session ${resume.slice(0, 8)}… reprise` : 'Nouvelle session')
-    if (t === current) t.term.focus()
+    // Not while the keyboard is on the tab row (a tab shown with Entrée or Suppr) : it stays there.
+    if (t === current && !document.activeElement?.closest('.panel-head .tabs')) t.term.focus()
   })
   socket.addEventListener('close', () => {
     if (t.ws === socket) t.ws = null
@@ -113,7 +114,7 @@ $('term-resume').addEventListener('click', () => current && start(current, selec
 $('term-stop').addEventListener('click', () => current?.ws?.close())
 
 document.addEventListener('anim:tab', e => {
-  const { tab } = e.detail
+  const { tab, keep } = e.detail
   if (tab.kind !== 'terminal') return
   current = ensure(tab.id)
   for (const id in terms) terms[id].box.hidden = terms[id] !== current
@@ -122,7 +123,8 @@ document.addEventListener('anim:tab', e => {
   requestAnimationFrame(() => {
     if (!current) return
     fitNow(current)
-    current.term.focus()
+    // Shown from the row's keyboard : the focus stays on the row.
+    if (!keep) current.term.focus()
   })
 })
 // The tab's × : its process stops with its socket.

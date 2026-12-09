@@ -375,8 +375,9 @@ function count() {
  * Shows the active tab's view : the one on screen steps aside (anim:tab-leave),
  * the module of the new one builds it (anim:tab), then its section shows.
  * `force` : anim:tab even when that tab is already on screen (a step).
+ * `keep` : shown from the row's keyboard — the view leaves the focus on the row (anim:tab's detail.keep).
  */
-export function show(force = false) {
+export function show(force = false, keep = false) {
   const tab = tabs.active()
   for (const b of row.querySelectorAll('[role="tab"]')) {
     const on = b.dataset.id === tab?.id
@@ -388,7 +389,7 @@ export function show(force = false) {
     if (prev) leave(prev)
   } else if (!force) return
   shown = tab?.id ?? null
-  if (tab) fire('anim:tab', { tab })
+  if (tab) fire('anim:tab', { tab, keep })
   const view = tab ? viewOf(tab) : null
   for (const p of panels.querySelectorAll(':scope > [data-panel]')) p.hidden = p.dataset.panel !== view
   const section = view && sectionOf(view)
@@ -415,14 +416,14 @@ export function openTab(kind, options) {
   return tab
 }
 
-export function selectTab(id) {
+export function selectTab(id, keep = false) {
   if (!tabs.activate(id)) return
   render()
-  show()
+  show(false, keep)
 }
 
-/** Closes `id` once its module agrees ; the last one gone, anim:tabs-empty. Resolves true when closed. */
-export async function closeTab(id) {
+/** Closes `id` once its module agrees ; the last one gone, anim:tabs-empty. Resolves true when closed. `keep` : as show(). */
+export async function closeTab(id, keep = false) {
   const tab = tabs.get(id)
   if (!tab) return false
   const ask = beforeClose[tab.kind]
@@ -435,7 +436,7 @@ export async function closeTab(id) {
   delete dirty[id]
   fire('anim:tab-close', { tab })
   render()
-  if (tabs.list().length) show()
+  if (tabs.list().length) show(false, keep)
   else {
     save()
     fire('anim:tabs-empty', {})
@@ -611,7 +612,8 @@ if (page) {
     const x = e.target.closest('[data-close-id]')
     if (x) return closeTab(x.dataset.closeId)
     const b = e.target.closest('[role="tab"]')
-    if (b) selectTab(b.dataset.id)
+    // A click with no pointer (detail 0) is Entrée / Espace on the tab : the focus stays on the row.
+    if (b) selectTab(b.dataset.id, e.detail === 0)
   })
   // The keyboard in the row : ← → Début Fin move the focus along the tabs, Entrée / Espace show one (the browser's click), Suppr (a Mac's ⌫) closes it.
   row.addEventListener('keydown', e => {
@@ -628,7 +630,7 @@ if (page) {
       next.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
     } else if (e.key === 'Delete' || e.key === 'Backspace') {
       e.preventDefault()
-      closeTab(b.dataset.id)
+      closeTab(b.dataset.id, true)
     }
   })
   row.addEventListener('mousedown', e => e.button === 1 && e.target.closest('.tab-item') && e.preventDefault())

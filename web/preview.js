@@ -274,6 +274,9 @@ fpsSelect.addEventListener('change', () => info && showTime(shown))
 
 $('preview-replay').addEventListener('click', () => {
   setPaused(false)
+  // From the start now, not when the animation next says its time : « Comme la vidéo » right after starts at 0.
+  shown = 0
+  if (info) showTime(0)
   if (current && asVideo && info) step(0)
   else if (current) frame.contentWindow.postMessage({ type: 'anim:play', t: 0 }, PREVIEW)
   if (background === 'video') {
