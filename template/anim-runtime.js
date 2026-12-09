@@ -1,4 +1,4 @@
-// anim-runtime 3
+// anim-runtime 4
 // The bridge between an animation and the anim-studio page. The number on the
 // first line is this file's version : anim-studio replaces /work/anim-runtime.js
 // when the copy in its image has a higher one. Do not edit this copy.
