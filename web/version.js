@@ -79,7 +79,11 @@ async function getJson(url) {
 function renderVersions() {
   const { app, gateway } = state
   const node = $('version')
-  node.textContent = `app ${app || '?'} · passerelle ${gateway || '?'}`
+  // Under the title : the app's version alone ; hovering shows both containers.
+  node.textContent = `v${app || '?'}`
+  const both = `anim-studio ${app || '?'} · passerelle ${gateway || '?'}`
+  node.title = both.replace(' · ', '\n')
+  node.setAttribute('aria-label', both)
   const mismatch = Boolean(app) && app !== gateway
   node.classList.toggle('version-warn', mismatch)
   const note = $('version-note')

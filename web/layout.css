@@ -3,8 +3,8 @@
    confirmation, and the narrow window (sheet + drawer). */
 
 .only-narrow { display: none; }
-.top .brand { margin-right: .5rem; font-size: 14px; }
-.top .brand #version { font-weight: 400; font-size: 11px; }
+.top .brand { margin-right: .5rem; font-size: 14px; display: flex; flex-direction: column; line-height: 1.1; }
+.top .brand #version { font-weight: 400; font-size: 10.5px; cursor: default; }
 .menu { display: flex; align-items: center; gap: .1rem; flex-wrap: wrap; }
 /* The header menu : quiet buttons, a background on hover. */
 .menu > button { border-color: transparent; background: transparent; }
