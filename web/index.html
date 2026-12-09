@@ -36,7 +36,14 @@
     <button id="menu-toggle" class="only-narrow" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
     <nav id="menu" class="menu" aria-label="Menu">
       <button type="button" data-open="gallery">Galerie</button>
-      <button type="button" data-open="pages">Pages</button>
+      <div id="pages-menu" class="pages-menu">
+        <button id="pages-toggle" type="button" aria-expanded="false" aria-controls="pages-pop">Pages</button>
+        <div id="pages-pop" class="pages-pop" hidden>
+          <ul id="pages-pop-list" class="pages-pop-list"></ul>
+          <p id="pages-pop-empty" class="muted small" hidden>Aucune page pour l'instant.</p>
+          <button id="pages-all" type="button" class="link">Toutes les pages</button>
+        </div>
+      </div>
       <button type="button" data-open="files">Fichiers</button>
       <a id="network-link" class="network" target="_blank" rel="noopener">Sites autorisés <span id="network-count" class="count" hidden></span></a>
       <button id="launch-open" type="button">Lancer / mettre à jour</button>
@@ -118,6 +125,7 @@
           <button role="tab" aria-selected="false" data-tab="terminal" class="extra" hidden>Terminal</button>
           <button role="tab" aria-selected="false" data-tab="pages" class="extra" hidden>Pages</button>
         </nav>
+        <button id="panel-wide" class="panel-wide" type="button" title="Afficher en grand" aria-label="Afficher en grand"><svg class="to-wide" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 9 7M6.5 13.5h-4v-4M2.5 13.5 7 9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="to-beside" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 6.5h-4v-4M9.5 6.5 14 2M2.5 9.5h4v4M6.5 9.5 2 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button id="panel-close" class="panel-close" type="button" title="Fermer le panneau" aria-label="Fermer le panneau">×</button>
       </div>
       <div class="tab-panels">
@@ -221,21 +229,11 @@
         <section data-panel="videos" hidden></section>
         <section data-panel="pages" class="pages" hidden>
           <div class="pages-bar">
-            <button id="pages-back" type="button" hidden>‹ Toutes les pages</button>
-            <span id="pages-title" class="pages-title"></span>
             <span class="spacer"></span>
-            <button id="pages-reload" type="button" title="Recharge la page" hidden>Recharger</button>
             <button id="pages-refresh" type="button">Actualiser</button>
           </div>
           <p id="pages-empty" class="placeholder" hidden>Les pages créées par Claude apparaîtront ici : demande-lui une mini-app (un outil, un tableau, un carnet…).</p>
           <ul id="pages-list" class="pages-list" hidden></ul>
-          <!-- A page is Claude's own app on the preview origin. allow-scripts : it is an app ;
-               allow-same-origin : it keeps that origin, so its calls to /_pages carry it (an opaque
-               origin is refused) and it can use its own storage — it still cannot touch this page,
-               another origin ; allow-forms : its forms fire submit (form-action 'none' keeps them
-               from going anywhere) ; allow-downloads : it can hand a file it made to the person.
-               No popups, no top navigation, no modals. -->
-          <iframe id="pages-frame" class="pages-frame" title="Page" sandbox="allow-scripts allow-same-origin allow-forms allow-downloads" hidden></iframe>
         </section>
       </div>
     </aside>
