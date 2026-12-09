@@ -8,21 +8,23 @@
 //   (await import('/version.js')).applyTags([{ name: 'v9.9.9' }])
 // — the page itself never reads a fake tag.
 
-export const COMPOSE_OCI = 'oci://ghcr.io/meitogi/anim-studio-compose:latest'
-export const COMPOSE_URL = 'https://raw.githubusercontent.com/meitogi/anim-studio/main/compose.yaml'
+export const RAW_URL = 'https://raw.githubusercontent.com/meitogi/anim-studio/main'
+export const INSTALL_URL = `${RAW_URL}/install.ps1`
+export const COMPOSE_URL = `${RAW_URL}/compose.release.yaml`
 export const TAGS_API = 'https://api.github.com/repos/meitogi/anim-studio/tags?per_page=100'
 export const TAGS_PAGE = 'https://github.com/meitogi/anim-studio/tags'
 export const PAGE_PORT = 26300
+// install.ps1 creates this folder in the person's home ; every command names its
+// compose.yaml, so they work from any folder.
+export const INSTALL_DIR = '$HOME\\anim-studio'
+const COMPOSE = `docker compose -f "${INSTALL_DIR}\\compose.yaml"`
 
 export const COMMANDS = [
-  { id: 'folder', label: 'Créer le dossier (la première fois)', command: 'mkdir anim-studio; cd anim-studio' },
-  { id: 'start', label: 'Lancer', command: `docker compose -f ${COMPOSE_OCI} up -d` },
-  { id: 'open', label: 'Ouvrir la page', command: `start http://localhost:${PAGE_PORT}` },
-  { id: 'update', label: 'Mettre à jour', command: `docker compose -f ${COMPOSE_OCI} pull; docker compose -f ${COMPOSE_OCI} up -d` },
-  { id: 'stop', label: 'Arrêter', command: `docker compose -f ${COMPOSE_OCI} down` },
-  { id: 'fallback-start', label: 'Lancer, si oci:// est refusé', command: `iwr ${COMPOSE_URL} -OutFile compose.yaml; docker compose up -d` },
-  { id: 'fallback-update', label: 'Mettre à jour, si oci:// est refusé', command: `iwr ${COMPOSE_URL} -OutFile compose.yaml; docker compose pull; docker compose up -d` },
-  { id: 'fallback-stop', label: 'Arrêter, si oci:// est refusé', command: 'docker compose down' },
+  { id: 'install', label: 'Installer ou mettre à jour', command: `irm ${INSTALL_URL} | iex` },
+  { id: 'open', label: 'Ouvrir la page', command: `start http://127.0.0.1:${PAGE_PORT}` },
+  { id: 'stop', label: 'Arrêter', command: `${COMPOSE} down` },
+  { id: 'logs', label: 'Voir les journaux', command: `${COMPOSE} logs --tail 100` },
+  { id: 'console', label: 'Claude en console, si la page ne marche plus (demande le token)', command: `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; ${COMPOSE} exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` },
 ]
 
 // ── versions ─────────────────────────────────────────────────────────────
@@ -138,7 +140,7 @@ async function copy(text, button) {
 /** Fills Aide › « Lancer / mettre à jour ». */
 function buildLaunch() {
   const box = $('help-launch')
-  const intro = el('p', 'muted', 'À lancer dans PowerShell, dans le dossier anim-studio. Les conteneurs ne peuvent pas se mettre à jour eux-mêmes : c\'est toi qui lances la commande.')
+  const intro = el('p', 'muted', 'À lancer dans PowerShell, depuis n\'importe quel dossier. Les conteneurs ne peuvent pas se mettre à jour eux-mêmes : c\'est toi qui lances la commande.')
   const status = el('p', 'update-status')
   status.id = 'update-status'
   const news = el('a', '', 'Voir les nouveautés (tags GitHub)')
@@ -149,7 +151,7 @@ function buildLaunch() {
 
   const port = Number(location.port) || 80
   if (port !== PAGE_PORT) {
-    box.append(el('p', 'launch-note', `Tes ports sont décalés : dans la même fenêtre PowerShell, tape d'abord $env:ANIM_STUDIO_PORTS="${port}-${port + 2}" et ouvre http://localhost:${port}.`))
+    box.append(el('p', 'launch-note', `Tes ports sont décalés : dans la même fenêtre PowerShell, tape d'abord $env:ANIM_STUDIO_PORTS="${port}-${port + 2}" et ouvre http://127.0.0.1:${port}.`))
   }
 
   const list = el('ul', 'launch-commands')

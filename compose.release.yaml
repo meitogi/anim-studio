@@ -1,0 +1,49 @@
+# anim-studio, released images : what install.ps1 downloads as compose.yaml.
+# Same two containers as the repo's compose.yaml (the dev build — read its
+# comments for the why of each option), pulled from ghcr.io instead of built.
+# test/compose-release.test.mjs keeps the two files from drifting.
+#
+# Ports : 26300 page · 26301 preview · 26302 Network page, on 127.0.0.1.
+# ANIM_STUDIO_PORTS=27000-27002 moves the three together.
+# ANIM_STUDIO_VERSION=0.1.0 pins a version (default : latest).
+# Next to this file : seccomp.json, work/ and claude/ (both must exist before `up`).
+
+services:
+  gateway:
+    image: ghcr.io/meitogi/anim-studio-gateway:${ANIM_STUDIO_VERSION:-latest}
+    restart: unless-stopped
+    networks: [internal, external]
+    ports:
+      - "127.0.0.1:${ANIM_STUDIO_PORTS:-26300-26302}:26300-26302"
+    volumes:
+      - gateway-data:/data
+    cap_drop: [ALL]
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: [/tmp]
+
+  app:
+    image: ghcr.io/meitogi/anim-studio:${ANIM_STUDIO_VERSION:-latest}
+    restart: unless-stopped
+    depends_on: [gateway]
+    networks: [internal]
+    volumes:
+      - ./work:/work
+      - ./claude:/home/node/.claude
+      # Claude's home before claude/ : read once, copied into claude/. Remove after 0.2.
+      - claude-home:/home/node/.claude-legacy:ro
+    cap_drop: [ALL]
+    read_only: true
+    security_opt: ["no-new-privileges:true", "seccomp=./seccomp.json", "systempaths=unconfined"]
+    tmpfs: ["/tmp:exec,size=2g"]
+    init: true
+
+networks:
+  internal:
+    internal: true
+  external: {}
+
+volumes:
+  # Remove after 0.2 (see app's volumes).
+  claude-home:
+  gateway-data:
