@@ -1,16 +1,22 @@
 :root {
   color-scheme: light dark;
-  --bg: #f6f6f8; --panel: #ffffff; --fg: #1c1c21; --muted: #6c6c78; --line: #e6e6ec; --hover: #ededf2;
-  --accent: #3b5bdb; --accent-fg: #fff; --user: #e8edff; --danger: #c62828; --warn: #b26a00; --ok: #2e7d32;
+  /* --line : dividers ; --line-strong : the edge of a control (≥ 3:1 on --panel and --bg, WCAG 1.4.11) ;
+     --muted : secondary text (≥ 4.5:1) ; --fg : body text (≥ 7:1) ; --press : a control held down. */
+  --bg: #f3f3f6; --panel: #ffffff; --fg: #1c1c21; --muted: #5f5f6b; --line: #e2e2e8; --line-strong: #85858f; --hover: #e7e7ed; --press: #d9d9e1;
+  --accent: #3b5bdb; --accent-fg: #fff; --user: #e8edff; --danger: #c62828; --danger-fg: #fff; --warn: #9a5b00; --ok: #2e7d32;
+  --scroll-thumb: #b4b4bf;
   --checker-a: #d6d6dc; --checker-b: #f4f4f7;
   /* One height for every control (buttons, selects, inputs, tabs' boxes), one type size for the chrome. */
   --ctl-h: 28px; --fs-ui: 13px; --fs-small: 12px; --fs-chat: 14px;
   --radius: 8px; --radius-ctl: 6px;
+  /* Every scroll area in the theme's colours (scrollbar-color is inherited). */
+  scrollbar-color: var(--scroll-thumb) transparent;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #141418; --panel: #1d1d23; --fg: #ececf1; --muted: #9a9aa8; --line: #2a2a32; --hover: #26262e;
-    --accent: #7c95ff; --accent-fg: #0e0e12; --user: #262c44; --danger: #ef5350; --warn: #ffb74d; --ok: #66bb6a;
+    --bg: #121216; --panel: #1d1d23; --fg: #ececf1; --muted: #a2a2b0; --line: #2e2e37; --line-strong: #73737f; --hover: #2b2b34; --press: #383843;
+    --accent: #7c95ff; --accent-fg: #0e0e12; --user: #262c44; --danger: #ef5350; --danger-fg: #0e0e12; --warn: #ffb74d; --ok: #66bb6a;
+    --scroll-thumb: #4a4a56;
     --checker-a: #2a2a31; --checker-b: #36363e;
   }
 }
@@ -26,7 +32,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: .92em; }
 /* Controls : button, .button (a label or a link drawn as one), select and
    text inputs share the height, the type size and the corner. */
 button, .button, select, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) {
-  font: inherit; font-size: var(--fs-ui); min-height: var(--ctl-h); border-radius: var(--radius-ctl); border: 1px solid var(--line); color: var(--fg);
+  font: inherit; font-size: var(--fs-ui); min-height: var(--ctl-h); border-radius: var(--radius-ctl); border: 1px solid var(--line-strong); color: var(--fg);
 }
 /* align-items : a control a component lays out as flex or grid (the « + » and
    its label, an icon and its text) keeps its content on the box's middle line
@@ -35,13 +41,15 @@ button, .button { padding: 0 .65rem; background: var(--panel); cursor: pointer; 
 .button { display: inline-flex; align-items: center; gap: .35rem; text-decoration: none; white-space: nowrap; }
 select { height: var(--ctl-h); padding: 0 .35rem; background: var(--panel); max-width: 14rem; }
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]) { height: var(--ctl-h); padding: 0 .55rem; background: var(--bg); }
-textarea { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-ctl); padding: .4rem .55rem; }
+textarea { font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius-ctl); padding: .4rem .55rem; }
 button:hover, .button:hover { background: var(--hover); }
+button:active:not(:disabled, .primary, .danger), .button:active:not(.primary) { background: var(--press); }
+:is(button.primary, button.danger):active:not(:disabled) { filter: brightness(.9); }
 button.primary, .button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
-button.danger { background: var(--danger); border-color: var(--danger); color: #fff; }
+button.danger { background: var(--danger); border-color: var(--danger); color: var(--danger-fg); }
 button.primary:hover { background: var(--accent); filter: brightness(1.08); }
 button.danger:hover { background: var(--danger); filter: brightness(1.08); }
-button:disabled { opacity: .5; cursor: default; filter: none; }
+button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 :is(button, .button, select, input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 /* A square button holding one glyph or icon (close, fold, delete). */
 .icon-only, .panel-close, .rail-collapse, .anim-card .delete, .entry .delete { width: var(--ctl-h); padding: 0; display: inline-grid; place-items: center; }
@@ -71,7 +79,7 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
 .link-state[data-up="true"] { background: var(--ok); }
 .network { display: inline-flex; gap: .35rem; align-items: center; height: var(--ctl-h); padding: 0 .65rem; border: 1px solid transparent; border-radius: var(--radius-ctl); color: var(--fg); text-decoration: none; }
 .network:hover { background: var(--hover); }
-.count { background: var(--danger); color: #fff; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px; padding: 0 .35rem; min-width: 16px; text-align: center; }
+.count { background: var(--danger); color: var(--danger-fg); border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 16px; padding: 0 .35rem; min-width: 16px; text-align: center; }
 
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: .65rem .75rem; }
 .issued { display: flex; align-items: center; gap: .5rem; font-size: var(--fs-ui); color: var(--muted); flex-wrap: wrap; }
@@ -107,8 +115,8 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
 .tabs { display: flex; gap: .15rem; overflow-x: auto; }
 /* Tabs are buttons too : same height ; the selected one filled. */
 .tabs button { border-color: transparent; background: transparent; color: var(--muted); }
-.tabs button:hover { color: var(--fg); }
-.tabs button[aria-selected="true"] { background: var(--hover); color: var(--fg); font-weight: 600; }
+.tabs button:hover { color: var(--fg); background: var(--hover); }
+.tabs button[aria-selected="true"] { background: var(--hover); color: var(--fg); font-weight: 600; box-shadow: inset 0 -2px 0 var(--accent); }
 .tab-panels { flex: 1; min-height: 0; background: var(--panel); }
 .tab-panels > section { height: 100%; }
 .placeholder { display: grid; place-items: center; color: var(--muted); padding: 2rem; text-align: center; }

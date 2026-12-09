@@ -136,10 +136,10 @@
         <nav class="tabs" role="tablist">
           <button role="tab" aria-selected="false" data-tab="preview">Aperçu</button>
           <button role="tab" aria-selected="true" data-tab="gallery">Galerie</button>
-          <button role="tab" aria-selected="false" data-tab="files" class="extra" hidden>Fichiers</button>
-          <button role="tab" aria-selected="false" data-tab="videos" class="extra" hidden>Vidéos</button>
-          <button role="tab" aria-selected="false" data-tab="terminal" class="extra" hidden>Terminal</button>
-          <button role="tab" aria-selected="false" data-tab="pages" class="extra" hidden>Pages</button>
+          <span class="closable-tab"><button role="tab" aria-selected="false" data-tab="files" class="extra" hidden>Fichiers</button><button class="tab-close" type="button" data-close-tab="files" title="Fermer Fichiers" aria-label="Fermer l'onglet Fichiers">×</button></span>
+          <span class="closable-tab"><button role="tab" aria-selected="false" data-tab="videos" class="extra" hidden>Vidéos</button><button class="tab-close" type="button" data-close-tab="videos" title="Fermer Vidéos" aria-label="Fermer l'onglet Vidéos">×</button></span>
+          <span class="closable-tab"><button role="tab" aria-selected="false" data-tab="terminal" class="extra" hidden>Terminal</button><button class="tab-close" type="button" data-close-tab="terminal" title="Fermer (le terminal continue)" aria-label="Fermer l'onglet Terminal">×</button></span>
+          <span class="closable-tab"><button role="tab" aria-selected="false" data-tab="pages" class="extra" hidden>Pages</button><button class="tab-close" type="button" data-close-tab="pages" title="Fermer Pages" aria-label="Fermer l'onglet Pages">×</button></span>
           <span class="editor-tab"><button role="tab" aria-selected="false" data-tab="editor" class="extra" hidden>CLAUDE.md</button><button id="editor-close" class="tab-close" type="button" title="Fermer ce fichier" aria-label="Fermer le fichier">×</button></span>
         </nav>
         <a id="panel-newtab" class="panel-step" href="/" target="_blank" rel="noopener" title="Ouvrir dans un nouvel onglet" aria-label="Ouvrir dans un nouvel onglet"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5 7.5 8.5M12 9.5v3.5a.5.5 0 0 1-.5.5h-9a.5.5 0 0 1-.5-.5v-9a.5.5 0 0 1 .5-.5H6.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></a>

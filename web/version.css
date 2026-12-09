@@ -6,10 +6,15 @@
 .help-launch p { margin: .4rem 0; font-size: var(--fs-ui); }
 .help-launch a { color: var(--accent); font-size: var(--fs-ui); }
 .launch-note { color: var(--warn); }
-.launch-commands { list-style: none; margin: .7rem 0; padding: 0; display: grid; gap: .55rem; }
-.launch-label { display: block; font-size: var(--fs-small); color: var(--muted); margin-bottom: .2rem; }
+.launch-commands { list-style: none; margin: .6rem 0; padding: 0; display: grid; gap: .4rem; }
+/* Each command on one line with its label at its left : the list fits a 1280×720 window. */
+.launch-commands li { display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: center; gap: .6rem; }
+.launch-label { display: block; font-size: var(--fs-small); color: var(--muted); }
+@media (max-width: 640px) {
+  .launch-commands li { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+}
 .launch-row { display: flex; gap: .4rem; align-items: center; }
-.launch-row code { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-ctl); padding: .3rem .55rem; overflow-wrap: anywhere; user-select: all; }
+.launch-row code { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-ctl); padding: .25rem .5rem; overflow-wrap: anywhere; user-select: all; }
 .launch-row button { flex: none; }
-.launch-token { border-top: 1px solid var(--line); padding-top: .7rem; }
+.launch-token { border-top: 1px solid var(--line); padding-top: .5rem; }
 .launch-token h3 { font-size: var(--fs-ui); margin: 0; }

@@ -1,5 +1,4 @@
 /* Aide (help.js) : Bibliothèques and Liens utiles ; the dialog and its tabs in settings.css. */
-.help-dialog [role="tabpanel"] { max-height: calc(100vh - 11rem); overflow-y: auto; }
 .lib-table { overflow-x: auto; }
 .lib-table a, .help-links a { color: var(--accent); }
 .lib-name { white-space: nowrap; font-weight: 600; }

@@ -71,7 +71,10 @@ function say(text) {
 
 function renderShortcuts() {
   table.replaceChildren()
-  for (const s of shortcuts.rows()) {
+  const rows = shortcuts.rows()
+  // settings.css lays the lines out in two columns of this many.
+  table.style.setProperty('--rows', String(Math.ceil(rows.length / 2)))
+  for (const s of rows) {
     const row = el('tr')
     row.dataset.id = s.id
     const key = el('td')

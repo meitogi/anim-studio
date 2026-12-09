@@ -9,13 +9,13 @@
 /* The header menu : quiet buttons, a background on hover. */
 .menu > button { border-color: transparent; background: transparent; }
 .menu > button:hover { background: var(--hover); }
-.menu > button[aria-current="true"] { background: var(--user); }
+.menu > button[aria-current="true"] { background: var(--user); box-shadow: inset 0 -2px 0 var(--accent); }
 .menu-sep { width: 1px; height: 1.1rem; margin: 0 .35rem; background: var(--line); }
 /* « Pages » : a small menu of the pages (same pattern as Exports). */
 .pages-menu { position: relative; }
 .pages-menu > button { border-color: transparent; background: transparent; }
 .pages-menu > button:hover { background: var(--hover); }
-.pages-menu > button[aria-current="true"] { background: var(--user); }
+.pages-menu > button[aria-current="true"] { background: var(--user); box-shadow: inset 0 -2px 0 var(--accent); }
 .pages-pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: min(18rem, calc(100vw - 1rem)); max-height: min(28rem, 70vh); overflow: auto; display: grid; gap: .3rem; padding: .4rem; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
 .pages-pop p { margin: 0; padding: .2rem .5rem; }
 .pages-pop-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .1rem; }
@@ -58,6 +58,13 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
 .side-panel[hidden], .splitter[hidden] { display: none; }
 .panel-head { display: flex; align-items: center; gap: .3rem; padding: .25rem .4rem .25rem .6rem; border-bottom: 1px solid var(--line); }
 .panel-head .tabs { flex: 1; min-width: 0; }
+/* Fichiers, Vidéos, Terminal, Pages : a × beside the tab, as the editor's and the pages' tabs. */
+.closable-tab { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-ctl); }
+.closable-tab [role="tab"] { padding-right: .2rem; }
+.tabs .closable-tab .tab-close { width: 1.4rem; min-height: 0; height: 1.4rem; padding: 0; display: inline-grid; place-items: center; font-size: 14px; }
+.tabs .closable-tab .tab-close:hover { background: var(--hover); }
+.closable-tab:has(> [role="tab"][hidden]) { display: none; }
+.closable-tab > [role="tab"][hidden] + .tab-close { display: none; }
 .panel-close, .panel-wide { border-color: transparent; background: transparent; color: var(--muted); font-size: 16px; }
 .panel-wide { width: var(--ctl-h); padding: 0; display: inline-grid; place-items: center; }
 .panel-wide:hover, .panel-close:hover { color: var(--fg); }
@@ -91,6 +98,14 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
 
 /* ── token window ── */
 .token-dialog { width: min(32rem, calc(100vw - 2rem)); max-height: calc(100vh - 2rem); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--fg); padding: 1.1rem 1.3rem .8rem; box-shadow: 0 20px 60px rgb(0 0 0 / .3); }
+/* One scroll area : the shown tab's body. The dialog itself never scrolls
+   (the browser's own dialog:modal rule is overflow: auto, which scrolled the
+   title and the tabs away with a full-height bar) ; head and tabs stay. */
+.token-dialog[open] { display: flex; flex-direction: column; overflow: hidden; }
+.token-dialog > :not([role="tabpanel"]) { flex: none; }
+.token-dialog > [role="tabpanel"] { flex: 0 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; scrollbar-width: thin; }
+/* Dialogs and popovers : a thin bar when they truly overflow, none when the content fits. */
+dialog, .exports-pop, .pages-pop, .activity-list, .proj-menu, .mention-list, .pop-menu { scrollbar-width: thin; }
 .token-dialog::backdrop { background: rgb(20 20 28 / .5); }
 .token-dialog h2 { font-size: 17px; line-height: 1.3; margin: 0 0 .3rem; }
 .token-dialog p { margin: .35rem 0; }
@@ -129,6 +144,7 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
   .app[data-menu="open"] .menu { display: flex; }
   .menu > * { text-align: left; justify-content: flex-start; }
   .menu-sep { width: auto; height: 1px; margin: .25rem 0; }
+  .menu > button[aria-current="true"], .pages-menu > button[aria-current="true"] { box-shadow: inset 3px 0 0 var(--accent); }
   .pages-menu > button { width: 100%; text-align: left; justify-content: flex-start; }
   /* Inside the narrow menu : the pages unfold under « Pages ». */
   .pages-pop { position: static; width: auto; box-shadow: none; border: 0; border-left: 2px solid var(--line); border-radius: 0; margin: .1rem 0 .2rem .8rem; padding: 0 0 0 .3rem; max-height: none; }
