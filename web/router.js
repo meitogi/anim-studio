@@ -1,25 +1,31 @@
-// The studio's places as URLs, and the browser's Back / Forward over the side
-// panel. One place per URL :
+// The studio's places as URLs, and Back / Forward over the side panel's
+// steps. One place per URL — the active tab's :
 //   /                    the chat alone        /session/<id>       the chat on that session
-//   /galerie             Galerie               /animation/<nom>    Aperçu on that animation
+//   /galerie             Galerie               /animation/<nom>    that animation's tab
 //   /pages               the Pages list        /page/<nom>         that page's tab
 //   /fichiers/<chemin…>  Fichiers at a folder (ending in /) or at a file
 //   /editeur/<chemin…>   the editor on a file  (both : ?racine=claude for Claude's folder)
 //   /videos              Vidéos                /videos/<sujet>     Vidéos, at that plan
 //   /terminal            Terminal
 // plus ?session=<id> while a session is open and ?grand when the panel is « en
-// grand ». Each panel move (layout.js and files.js send anim:moved) is a
-// history entry, with the panel's scroll and the gallery card opened last ;
-// opening a session only rewrites the current entry. The server answers
-// index.html on these paths : loading one restores its place, and a session
-// in it is resumed for display (no message is sent).
+// grand ». A step is what the panel shows (tabs.js keeps them) : a tab
+// opened, shown or closed, a folder or a file in a Fichiers tab, en grand or
+// beside, the panel opened or closed — each one a history entry (state.n,
+// its step), with the panel's scroll and the gallery card opened last.
+// Opening a session only rewrites the current entry. Going back to a closed
+// tab reopens it ; a closed terminal's step is skipped. The ← → buttons (the
+// header's, the narrow panel's), Alt+← / Alt+→, the browser's own buttons
+// and the mouse's side buttons all move along these entries ; a right-click
+// or a long press on ← or → lists the last 10 steps that way. The server
+// answers index.html on these paths : loading one opens its place's tab, and
+// a session in it is resumed for display (no message is sent).
 
-import * as preview from './preview.js'
 import { currentPage } from './pages.js'
-import { closePanel, isWide, openAnimation, openPage, openPanel, openVideos, setWide, videosTopic } from './layout.js'
+import { closePanel, isWide, openAnimation, openPage, openVideos, setWide, showKind, showPanel, videosTopic } from './layout.js'
 import { editInPanel, editorPlace, filesPlace, showPlace } from './files.js'
 import { selectCard } from './gallery.js'
 import { resumeSession } from './app.js'
+import { activeTab, goStep, save as saveTabs, tabIcon, tabs, viewOf } from './tabs.js'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const PATHS = { gallery: 'galerie', preview: 'animation', page: 'page', pages: 'pages', files: 'fichiers', editor: 'editeur', videos: 'videos', terminal: 'terminal' }
@@ -77,24 +83,25 @@ export function format(place) {
 
 const $ = id => document.getElementById(id)
 const panel = $('side-panel')
-const backButton = $('panel-history-back')
+const backButtons = document.querySelectorAll('.step-back')
+const forwardButtons = document.querySelectorAll('.step-forward')
 const newTab = $('panel-newtab')
 const asked = parse(location)
 // The open session, as the URL shows it.
 let session = asked.session
 
-/** Where the studio stands now. */
+/** Where the studio stands now : the active tab's place. */
 function here() {
-  const view = panel.hidden ? null : document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab || null
-  const place = { view, name: null, root: 'work', path: '', kind: 'dir', session, wide: view !== null && isWide() }
-  if (view === 'preview') place.name = preview.state().name
-  else if (view === 'videos') place.name = videosTopic()
-  else if (view === 'files') Object.assign(place, filesPlace())
-  else if (view === 'editor') Object.assign(place, editorPlace(), { kind: 'file' })
-  else if (view?.startsWith('page:')) {
-    place.view = 'page'
-    place.name = currentPage()
-  }
+  const tab = panel.hidden ? null : activeTab()
+  const place = { view: null, name: null, root: 'work', path: '', kind: 'dir', session, wide: false }
+  if (!tab) return place
+  place.view = tab.kind === 'page' ? 'page' : viewOf(tab)
+  place.wide = isWide()
+  if (tab.kind === 'animation') place.name = tab.key
+  else if (tab.kind === 'videos') place.name = videosTopic()
+  else if (tab.kind === 'files') Object.assign(place, filesPlace())
+  else if (tab.kind === 'editor') Object.assign(place, editorPlace(), { kind: 'file' })
+  else if (tab.kind === 'page') place.name = currentPage()
   return place
 }
 
@@ -103,9 +110,21 @@ const isHere = url => {
   return u.pathname === location.pathname && u.search === location.search
 }
 
-/** The « ‹ » button (one panel step back) and « Ouvrir dans un nouvel onglet » follow the entry shown. */
+/** ← and → follow the steps : the destination in their tooltip, disabled at each end ; « Ouvrir dans un nouvel onglet » this place. */
 function sync() {
-  backButton.disabled = !(history.state?.n > 0)
+  for (const [buttons, dir, word, key] of [
+    [backButtons, -1, 'Retour', 'Alt+←'],
+    [forwardButtons, 1, 'Avance', 'Alt+→'],
+  ]) {
+    const n = tabs.target(dir)
+    const to = tabs.step(n)
+    const label = n < 0 ? `${word} : rien ${dir < 0 ? 'avant' : 'après'}` : to ? `${word} : ${to.title} (${key})` : `${word} (${key})`
+    for (const b of buttons) {
+      b.disabled = n < 0
+      b.title = label
+      b.setAttribute('aria-label', label)
+    }
+  }
   newTab.href = location.href
 }
 
@@ -122,15 +141,18 @@ function record() {
   scheduled = false
   if (restoring) return
   const url = format(here())
-  if (isHere(url)) return
-  const left = history.state || {}
-  history.replaceState({ ...left, scroll: scrolls, card: document.querySelector('#gallery-list .selected')?.dataset.name }, '')
-  history.pushState({ n: (left.n || 0) + 1 }, '', url)
-  scrolls = {}
+  const fresh = tabs.record(!panel.hidden, isWide())
+  saveTabs()
+  if (fresh) {
+    const left = history.state || {}
+    history.replaceState({ ...left, scroll: scrolls, card: document.querySelector('#gallery-list .selected')?.dataset.name }, '')
+    history.pushState({ n: tabs.cur() }, '', url)
+    scrolls = {}
+  } else if (!isHere(url)) history.replaceState(history.state, '', url)
   sync()
 }
 
-// One entry per move : a move fires anim:moved several times in a row.
+// One step per move : a move fires anim:moved several times in a row.
 document.addEventListener('anim:moved', () => {
   if (scheduled) return
   scheduled = true
@@ -152,7 +174,7 @@ panel.addEventListener(
 
 let generation = 0
 
-/** Opens the panel (or closes it) on `place`. */
+/** Opens the panel on `place`'s tab (a URL : the one it names, focused if open, else opened), or closes it. */
 async function go(place) {
   const { view, name } = place
   if (!view) return closePanel()
@@ -161,8 +183,16 @@ async function go(place) {
   else if (view === 'page' && name) openPage(name)
   else if (view === 'videos') openVideos(name)
   else if (view === 'files') await showPlace(place)
-  else if (view === 'editor' && place.path) await editInPanel(place.path, place.root)
-  else openPanel(view === 'page' ? 'pages' : view)
+  else if (view === 'editor' && place.path) editInPanel(place.path, place.root)
+  else if (view === 'preview') showKind('animation')
+  else showKind(view === 'page' || view === 'editor' ? 'pages' : view)
+}
+
+/** Shows step `step` (tabs.js has made its tab active, reopened if closed). */
+function stepTo(step) {
+  if (!step.open) return closePanel()
+  setWide(step.wide)
+  showPanel()
 }
 
 /** `test()` until it gives something (3 s at most, while `gen` is the latest restore) ; that, or null. */
@@ -192,42 +222,134 @@ async function revisit(place, state, gen) {
   }
 }
 
-/** Shows `place` (a load, Back, Forward) ; `state` : its history entry's. */
-async function settle(place, state) {
+/**
+ * Shows the entry the browser is on (a load, Back, Forward) : its step when
+ * tabs.js knows it, else the place its URL names. `state` : its history
+ * entry's ; `from` : the step shown before (Back / Forward), else null.
+ */
+async function settle(state, from = null) {
   const gen = ++generation
+  const s = state || {}
+  const n = Number.isInteger(s.n) ? s.n : 0
   restoring++
   try {
-    await go(place)
+    const known = from !== null && tabs.step(n)
+    if (known) {
+      const { step, dead } = goStep(n)
+      if (dead) {
+        // A closed terminal : on the same way, to the next step worth it.
+        const next = tabs.target(n < from ? -1 : 1)
+        if (next >= 0) return history.go(next - n)
+      } else stepTo(step)
+    } else {
+      await go(parse(location))
+      tabs.seat(n, !panel.hidden, isWide())
+      saveTabs()
+    }
     // The moves' own anim:moved pass while restoring.
     await new Promise(r => setTimeout(r))
   } finally {
     restoring--
   }
   if (gen !== generation) return
-  const s = state || {}
-  history.replaceState({ ...s, n: s.n || 0 }, '', format(here()))
+  history.replaceState({ ...s, n }, '', format(here()))
   scrolls = { ...s.scroll }
   sync()
-  await revisit(place, s, gen)
+  await revisit(parse(location), s, gen)
 }
 
-addEventListener('popstate', e => settle(parse(location), e.state))
-backButton.addEventListener('click', () => history.state?.n > 0 && history.back())
+addEventListener('popstate', e => settle(e.state, tabs.cur()))
 
-// Alt+← / Alt+→ : one panel step back / forward (the mouse's side buttons are
-// the browser's own). Not in a text field : there Alt+arrows move the caret.
-// A plain listener until the shortcut registry takes them.
+/** One step back (-1) or forward (1), a closed terminal's skipped. */
+function move(dir) {
+  const n = tabs.target(dir)
+  if (n < 0) return false
+  history.go(n - tabs.cur())
+  return true
+}
+
+// Alt+← / Alt+→ : one panel step back / forward. Not in a text field : there
+// Alt+arrows move the caret. A plain listener until the shortcut registry takes them.
 document.addEventListener('keydown', e => {
   if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.defaultPrevented) return
   if (e.target.closest?.('input, textarea, select, [contenteditable]')) return
-  if (e.key === 'ArrowLeft' && history.state?.n > 0) {
-    e.preventDefault()
-    history.back()
-  } else if (e.key === 'ArrowRight') {
-    e.preventDefault()
-    history.forward()
-  }
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+  if (move(e.key === 'ArrowLeft' ? -1 : 1)) e.preventDefault()
 })
+
+// ── the steps list : right-click or a long press on ← / → ──
+
+const stepsPop = $('steps-pop')
+let pressed = null
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag)
+  if (cls) e.className = cls
+  if (text !== undefined) e.textContent = text
+  return e
+}
+
+function showSteps(button, dir) {
+  const list = tabs.steps(dir)
+  if (!list.length) return
+  $('steps-head').textContent = dir < 0 ? 'Étapes précédentes' : 'Étapes suivantes'
+  $('steps-items').replaceChildren(
+    ...list.map(s => {
+      const li = el('li', 'tabs-list-row')
+      const b = el('button', 'tabs-list-open')
+      b.type = 'button'
+      b.dataset.n = String(s.n)
+      b.innerHTML = s.kind ? tabIcon(s.kind) : ''
+      b.append(el('span', 'tab-label', s.closed ? `${s.title} — fermé, le rouvrir` : s.title))
+      if (s.closed) b.classList.add('closed')
+      li.append(b)
+      return li
+    }),
+  )
+  stepsPop.hidden = false
+  const r = button.getBoundingClientRect()
+  stepsPop.style.top = `${Math.round(r.bottom + 4)}px`
+  stepsPop.style.left = `${Math.max(8, Math.round(r.left))}px`
+  stepsPop.style.right = 'auto'
+  stepsPop.querySelector('button')?.focus()
+}
+const closeSteps = () => (stepsPop.hidden = true)
+
+stepsPop.addEventListener('click', e => {
+  const b = e.target.closest('[data-n]')
+  if (!b) return
+  closeSteps()
+  history.go(Number(b.dataset.n) - tabs.cur())
+})
+document.addEventListener('click', e => !stepsPop.hidden && !e.target.closest('#steps-pop') && closeSteps())
+document.addEventListener('keydown', e => e.key === 'Escape' && !stepsPop.hidden && closeSteps())
+
+for (const [buttons, dir] of [
+  [backButtons, -1],
+  [forwardButtons, 1],
+]) {
+  for (const b of buttons) {
+    b.addEventListener('click', () => {
+      if (pressed?.long) return (pressed = null)
+      move(dir)
+    })
+    b.addEventListener('contextmenu', e => {
+      e.preventDefault()
+      showSteps(b, dir)
+    })
+    // A long press (500 ms) : the list, and the click that follows is not a step.
+    b.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return
+      const p = { long: false }
+      pressed = p
+      p.timer = setTimeout(() => {
+        p.long = true
+        showSteps(b, dir)
+      }, 500)
+    })
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(type, () => clearTimeout(pressed?.timer))
+  }
+}
 
 // ── the session ──────────────────────────────────────────────────────────
 
@@ -266,4 +388,4 @@ document.addEventListener('anim:reload-session', e => {
   resumeSession(pending)
 })
 
-settle(asked, history.state)
+settle(history.state)

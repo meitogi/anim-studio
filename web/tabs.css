@@ -1,0 +1,52 @@
+/* The side panel's tabs (tabs.js) : the row, its « ⌄ » list and « + » picker,
+   and ← → (the panel's steps, router.js) in the header. */
+
+/* ← → : first in the header ; in the panel's row on a narrow window. */
+.steps { display: inline-flex; gap: 2px; flex: none; }
+.head-steps { margin-right: .25rem; }
+
+/* The row : one tab per opened thing, scrolled sideways when they overflow. */
+.panel-head .tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
+.panel-head .tabs::-webkit-scrollbar { display: none; }
+.tab-item { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-ctl); }
+.tab-item [role="tab"] { display: inline-flex; align-items: center; gap: .3rem; max-width: 11rem; padding: 0 .2rem 0 .45rem; white-space: nowrap; }
+.tab-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-icon { flex: none; }
+.tabs [aria-selected="true"] .tab-icon { color: var(--accent); }
+.tab-item:has([aria-selected="true"]) { background: var(--hover); box-shadow: inset 0 -2px 0 var(--accent); }
+.tab-item [role="tab"][aria-selected="true"] { box-shadow: none; background: transparent; }
+.tab-close { width: 1.4rem; min-height: 0; height: 1.4rem; padding: 0; display: inline-grid; place-items: center; flex: none; font-size: 14px; border-color: transparent; background: transparent; color: var(--muted); }
+.tab-close:hover { background: var(--press); color: var(--fg); }
+
+/* « ⌄ » (every tab, « +N » when some are out of sight) and « + » (the picker). */
+.tabs-all { flex: none; display: inline-flex; align-items: center; gap: .15rem; height: var(--ctl-h); padding: 0 .3rem; border-color: var(--line); background: transparent; color: var(--muted); }
+.tabs-all:hover { color: var(--fg); }
+.tabs-count { color: var(--accent); font-size: var(--fs-small); font-weight: 600; }
+.tabs-add { border-color: var(--line); flex: none; }
+
+/* The popovers : under their button, inside the window. */
+.tabs-pop { position: fixed; z-index: 40; width: min(22rem, calc(100vw - 1rem)); max-height: min(32rem, 75vh); overflow-y: auto; display: grid; align-content: start; gap: .15rem; padding: .4rem; background: var(--panel); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .2); }
+.pick-head { padding: .3rem .45rem .15rem; color: var(--muted); font-size: var(--fs-small); }
+.tabs-list-items { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; }
+.tabs-list-row { display: flex; align-items: center; gap: .2rem; }
+.tabs-list-open, .pick-row { flex: 1; min-width: 0; display: flex; align-items: center; gap: .45rem; justify-content: flex-start; text-align: left; border-color: transparent; background: transparent; }
+.tabs-list-open[aria-current="true"] { background: var(--user); color: var(--accent); }
+.tabs-list-open.closed { color: var(--muted); }
+.tabs-picker input[type="search"] { width: 100%; margin-bottom: .2rem; border-color: var(--accent); }
+.tabs-results { display: grid; gap: .3rem; }
+.pick-group { display: grid; gap: 1px; }
+.pick-row[aria-selected="true"] { background: var(--user); }
+.pick-row .tab-label { flex: 1; }
+.pick-open { color: var(--accent); font-size: var(--fs-small); }
+.pick-when { color: var(--muted); font-size: var(--fs-small); }
+.pick-new { border-top: 1px solid var(--line); padding-top: .25rem; }
+.pick-grid { display: flex; flex-wrap: wrap; gap: .35rem; padding: .15rem .3rem .3rem; }
+.pick-grid .pick-row { flex: none; border-color: var(--line-strong); background: var(--panel); }
+.pick-grid .pick-row[aria-selected="true"] { background: var(--user); }
+.pick-none { margin: .3rem .45rem; }
+
+@media (max-width: 820px) {
+  .panel-head .steps.only-narrow { display: inline-flex; }
+  .head-steps { margin-right: 0; }
+  .tab-item [role="tab"] { max-width: 9rem; }
+}

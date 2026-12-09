@@ -1,4 +1,4 @@
-// « Vidéos » tab : the plans written by the planifier-video skill
+// « Vidéos » tabs : the plans written by the planifier-video skill
 // (work/videos/<topic>/PLAN.md, parsed by GET /api/plans). « Créer cette
 // animation » hands a sequence's prompt to the chat through an
 // `anim:prompt` event, which app.js turns into a new session. A sequence
@@ -8,7 +8,6 @@ import { openAnimation } from './layout.js'
 import { copyIcon } from './copy.js'
 
 const panel = document.querySelector('[data-panel="videos"]')
-const tab = document.querySelector('.tabs [data-tab="videos"]')
 
 function el(tag, cls, text) {
   const e = document.createElement(tag)
@@ -113,7 +112,7 @@ async function refresh() {
   panel.replaceChildren(bar, list)
 }
 
-tab.addEventListener('click', refresh)
+document.addEventListener('anim:tab', e => e.detail.tab.kind === 'videos' && refresh())
 // A plan written during a turn shows up when the tab is opened again ; while
 // it is open, check every 10 s.
 setInterval(() => {

@@ -1,0 +1,126 @@
+// Each animation tab is its own Aperçu (web/preview.js with params.js, in
+// jsdom against the real index.html, driven by tabs.js's events) : its own
+// iframe, kept and paused while another tab shows, and shown again as it
+// was — time, play state, background, format, unsaved Réglages — with no
+// reload ; a closed tab's frame goes ; a tab with a saved state (a reload,
+// a reopen) gets it back once its animation is ready.
+
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { JSDOM } from 'jsdom'
+import { describeParams } from '../runtime/anim-runtime.js'
+
+const web = new URL('../web/', import.meta.url)
+const html = readFileSync(new URL('index.html', web), 'utf8')
+const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const PREVIEW = 'http://127.0.0.1:26301'
+const PARAMS = describeParams({ titre: { type: 'text', label: 'Titre', value: 'Nitrites' } })
+const windows = []
+after(() => {
+	for (const w of windows) w.close()
+})
+
+function page() {
+	const w = new JSDOM(html, { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' }).window
+	windows.push(w)
+	w.subTimes = () => []
+	w.blender = () => null
+	w.eval(`{\n${source('preview.js')}\nwindow.post = post; window.state = state\n}`)
+	w.eval(`{\n${source('params.js')}\n}`)
+	const $ = id => w.document.getElementById(id)
+	// What each animation's frame is sent : [animation, message].
+	const posts = []
+	const fire = (type, tab) => w.document.dispatchEvent(new w.CustomEvent(type, { detail: { tab } }))
+	const tab = (id, key, state = {}) => ({ id, kind: 'animation', key, title: key, state })
+	/** Shows `t` the way tabs.js does : the tab on screen leaves first. */
+	let shown = null
+	const show = t => {
+		if (shown) fire('anim:tab-leave', shown)
+		shown = t
+		fire('anim:tab', t)
+		const f = $('preview-frame')
+		if (!f.stubbed) {
+			f.stubbed = true
+			f.contentWindow.postMessage = msg => {
+				posts.push([t.key, msg])
+				if (msg.type === 'anim:seek') setTimeout(() => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: f.contentWindow, data: { type: 'anim:frame', id: msg.id, bitmap: { close() {} } } })), 1)
+			}
+		}
+		return f
+	}
+	const from = (f, data) => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: f.contentWindow, data }))
+	const ready = (f, values = { titre: 'Sel' }) => from(f, { type: 'anim:ready', duration: 4, fps: 25, width: 1080, height: 1920, background: 'transparent', params: PARAMS, values })
+	return { w, $, posts, fire, tab, show, from, ready }
+}
+
+test('switching animation tabs : each its frame, kept and paused ; back as it was, nothing reloaded', async () => {
+	const p = page()
+	const { $ } = p
+	const a = p.tab('t1', 'exemple')
+	const fa = p.show(a)
+	assert.equal(fa.src, `${PREVIEW}/animations/exemple/`)
+	p.ready(fa)
+	assert.equal($('preview-stage').style.getPropertyValue('--r'), String(9 / 16), 'its own format')
+	// Its look : Noir, 1:1, unsaved Réglages, paused at 1.25 s.
+	p.w.document.querySelector('[data-bg="black"]').click()
+	p.w.document.querySelector('[data-aspect="1/1"]').click()
+	const titre = $('param-titre')
+	titre.value = 'Gras'
+	titre.dispatchEvent(new p.w.Event('input', { bubbles: true }))
+	p.from(fa, { type: 'anim:time', t: 1.25 })
+	$('preview-play').click()
+	assert.deepEqual(p.posts.map(([n, m]) => `${n}:${m.type}`), ['exemple:anim:params', 'exemple:anim:pause'])
+
+	// Another animation : a frame of its own, the bar as new.
+	const b = p.tab('t2', 'long')
+	const fb = p.show(b)
+	assert.notEqual(fb, fa)
+	assert.equal(fa.hidden, true, 'the first one hidden, still there')
+	assert.equal(fa.isConnected, true)
+	assert.equal(fa.id, '', 'only the frame on screen is #preview-frame')
+	assert.equal(fb.src, `${PREVIEW}/animations/long/`)
+	assert.equal($('preview-stage').dataset.bg, 'checker')
+	assert.equal($('preview-play').dataset.paused, 'false')
+	assert.deepEqual({ ...a.state, values: { ...a.state.values }, saved: { ...a.state.saved } }, { t: 1.25, paused: true, background: 'black', reference: '', aspect: '1/1', asVideo: false, values: { titre: 'Gras' }, saved: { titre: 'Sel' } }, 'what tabs.js keeps for a reload')
+	p.ready(fb)
+	assert.equal(p.w.state().name, 'long')
+	p.posts.length = 0
+
+	// Back to the first : the same frame, not reloaded, as it was.
+	const src = fa.src
+	const win = fa.contentWindow
+	assert.equal(p.show(a), fa)
+	assert.equal(fa.src, src)
+	assert.equal(fa.contentWindow, win)
+	assert.equal(fb.hidden, true)
+	assert.equal($('preview-stage').dataset.bg, 'black')
+	assert.equal(p.w.document.querySelector('[data-aspect="1/1"]').getAttribute('aria-pressed'), 'true')
+	assert.equal($('preview-play').dataset.paused, 'true', 'still paused')
+	assert.equal($('preview-time').textContent, '1.25 s / 4.00 s')
+	assert.equal($('param-titre').value, 'Gras', 'its unsaved Réglages')
+	assert.match($('params-state').textContent, /^Non enregistré/)
+	assert.equal(p.w.state().name, 'exemple')
+	assert.deepEqual(p.posts.map(([n, m]) => `${n}:${m.type}`), ['long:anim:pause'], 'the one left is paused ; the one shown gets nothing (it already runs those values, it was paused)')
+
+	// Its × : its frame goes.
+	p.fire('anim:tab-close', b)
+	assert.equal(fb.isConnected, false)
+	assert.equal(fa.isConnected, true)
+})
+
+test('a tab with a saved state (a reload, a reopen) : once ready, its time, play state, look and unsaved Réglages', async () => {
+	const p = page()
+	const t = p.tab('t5', 'exemple', { t: 2, paused: true, background: 'green', reference: '', aspect: '16/9', asVideo: false, values: { titre: 'Gras' }, saved: { titre: 'Sel' } })
+	const f = p.show(t)
+	assert.equal(p.$('preview-stage').dataset.bg, 'green')
+	p.ready(f)
+	await new Promise(r => setTimeout(r, 10))
+	const sent = p.posts.map(([, m]) => m)
+	assert.deepEqual({ ...sent[0], values: { ...sent[0].values } }, { type: 'anim:params', values: { titre: 'Gras' } }, 'the unsaved values sent to the fresh frame')
+	assert.ok(sent.some(m => m.type === 'anim:seek' && m.t === 2), 'paused at its time')
+	assert.equal(p.$('preview-play').dataset.paused, 'true')
+	assert.equal(p.$('param-titre').value, 'Gras')
+	assert.match(p.$('params-state').textContent, /^Non enregistré/)
+	assert.equal(p.$('preview-stage').style.getPropertyValue('--r'), String(16 / 9), 'its format, not the natural one')
+})

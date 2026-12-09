@@ -202,7 +202,8 @@ test('réglages : the header folds the section, and the next page load remembers
 test('index.html : Réglages is a section of Aperçu, not a tab, with its stylesheet and script', () => {
 	const html = readFileSync(new URL('index.html', web), 'utf8')
 	const doc = new JSDOM(html).window.document
-	assert.deepEqual([...doc.querySelectorAll('.tabs [data-tab]:not(.extra)')].map(t => t.textContent), ['Aperçu', 'Galerie'])
+	assert.equal(doc.querySelectorAll('.tabs [data-tab]').length, 0, 'the tabs are made by tabs.js : an animation\'s tab is its Aperçu')
+	assert.equal(doc.getElementById('preview-select'), null, 'no list of every animation in Aperçu')
 	assert.ok(doc.querySelector('section[data-panel="preview"] #params #params-form'))
 	assert.equal(doc.querySelector('[data-panel="params"]'), null)
 	assert.ok(doc.querySelector('link[href="/params.css"]'))

@@ -58,17 +58,10 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
 .side-panel[hidden], .splitter[hidden] { display: none; }
 .panel-head { display: flex; align-items: center; gap: .3rem; padding: .25rem .4rem .25rem .6rem; border-bottom: 1px solid var(--line); }
 .panel-head .tabs { flex: 1; min-width: 0; }
-/* Fichiers, Vidéos, Terminal, Pages : a × beside the tab, as the editor's and the pages' tabs. */
-.closable-tab { display: inline-flex; align-items: center; flex: none; border-radius: var(--radius-ctl); }
-.closable-tab [role="tab"] { padding-right: .2rem; }
-.tabs .closable-tab .tab-close { width: 1.4rem; min-height: 0; height: 1.4rem; padding: 0; display: inline-grid; place-items: center; font-size: 14px; }
-.tabs .closable-tab .tab-close:hover { background: var(--hover); }
-.closable-tab:has(> [role="tab"][hidden]) { display: none; }
-.closable-tab > [role="tab"][hidden] + .tab-close { display: none; }
 .panel-close, .panel-wide { border-color: transparent; background: transparent; color: var(--muted); font-size: 16px; }
 .panel-wide { width: var(--ctl-h); padding: 0; display: inline-grid; place-items: center; }
 .panel-wide:hover, .panel-close:hover { color: var(--fg); }
-/* « ‹ » (one panel step back) and « Ouvrir dans un nouvel onglet » (router.js). */
+/* ← → (the panel's steps), « + » and « Ouvrir dans un nouvel onglet » (router.js, tabs.js). */
 .panel-step { width: var(--ctl-h); height: var(--ctl-h); padding: 0; display: inline-grid; place-items: center; border: 1px solid transparent; border-radius: var(--radius-ctl); background: transparent; color: var(--muted); font-size: 16px; }
 .panel-step:hover:not(:disabled) { color: var(--fg); background: var(--hover); }
 .panel-step:disabled { opacity: .35; cursor: default; background: transparent; }

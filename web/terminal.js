@@ -1,24 +1,31 @@
-// Terminal tab : `claude` in a PTY on the server, shown with xterm.js.
-// The server spawns only `claude` (new, or --resume of the session selected
-// in the list) ; closing the tab's terminal kills it.
+// Terminal tabs : `claude` in a PTY on the server, shown with xterm.js. Each
+// Terminal tab (tabs.js) has its own xterm and WebSocket, kept alive while
+// another tab shows ; the bar above acts on the tab on screen. The server
+// spawns only `claude` (new, or --resume of the session selected in the
+// list) ; a tab's × closes its socket, which kills its process.
 
 import { Terminal } from '/vendor/xterm.mjs'
 import { FitAddon } from '/vendor/addon-fit.mjs'
 
 const $ = id => document.getElementById(id)
 const host = $('term')
-let term = null
-let fit = null
-let ws = null
+/** Each terminal tab's : { term, fit, ws, box, state } — tab id → that. */
+const terms = {}
+// The terminal tab on screen.
+let current = null
 
-function setState(text) {
-  $('term-state').textContent = text
+function setState(t, text) {
+  t.state = text
+  if (t === current) $('term-state').textContent = text
 }
 
-function running(on) {
+/** The bar follows the terminal on screen : « Lancer » while it has no process, « Fermer » while it has. */
+function bar() {
+  const on = !!current?.ws
   $('term-new').hidden = on
   $('term-resume').hidden = on
   $('term-stop').hidden = !on
+  $('term-state').textContent = current?.state || ''
 }
 
 /** The session selected in the left column's list, if any. */
@@ -41,72 +48,93 @@ async function refresh() {
   $('term-resume').disabled = !ok || !selectedSession()
 }
 
-function ensureTerm() {
-  if (term) return
-  term = new Terminal({ cursorBlink: true, fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 14, scrollback: 5000 })
-  fit = new FitAddon()
+function fitNow(t) {
+  try {
+    t.fit.fit()
+  } catch {}
+}
+
+/** The terminal of tab `id`, made the first time it shows. */
+function ensure(id) {
+  if (terms[id]) return terms[id]
+  const box = document.createElement('div')
+  box.className = 'term-box'
+  host.append(box)
+  const term = new Terminal({ cursorBlink: true, fontFamily: 'ui-monospace, Consolas, monospace', fontSize: 14, scrollback: 5000 })
+  const fit = new FitAddon()
   term.loadAddon(fit)
-  term.open(host)
+  term.open(box)
+  const t = { term, fit, ws: null, box, state: '' }
   term.onData(data => {
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'input', data }))
+    if (t.ws?.readyState === WebSocket.OPEN) t.ws.send(JSON.stringify({ type: 'input', data }))
   })
   term.onResize(({ cols, rows }) => {
-    if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'resize', cols, rows }))
+    if (t.ws?.readyState === WebSocket.OPEN) t.ws.send(JSON.stringify({ type: 'resize', cols, rows }))
   })
-  new ResizeObserver(() => {
-    if (!host.offsetParent) return
-    try {
-      fit.fit()
-    } catch {}
-  }).observe(host)
+  new ResizeObserver(() => box.offsetParent && fitNow(t)).observe(box)
+  terms[id] = t
+  return t
 }
 
-function start(resume) {
-  ensureTerm()
-  try {
-    fit.fit()
-  } catch {}
-  term.reset()
-  const q = new URLSearchParams({ cols: String(term.cols), rows: String(term.rows) })
+function start(t, resume) {
+  fitNow(t)
+  t.term.reset()
+  const q = new URLSearchParams({ cols: String(t.term.cols), rows: String(t.term.rows) })
   if (resume) q.set('resume', resume)
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/terminal?${q}`)
-  ws.binaryType = 'arraybuffer'
-  const socket = ws
-  setState(resume ? 'claude --resume…' : 'claude…')
-  running(true)
+  const socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/terminal?${q}`)
+  socket.binaryType = 'arraybuffer'
+  t.ws = socket
+  setState(t, resume ? 'claude --resume…' : 'claude…')
+  bar()
   socket.addEventListener('message', e => {
-    if (typeof e.data !== 'string') return term.write(new Uint8Array(e.data))
+    if (typeof e.data !== 'string') return t.term.write(new Uint8Array(e.data))
     const m = JSON.parse(e.data)
     if (m.type === 'no-token') {
-      $('term-notoken').hidden = false
-      setState('')
-    } else if (m.type === 'exit') setState(`claude s'est arrêté (code ${m.code}).`)
+      if (t === current) $('term-notoken').hidden = false
+      setState(t, '')
+    } else if (m.type === 'exit') setState(t, `claude s'est arrêté (code ${m.code}).`)
   })
   socket.addEventListener('open', () => {
-    setState(resume ? `Session ${resume.slice(0, 8)}… reprise` : 'Nouvelle session')
-    term.focus()
+    setState(t, resume ? `Session ${resume.slice(0, 8)}… reprise` : 'Nouvelle session')
+    if (t === current) t.term.focus()
   })
   socket.addEventListener('close', () => {
-    if (ws === socket) ws = null
-    running(false)
-    if ($('term-state').textContent.endsWith('…')) setState('Connexion fermée.')
-    refresh()
+    if (t.ws === socket) t.ws = null
+    if (t.state.endsWith('…')) setState(t, 'Connexion fermée.')
+    if (t === current) {
+      bar()
+      refresh()
+    }
   })
 }
 
-$('term-new').addEventListener('click', () => start(null))
-$('term-resume').addEventListener('click', () => start(selectedSession()))
-$('term-stop').addEventListener('click', () => ws?.close())
+$('term-new').addEventListener('click', () => current && start(current, null))
+$('term-resume').addEventListener('click', () => current && start(current, selectedSession()))
+$('term-stop').addEventListener('click', () => current?.ws?.close())
 
-document.querySelector('.tabs [data-tab="terminal"]')?.addEventListener('click', () => {
+document.addEventListener('anim:tab', e => {
+  const { tab } = e.detail
+  if (tab.kind !== 'terminal') return
+  current = ensure(tab.id)
+  for (const id in terms) terms[id].box.hidden = terms[id] !== current
+  bar()
   refresh()
   requestAnimationFrame(() => {
-    if (!term) return
-    try {
-      fit.fit()
-    } catch {}
-    term.focus()
+    if (!current) return
+    fitNow(current)
+    current.term.focus()
   })
 })
-running(false)
+// The tab's × : its process stops with its socket.
+document.addEventListener('anim:tab-close', e => {
+  const { tab } = e.detail
+  const t = terms[tab.id]
+  if (!t) return
+  delete terms[tab.id]
+  t.ws?.close()
+  t.term.dispose()
+  t.box.remove()
+  if (t === current) current = null
+})
+bar()
 refresh()

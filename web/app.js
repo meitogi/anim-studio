@@ -564,11 +564,3 @@ export function compose(text) {
 }
 document.addEventListener('anim:compose', e => compose(e.detail.text))
 
-// ── side panel tabs (layout.js opens and sizes the panel) ────────────────
-
-for (const tab of document.querySelectorAll('.tabs [data-tab]')) {
-  tab.addEventListener('click', () => {
-    for (const t of document.querySelectorAll('.tabs [data-tab]')) t.setAttribute('aria-selected', String(t === tab))
-    for (const p of document.querySelectorAll('.tab-panels [data-panel]')) p.hidden = p.dataset.panel !== tab.dataset.tab
-  })
-}

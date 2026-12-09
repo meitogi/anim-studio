@@ -7,6 +7,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
+import { loadTabs } from './tabs-dom.mjs'
 import { markdown, parseMessage, mentionText, splitMentions } from '../web/messages.js'
 
 const web = new URL('../web/', import.meta.url)
@@ -87,8 +88,12 @@ function page() {
 	w.closePanel = () => {}
 	w.openAnimation = name => opened.push(['animation', name])
 	w.openPage = name => opened.push(['page', name])
+	// layout.js's tab openers, over the real tabs.js : files.js's views follow its anim:tab.
+	w.openKind = (kind, options) => (opened.push(['panel', kind]), w.tabsUi.openTab(kind, options))
+	w.showKind = kind => (opened.push(['panel', kind]), w.tabsUi.openTab(kind))
 	w.eval(source('copy.js'))
 	w.eval(module('app.js', 'receive'))
+	loadTabs(w)
 	w.eval(module('files.js', 'humanSize, openDir'))
 	w.eval(module('mentions.js', 'tokenAt, pathType, resolveMention, mentionsSettled, claudeEntries'))
 	const doc = w.document

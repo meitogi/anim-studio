@@ -7,6 +7,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
+import { loadTabs } from './tabs-dom.mjs'
 import { markdown, parseMessage } from '../web/messages.js'
 import { isProtected as serverProtected, PROTECTED as SERVER_PROTECTED } from '../server/page-guard.mjs'
 
@@ -47,6 +48,8 @@ function studio({ confirm = async () => true } = {}) {
 	}
 	const opened = []
 	w.preview = { PREVIEW, state: () => ({ name: null }), open: name => opened.push(name), animationUrl: name => `${PREVIEW}/animations/${name}/` }
+	// preview.js shows an animation tab's animation.
+	w.document.addEventListener('anim:tab', e => e.detail.tab.kind === 'animation' && w.preview.open(e.detail.tab.key))
 	w.PREVIEW = PREVIEW
 	w.matchMedia = () => ({ matches: false })
 	w.formatLabel = () => ''
@@ -64,7 +67,8 @@ function studio({ confirm = async () => true } = {}) {
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
 	for (const file of ['copy.js', 'app.js']) w.eval(source(file))
-	w.pages = w.eval(module('pages.js', 'frame, currentPage, openPage, pageUrl, refresh'))
+	loadTabs(w)
+	w.pages = w.eval(module('pages.js', 'frame, currentPage, openPage, pageUrl, refresh, titleOf'))
 	const layout = w.eval(module('layout.js', 'openPanel, openAnimation, openPage'))
 	Object.assign(w, layout)
 	// confirm.js and queue.js : their exports' shapes only.

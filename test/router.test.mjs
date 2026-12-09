@@ -1,6 +1,6 @@
 // URLs and Back / Forward (web/router.js), run in jsdom with the page's own
-// app.js, files.js, pages.js, layout.js, gallery.js and router.js against the
-// real index.html. Modules run as classic scripts ; what one imports from
+// app.js, tabs.js, files.js, pages.js, layout.js, gallery.js and router.js
+// against the real index.html. Modules run as classic scripts ; what one imports from
 // another is handed over through window. Doubles stand in for preview.js
 // (no iframe protocol here), projects.js and thumbs.js, each with only the
 // functions the real module exports.
@@ -10,6 +10,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { JSDOM } from 'jsdom'
 import { markdown, mentionText, parseMessage } from '../web/messages.js'
+import { loadTabs } from './tabs-dom.mjs'
 
 const web = new URL('../web/', import.meta.url)
 const PREVIEW = 'http://127.0.0.1:26301'
@@ -80,9 +81,12 @@ function studio(path = '/', { state, narrow = false } = {}) {
 			w.document.dispatchEvent(new w.Event('preview-open'))
 		},
 		animationUrl: n => `${PREVIEW}/animations/${n}/`,
-		setAnimations() {},
 		setReferences() {},
 	}
+	// preview.js shows an animation tab's animation.
+	w.document.addEventListener('anim:tab', e => {
+		if (e.detail.tab.kind === 'animation') w.preview.open(e.detail.tab.key)
+	})
 	w.matchMedia = () => ({ matches: narrow })
 	w.formatLabel = () => ''
 	const sent = []
@@ -102,10 +106,11 @@ function studio(path = '/', { state, narrow = false } = {}) {
 	w.thumbnail = () => new Promise(() => {})
 	w.eval(source('copy.js'))
 	w.eval(`{\n${source('app.js')}\nObject.assign(window, { receive, resumeSession })\n}`)
+	loadTabs(w)
 	Object.assign(w, w.eval(module('files.js', 'TRASH, dragsPath, mention, sendFile, editInPanel, editorPlace, filesPlace, showPlace')))
-	w.pages = w.eval(module('pages.js', 'currentPage, openPage, refresh'))
+	w.pages = w.eval(module('pages.js', 'currentPage, openPage, refresh, titleOf'))
 	w.currentPage = w.pages.currentPage
-	Object.assign(w, w.eval(module('layout.js', 'openPanel, closePanel, openAnimation, openPage, openVideos, videosTopic, isWide, setWide')))
+	Object.assign(w, w.eval(module('layout.js', 'openPanel, closePanel, openAnimation, openPage, openVideos, videosTopic, isWide, setWide, showKind, showPanel, openKind')))
 	Object.assign(w, w.eval(module('gallery.js', 'selectCard')))
 	if (state) w.history.replaceState(state, '')
 	const router = w.eval(module('router.js', 'parse, format'))
@@ -157,7 +162,7 @@ test('each panel move is one history entry ; Back / Forward restore it', async (
 	await until('gallery listed', () => w.document.querySelectorAll('#gallery-list .anim-card').length === 120)
 	assert.equal(at(), '/')
 	const start = w.history.length
-	assert.equal($('panel-history-back').disabled, true, 'nothing to go back to')
+	assert.equal(w.document.querySelector('.step-back').disabled, true, 'nothing to go back to')
 
 	menu(w, 'gallery')
 	await tick()
@@ -185,7 +190,7 @@ test('each panel move is one history entry ; Back / Forward restore it', async (
 	await tick()
 	assert.equal(at(), '/')
 	assert.equal(w.history.length, start + 8, 'one entry per move : galerie, animation, grand, beside, page, fichiers, dossier, fermé')
-	assert.equal($('panel-history-back').disabled, false)
+	assert.equal(w.document.querySelector('.step-back').disabled, false)
 	assert.equal($('panel-newtab').href, w.location.href, '« Ouvrir dans un nouvel onglet » : this place')
 	assert.equal($('panel-newtab').target, '_blank')
 
@@ -208,12 +213,12 @@ test('each panel move is one history entry ; Back / Forward restore it', async (
 	await back('/animation/a-5')
 	await back('/galerie')
 	assert.equal(view(), 'gallery')
-	// The « ‹ » button : one panel step.
-	$('panel-history-back').click()
+	// The ← button : one panel step.
+	w.document.querySelector('.step-back').click()
 	await until('back to the chat', () => at() === '/')
 	await tick()
 	assert.equal(view(), null)
-	assert.equal($('panel-history-back').disabled, true)
+	assert.equal(w.document.querySelector('.step-back').disabled, true)
 	assert.equal(w.history.length, start + 8, 'Back pushes nothing')
 
 	w.history.forward()
@@ -258,7 +263,7 @@ test('a reload : the place and the history entry (scroll, card) come back', asyn
 	assert.equal(view(), 'gallery')
 	await until('card marked', () => w.document.querySelector('.anim-card.selected')?.dataset.name === 'a-90')
 	assert.equal(w.document.querySelector('.anim-card[data-name="a-90"]').classList.contains('beyond'), false, '« Afficher plus » until it shows')
-	assert.equal($('panel-history-back').disabled, false, 'the entries before the reload are still there')
+	assert.equal(w.document.querySelector('.step-back').disabled, false, 'the entries before the reload are still there')
 	assert.equal(at(), '/galerie')
 })
 
@@ -358,7 +363,7 @@ test('Alt+← / Alt+→ : one panel step ; not inside a text field', async () =>
 	await until('forward to Pages', () => at() === '/pages')
 })
 
-test('« Voir le plan › » : /videos/<sujet> ; a tab click forgets the plan', async () => {
+test('« Voir le plan › » : /videos/<sujet> ; that Vidéos tab keeps its plan, a new one from the menu has none', async () => {
 	const { w, at } = studio()
 	await loaded()
 	w.openVideos('nitrites')
@@ -367,7 +372,73 @@ test('« Voir le plan › » : /videos/<sujet> ; a tab click forgets the plan', 
 	assert.equal(w.history.state.n, 1, 'an entry of its own')
 	w.document.querySelector('.tabs [data-tab="gallery"]').click()
 	await tick()
+	assert.equal(at(), '/galerie')
 	w.document.querySelector('.tabs [data-tab="videos"]').click()
 	await tick()
+	assert.equal(at(), '/videos/nitrites')
+	menu(w, 'videos')
+	await tick()
 	assert.equal(at(), '/videos')
+	assert.equal(w.document.querySelectorAll('.tabs [data-tab="videos"]').length, 2)
+})
+
+test('steps : Back reopens a closed tab at its place ; a closed terminal is skipped ; ← → name where they go ; the list of steps', async () => {
+	const { w, at, view } = studio()
+	await until('gallery listed', () => w.document.querySelectorAll('#gallery-list .anim-card').length === 120)
+	const back = w.document.querySelector('.head-steps .step-back')
+	const forward = w.document.querySelector('.head-steps .step-forward')
+	const kinds = () => [...w.document.querySelectorAll('.tabs .tab-item')].map(i => i.dataset.kind)
+	const closeOf = kind => w.document.querySelector(`.tab-item[data-kind="${kind}"] .tab-close`).click()
+	assert.equal(back.disabled, true)
+	assert.equal(back.title, 'Retour : rien avant')
+	menu(w, 'gallery')
+	await tick()
+	w.document.querySelector('.anim-card[data-name="a-5"] .actions button').click()
+	await tick()
+	menu(w, 'terminal')
+	await tick()
+	assert.equal(at(), '/terminal')
+	assert.deepEqual(kinds(), ['gallery', 'animation', 'terminal'])
+	// × on a-5, not on screen : no step, the URL stays.
+	closeOf('animation')
+	await tick()
+	assert.deepEqual(kinds(), ['gallery', 'terminal'])
+	assert.equal(at(), '/terminal')
+	assert.equal(back.title, 'Retour : a-5 (Alt+←)')
+	assert.equal(forward.disabled, true)
+	assert.equal(forward.title, 'Avance : rien après')
+	// Right-click on ← : the last steps, the nearest first, the closed one said so.
+	back.dispatchEvent(new w.MouseEvent('contextmenu', { bubbles: true, cancelable: true }))
+	const pop = w.document.getElementById('steps-pop')
+	assert.equal(pop.hidden, false)
+	assert.equal(w.document.getElementById('steps-head').textContent, 'Étapes précédentes')
+	assert.deepEqual([...pop.querySelectorAll('.tab-label')].map(l => l.textContent), ['a-5 — fermé, le rouvrir', 'Galerie', 'Chat'])
+	pop.querySelector('[data-n]').click()
+	assert.equal(pop.hidden, true)
+	await until('back to a-5', () => at() === '/animation/a-5')
+	await tick()
+	assert.deepEqual(kinds(), ['gallery', 'animation', 'terminal'], 'reopened at its place')
+	assert.equal(view(), 'preview')
+	assert.equal(w.preview.state().name, 'a-5')
+	assert.equal(forward.title, 'Avance : Terminal (Alt+→)')
+	forward.click()
+	await until('forward to the terminal', () => at() === '/terminal')
+	await tick()
+	// × on the terminal, on screen : its left neighbour shows (a step), and its own step is gone for good.
+	closeOf('terminal')
+	await until('a-5 shown', () => at() === '/animation/a-5')
+	await tick()
+	assert.equal(back.title, 'Retour : Galerie (Alt+←)', 'the closed terminal and a-5 again are skipped')
+	back.click()
+	await until('back to the gallery', () => at() === '/galerie')
+	await tick()
+	assert.equal(forward.title, 'Avance : a-5 (Alt+→)', 'Forward skips the closed terminal too')
+	// The browser's own Back lands on the closed terminal's entry anyway : on to the next one.
+	forward.click()
+	await until('forward to a-5', () => at() === '/animation/a-5')
+	await tick()
+	w.history.go(-1)
+	await until('passed the terminal', () => at() === '/animation/a-5' && w.history.state.n === 2)
+	await tick()
+	assert.deepEqual(kinds(), ['gallery', 'animation'], 'the terminal is not reopened')
 })

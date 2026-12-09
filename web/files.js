@@ -7,7 +7,8 @@
 // at the caret — nothing is attached or sent by itself.
 
 import { confirmBox, deletePath } from './confirm.js'
-import { openPanel, closePanel } from './layout.js'
+import { openKind, showKind } from './layout.js'
+import { activeTab, closeTab, onBeforeClose, setTitle } from './tabs.js'
 import { mentionText } from './messages.js'
 
 const $ = id => document.getElementById(id)
@@ -102,12 +103,15 @@ window.addEventListener('dragover', e => hasFiles(e) && e.preventDefault())
 window.addEventListener('drop', e => hasFiles(e) && e.preventDefault())
 
 // ── Files tab ────────────────────────────────────────────────────────────
+// Several Fichiers tabs share this one view : each keeps its place (root,
+// folder, file shown), its open text editor and its scroll while another
+// shows (anim:tab-leave), and gets them back when it shows again.
 
 const panel = document.querySelector('[data-panel="files"]')
 /** The two roots : each its crumbs, its list and its open folder. */
 const ROOTS = {
-  work: { name: 'work', crumbs: $('files-crumbs'), list: $('files-list'), cwd: '', names: {} },
-  claude: { name: 'claude', crumbs: $('claude-crumbs'), list: $('claude-list'), cwd: '', names: {} },
+  work: { name: 'work', crumbs: $('files-crumbs'), list: $('files-list'), cwd: '', names: {}, gen: 0 },
+  claude: { name: 'claude', crumbs: $('claude-crumbs'), list: $('claude-list'), cwd: '', names: {}, gen: 0 },
 }
 const work = ROOTS.work
 /** Left by Claude Code's command sandbox at the top of /work (and anim-studio's small package.json) : hidden with the dot entries. */
@@ -122,8 +126,20 @@ let techOpen = false
 // person opened last ; { root: 'work' | 'claude', path, kind: 'dir' | 'file' }.
 let place = { root: 'work', path: '', kind: 'dir' }
 export const filesPlace = () => place
+/** The folder a place shows : itself, or a file's. */
+const folderOf = p => (p.kind === 'file' ? p.path.slice(0, Math.max(0, p.path.lastIndexOf('/'))) : p.path)
+/** A Fichiers tab's title : its folder's last segment, the root's name at the top. */
+const titleOf = p => folderOf(p).split('/').pop() || p.root
+/** `p` becomes the place of the Fichiers tab on screen : its state and its title follow. */
+function follow(p) {
+  place = p
+  const tab = activeTab()
+  if (tab?.kind !== 'files') return
+  tab.state.place = p
+  setTitle(tab.id, titleOf(p))
+}
 function setPlace(root, path, kind) {
-  place = { root, path, kind }
+  follow({ root, path, kind })
   document.dispatchEvent(new Event('anim:moved'))
 }
 
@@ -155,15 +171,18 @@ function crumbs(root) {
 
 /** Lists `dir` of `root` (« Mes fichiers » by default) ; its entries, undefined when it cannot be read. */
 async function openDir(dir, root = work) {
+  // Only the last listing asked for a root lands (tabs switching while one loads).
+  const gen = ++root.gen
   let body
   try {
     const res = await fetch(`/api/files?dir=${encodeURIComponent(dir)}${rootParam(root.name)}`)
     body = await res.json()
     if (!res.ok) throw new Error(body.error)
   } catch (e) {
-    message(`Impossible d'ouvrir ce dossier (${e.message || 'erreur réseau'}).`)
+    if (gen === root.gen) message(`Impossible d'ouvrir ce dossier (${e.message || 'erreur réseau'}).`)
     return
   }
+  if (gen !== root.gen) return
   message('')
   const inClaude = root.name === 'claude'
   const cwd = (root.cwd = body.dir)
@@ -317,7 +336,6 @@ const shownPath = (path, root) => (root === 'claude' ? `claude/${path}` : path)
 
 const editors = []
 let filesEditor = null
-let viewEditor = null
 
 /** Asks before dropping unsaved changes ; true when the editor may go. */
 async function leaveEditor(editor) {
@@ -423,16 +441,24 @@ export function textEditor(path, root = 'work') {
   reload.addEventListener('click', load)
   overwrite.addEventListener('click', () => write(true))
   const editor = { node, path, root, dirty, save: write, load }
-  for (let i = editors.length - 1; i >= 0; i--) if (!editors[i].node.isConnected) editors.splice(i, 1)
+  for (let i = editors.length - 1; i >= 0; i--) if (!live(editors[i])) editors.splice(i, 1)
   editors.push(editor)
   load()
   return editor
 }
 
-// Leaving the studio with unsaved text : the browser's own warning.
+/** An editor still open : on screen, or kept by a tab another one hides. */
+function live(ed) {
+  if (ed.node.isConnected) return true
+  for (const id in tabEditors) if (tabEditors[id] === ed) return true
+  for (const id in held) if (held[id].editor === ed) return true
+  return false
+}
+
+// Leaving the studio with unsaved text (in any tab) : the browser's own warning.
 window.addEventListener('beforeunload', e => {
   for (const ed of editors) {
-    if (!ed.node.isConnected || !ed.dirty()) continue
+    if (!live(ed) || !ed.dirty()) continue
     e.preventDefault()
     e.returnValue = ''
     return
@@ -440,26 +466,13 @@ window.addEventListener('beforeunload', e => {
 })
 
 const editorSection = document.querySelector('[data-panel="editor"]')
-const editorTab = document.querySelector('.tabs [data-tab="editor"]')
 const editorEmpty = $('editor-empty')
-// The panel tab shown before the editor, where its × goes back ; null : the panel was closed.
-let returnTo = null
+/** Each editor tab's editor : tab id → textEditor(). */
+const tabEditors = {}
 
-const panelView = () => ($('side-panel').hidden ? null : document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab || null)
-
-/** The panel's editor view on `path` (a project's « CLAUDE.md », the chat band's link, « Tes consignes »). */
-export async function editInPanel(path, root = 'work') {
-  const from = panelView()
-  if (from !== 'editor') returnTo = from
-  if (!(viewEditor?.path === path && viewEditor.root === root && viewEditor.node.isConnected)) {
-    if (viewEditor && !(await leaveEditor(viewEditor))) return openPanel('editor')
-    viewEditor = textEditor(path, root)
-    editorSection.replaceChildren(viewEditor.node)
-    editorTab.textContent = path.split('/').pop()
-    editorTab.title = shownPath(path, root)
-    $('editor-close').setAttribute('aria-label', `Fermer ${shownPath(path, root)}`)
-  }
-  openPanel('editor')
+/** An editor tab on `path` (a project's « CLAUDE.md », the chat band's link, « Tes consignes », a chip) ; the file's tab when it has one. */
+export function editInPanel(path, root = 'work') {
+  openKind('editor', { key: `${root}:${path}`, title: path.split('/').pop(), state: { path, root } })
 }
 document.addEventListener('anim:edit', e => editInPanel(e.detail.path, e.detail.root))
 
@@ -492,23 +505,20 @@ export function closeBox(name) {
   })
 }
 
-/** The editor tab's × : asks first when unsaved, then back to the tab shown before (or the panel closes). */
+/** The editor tab on screen closes : asks first when unsaved (tabs.js runs the question below). */
 export async function closeEditor() {
-  if (viewEditor?.dirty()) {
-    const choice = await closeBox(viewEditor.path.split('/').pop())
-    if (!choice) return false
-    if (choice === 'save' && !(await viewEditor.save(false))) return false
-  }
-  viewEditor = null
-  editorSection.replaceChildren(editorEmpty)
-  let back = null
-  for (const t of document.querySelectorAll('.tabs [data-tab]')) if (t.dataset.tab === returnTo) back = returnTo
-  returnTo = null
-  if (back) openPanel(back)
-  else closePanel()
-  return true
+  const tab = activeTab()
+  return tab?.kind === 'editor' ? closeTab(tab.id) : false
 }
-$('editor-close').addEventListener('click', closeEditor)
+
+// An editor tab's × with unsaved text : « Fermer sans enregistrer ? ».
+onBeforeClose('editor', async tab => {
+  const ed = tabEditors[tab.id]
+  if (!ed?.dirty()) return true
+  const choice = await closeBox(ed.path.split('/').pop())
+  if (!choice) return false
+  return choice === 'save' ? ed.save(false) : true
+})
 
 $('files-zip').addEventListener('click', async () => {
   const q = `dir=${encodeURIComponent(work.cwd)}`
@@ -605,10 +615,6 @@ panel.addEventListener('drop', e => {
   uploadAll(files)
 })
 
-document.querySelector('.tabs [data-tab="files"]')?.addEventListener('click', () => {
-  openDir(work.cwd)
-  if ($('root-claude').open) openDir(ROOTS.claude.cwd, ROOTS.claude)
-})
 showHidden.addEventListener('change', () => openDir(work.cwd))
 // « Claude » is folded : listed the first time it opens.
 $('root-claude').addEventListener('toggle', e => e.target.open && openDir(ROOTS.claude.cwd, ROOTS.claude))
@@ -671,39 +677,108 @@ document.addEventListener('anim:mention', e => {
   composerText.focus()
 })
 
-// A chip of the chat (mentions.js) on a file or folder with no view of its own : Fichiers, at that place.
-document.addEventListener('anim:files', async e => {
-  const { path, kind, size } = e.detail
-  const slash = path.lastIndexOf('/')
-  // Set before the panel moves : the URL gets this place, not the folder shown before.
-  place = { root: 'work', path: path.replace(/\/+$/, ''), kind: kind === 'dir' ? 'dir' : 'file' }
-  openPanel('files')
-  await openDir(kind === 'dir' ? path : slash < 0 ? '' : path.slice(0, slash))
-  if (kind === 'file') preview(path, { name: path.slice(slash + 1), size })
+// A chip of the chat (mentions.js) on a file or folder with no view of its own : a Fichiers tab at that place.
+document.addEventListener('anim:files', e => {
+  const { path, kind } = e.detail
+  const p = { root: 'work', path: path.replace(/\/+$/, ''), kind: kind === 'dir' ? 'dir' : 'file' }
+  openKind('files', { title: titleOf(p), state: { place: p } })
 })
 
-/** Fichiers at `to` (router.js : Back, a reload, a link) : that folder, or that file shown beside its folder. */
-export async function showPlace(to) {
+/** Shows place `to` in the Fichiers view : that folder, or that file beside its folder. */
+async function navigate(to) {
   const root = ROOTS[to.root] || work
   const path = to.path || ''
   const file = to.kind === 'file'
   const slash = path.lastIndexOf('/')
   const dir = file ? (slash < 0 ? '' : path.slice(0, slash)) : path
-  place = { root: root.name, path, kind: file ? 'file' : 'dir' }
-  // The tab's own refresh (and « Claude » unfolding) list root.cwd : the same folder.
+  follow({ root: root.name, path, kind: file ? 'file' : 'dir' })
   root.cwd = dir
   if (root === ROOTS.claude) $('root-claude').open = true
-  openPanel('files')
   const entries = await openDir(dir, root)
   const name = path.slice(slash + 1)
   const entry = file && entries?.find(e => e.name === name)
   if (entry) await preview(path, entry, root.name)
   // Gone since : its folder is the place.
-  else if (file) place = { root: root.name, path: dir, kind: 'dir' }
+  else if (file && entries) follow({ root: root.name, path: dir, kind: 'dir' })
 }
 
-/** The file open in the editor view, for the URL (router.js) ; null when none. */
-export const editorPlace = () => (viewEditor ? { root: viewEditor.root, path: viewEditor.path } : null)
+/** Fichiers at `to` (router.js : Back, a reload, a link) : the Fichiers tab used last (else a new one) goes there. */
+export async function showPlace(to) {
+  showKind('files')
+  await navigate(to)
+}
+
+/** The file open in the editor tab on screen, for the URL (router.js) ; null when none. */
+export function editorPlace() {
+  const tab = activeTab()
+  return tab?.kind === 'editor' ? { root: tab.state.root, path: tab.state.path } : null
+}
+
+// ── each Fichiers tab its own place ──
+
+const previewBox = $('files-preview')
+const hint = [...previewBox.childNodes]
+/** Each Fichiers tab not on screen : what its view held — tab id → { nodes, editor, scroll }. */
+const held = {}
+// The Fichiers tab on screen.
+let filesTab = null
+
+document.addEventListener('anim:tab-leave', e => {
+  const { tab } = e.detail
+  if (tab.kind !== 'files' || filesTab !== tab.id) return
+  held[tab.id] = { nodes: [...previewBox.childNodes], editor: filesEditor, scroll: { roots: panel.querySelector('.files-roots').scrollTop, preview: previewBox.scrollTop } }
+  tab.state.cwd = { work: work.cwd, claude: ROOTS.claude.cwd }
+  tab.state.claudeOpen = $('root-claude').open
+  filesTab = null
+})
+
+document.addEventListener('anim:tab', async e => {
+  const { tab } = e.detail
+  if (tab.kind === 'editor') {
+    tabEditors[tab.id] ||= textEditor(tab.state.path, tab.state.root)
+    editorSection.replaceChildren(tabEditors[tab.id].node)
+    return
+  }
+  if (tab.kind !== 'files') return
+  const to = tab.state.place || { root: 'work', path: '', kind: 'dir' }
+  const h = held[tab.id]
+  delete held[tab.id]
+  // Already on screen (a step back within this tab) or new : go to its place.
+  if (filesTab === tab.id || !h || JSON.stringify(to) !== JSON.stringify(place)) {
+    if (filesTab !== tab.id) {
+      filesEditor = null
+      previewBox.replaceChildren(...hint)
+    }
+    filesTab = tab.id
+    return navigate(to)
+  }
+  // Back as it was left : its place, its file, its editor's text, its scroll.
+  filesTab = tab.id
+  place = to
+  filesEditor = h.editor
+  previewBox.replaceChildren(...h.nodes)
+  const cwd = tab.state.cwd || {}
+  work.cwd = cwd.work ?? ''
+  ROOTS.claude.cwd = cwd.claude ?? ''
+  $('root-claude').open = !!tab.state.claudeOpen
+  await Promise.all([openDir(work.cwd), $('root-claude').open && openDir(ROOTS.claude.cwd, ROOTS.claude)])
+  panel.querySelector('.files-roots').scrollTop = h.scroll.roots
+  previewBox.scrollTop = h.scroll.preview
+})
+
+document.addEventListener('anim:tab-close', e => {
+  const { tab } = e.detail
+  delete held[tab.id]
+  if (tabEditors[tab.id]?.node.isConnected) editorSection.replaceChildren(editorEmpty)
+  delete tabEditors[tab.id]
+  if (filesTab === tab.id) filesTab = null
+})
+
+// A Fichiers tab's × with a file being edited, unsaved : asked first.
+onBeforeClose('files', async tab => {
+  const ed = filesTab === tab.id ? filesEditor : held[tab.id]?.editor
+  return ed ? leaveEditor(ed) : true
+})
 
 /** Asks for the @mention of `path` in the composer (anim:mention). */
 export const mention = path => document.dispatchEvent(new CustomEvent('anim:mention', { detail: { path } }))

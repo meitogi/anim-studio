@@ -1,6 +1,6 @@
-// Layout « chat first » : the side panel (Aperçu | Galerie, and the Fichiers,
-// Vidéos, Terminal, Pages views and the page tabs opened from the header
-// menu), beside the chat or « en grand » over the whole width, its splitter,
+// Layout « chat first » : the side panel (its tabs, tabs.js : one per
+// animation, page or file opened, as many Galerie, Fichiers, Vidéos, Pages
+// and Terminal as asked), beside the chat or « en grand » over the whole width, its splitter,
 // the sessions rail, the narrow-window menu, and the cards that Claude's
 // « Animation prête » / « Plan prêt » / « Page prête » lines become in the chat.
 // The views themselves stay in their own modules ; this file only moves them.
@@ -8,6 +8,7 @@
 import * as preview from './preview.js'
 import { formatLabel } from './gallery.js'
 import * as pages from './pages.js'
+import * as tabsUi from './tabs.js'
 
 const $ = id => document.getElementById(id)
 const app = $('app')
@@ -42,19 +43,50 @@ const store = {
 
 // ── side panel ───────────────────────────────────────────────────────────
 
-const tab = view => [...document.querySelectorAll('.tabs [data-tab]')].find(t => t.dataset.tab === view)
-const currentView = () => document.querySelector('.tabs [aria-selected="true"]')?.dataset.tab || null
+/** The kind of tab a menu entry (`data-open`) opens. */
+const KIND_OF = { gallery: 'gallery', files: 'files', videos: 'videos', terminal: 'terminal', pages: 'pages' }
 
-/** Opens the panel on `view` : preview, gallery, files, videos, terminal, pages, editor or a page tab (`page:<nom>`). */
-export function openPanel(view) {
-  for (const t of document.querySelectorAll('.tabs .extra')) t.hidden = t.dataset.tab !== view
+/** Shows the panel on its tabs as they are. */
+export function showPanel() {
   // The chat keeps its room : the rail folds to icons while the panel is open.
   if (panel.hidden) setRail(true)
   panel.hidden = false
   splitter.hidden = false
   app.dataset.menu = 'closed'
-  tab(view).click()
+  tabsUi.show()
   changed()
+}
+
+/** A new tab of `kind` (Galerie, Fichiers, Vidéos, Terminal, Pages ; a key focuses its tab), the panel open on it. */
+export function openKind(kind, options) {
+  const tab = tabsUi.openTab(kind, options)
+  showPanel()
+  return tab
+}
+
+/** The panel on a tab of `kind` : the one used last, else a new one. */
+export function showKind(kind) {
+  const tab = tabsUi.latest(kind)
+  if (!tab) return openKind(kind)
+  tabsUi.selectTab(tab.id)
+  showPanel()
+  return tab
+}
+
+/**
+ * Opens the panel on `view` (the header menu, a page's openView) : a new
+ * Galerie, Fichiers, Vidéos, Terminal or Pages tab ; « preview » and
+ * « editor », the tab of that kind used last ; « page:<nom> », that page.
+ */
+export function openPanel(view) {
+  if (view.startsWith('page:')) return openPage(view.slice(5))
+  if (KIND_OF[view]) return openKind(KIND_OF[view])
+  const tab = tabsUi.latest(view === 'preview' ? 'animation' : view)
+  if (tab) {
+    tabsUi.selectTab(tab.id)
+    return showPanel()
+  }
+  return openKind('gallery')
 }
 
 export function closePanel() {
@@ -64,26 +96,27 @@ export function closePanel() {
   changed()
 }
 
-/** Opens `name` in Aperçu, beside the chat. */
+/** Opens `name` in its own tab (or the one it has), beside the chat. */
 export function openAnimation(name) {
-  openPanel('preview')
-  if (preview.state().name !== name) preview.open(name)
+  return openKind('animation', { key: name })
 }
 
 /** Opens the page `name` (a mini-app in /work/pages/) in its own panel tab. */
 export function openPage(name) {
-  openPanel(pages.openPage(name))
+  return openKind('page', { key: name, title: pages.titleOf(name) })
 }
 
-// The plan a chat card's « Voir le plan › » opened Vidéos on : router.js puts
-// it in the URL (/videos/<sujet>). Any tab click forgets it.
-let topic = null
-export const videosTopic = () => topic
+/** The plan a Vidéos tab was opened on (« Voir le plan › ») : router.js puts it in the URL (/videos/<sujet>). */
+export const videosTopic = () => {
+  const tab = tabsUi.activeTab()
+  return tab?.kind === 'videos' ? tab.state.topic || null : null
+}
 
-/** Opens Vidéos ; `name` : the plan (its videos/ folder) it was opened for. */
+/** Opens Vidéos (the tab used last, else a new one) ; `name` : the plan (its videos/ folder) it was opened for. */
 export function openVideos(name = null) {
-  openPanel('videos')
-  topic = name
+  const tab = showKind('videos')
+  tab.state.topic = name
+  changed()
 }
 
 // « En grand » : the panel takes the whole width (rail, chat and splitter
@@ -99,36 +132,22 @@ export function setWide(on) {
   changed()
 }
 
-// The view shown before the current one : where a tab's × goes back.
-let shownView = null
-let previousView = null
-
-/** The × of Fichiers, Vidéos, Terminal or Pages : back to the view shown before, else Galerie (a running terminal keeps running). */
-export function closeTab(view) {
-  openPanel(previousView && previousView !== view && tab(previousView) ? previousView : 'gallery')
-  // The closed tab is no place to come back to.
-  previousView = null
-}
-
 function changed() {
   const open = !panel.hidden
-  const view = open ? currentView() : null
-  if (view !== shownView) {
-    if (shownView) previousView = shownView
-    shownView = view
-  }
+  const tab = open ? tabsUi.activeTab() : null
   app.dataset.panel = !open ? 'closed' : wide && !narrow.matches ? 'wide' : 'beside'
   wideButton.hidden = narrow.matches
   const label = wide ? 'Revenir à côté du chat' : 'Afficher en grand'
   wideButton.title = label
   wideButton.setAttribute('aria-label', label)
   wideButton.setAttribute('aria-pressed', String(wide))
-  const page = open ? pages.currentPage() : null
-  for (const b of document.querySelectorAll('.menu [data-open]')) b.setAttribute('aria-current', String(b.dataset.open === view))
-  $('pages-toggle').setAttribute('aria-current', String(view === 'pages' || page !== null))
-  const shown = open && view === 'preview' ? preview.state().name : null
+  const kind = tab?.kind
+  for (const b of document.querySelectorAll('.menu [data-open]')) b.setAttribute('aria-current', String(KIND_OF[b.dataset.open] === kind))
+  $('pages-toggle').setAttribute('aria-current', String(kind === 'pages' || kind === 'page'))
+  const shownAnim = kind === 'animation' ? tab.key : null
+  const page = kind === 'page' ? tab.key : null
   for (const button of document.querySelectorAll('.result-card button[data-anim]')) {
-    const on = button.dataset.anim === shown
+    const on = button.dataset.anim === shownAnim
     button.dataset.state = on ? 'open' : 'closed'
     button.textContent = on ? 'Ouvert à côté' : 'Ouvrir à côté ›'
   }
@@ -138,33 +157,26 @@ function changed() {
     button.textContent = on ? 'Ouvert à côté' : 'Ouvrir à côté ›'
   }
   for (const button of document.querySelectorAll('.result-card button[data-plan]')) {
-    const on = open && view === 'videos'
+    const on = kind === 'videos'
     button.dataset.state = on ? 'open' : 'closed'
     button.textContent = on ? 'Ouvert à côté' : 'Voir le plan ›'
   }
-  // router.js : each move is a place in the browser's history.
+  // router.js : each move is a step in the browser's history.
   document.dispatchEvent(new Event('anim:moved'))
 }
 
-// Delegated : page tabs come and go.
-document.querySelector('.tabs').addEventListener('click', e => {
-  if (!e.target.closest('[data-tab]')) return
-  topic = null
-  queueMicrotask(changed)
-})
+document.addEventListener('anim:tab', changed)
 document.addEventListener('preview-open', changed)
-document.addEventListener('pages-open', changed)
-$('panel-close').addEventListener('click', closePanel)
-for (const b of document.querySelectorAll('.tabs [data-close-tab]')) b.addEventListener('click', () => closeTab(b.dataset.closeTab))
-// Middle-click on a tab that has a × closes it (and never starts the autoscroll).
-const closeOf = e => (e.button === 1 ? e.target.closest('.tabs [role="tab"]')?.parentElement.querySelector(':scope > .tab-close') : null)
-document.querySelector('.tabs').addEventListener('mousedown', e => closeOf(e) && e.preventDefault())
-document.querySelector('.tabs').addEventListener('auxclick', e => {
-  const x = closeOf(e)
-  if (!x) return
-  e.preventDefault()
-  x.click()
+// The last tab closed : the panel goes ; the Galerie menu opens it again.
+document.addEventListener('anim:tabs-empty', closePanel)
+// A tab asked for by the « + » picker.
+document.addEventListener('anim:open-tab', e => {
+  const { kind, key } = e.detail
+  if (kind === 'animation') openAnimation(key)
+  else if (kind === 'page') openPage(key)
+  else openKind(kind)
 })
+$('panel-close').addEventListener('click', closePanel)
 wideButton.addEventListener('click', () => {
   wide = !wide
   store.set(MODE_KEY, wide ? 'wide' : 'beside')
@@ -174,11 +186,13 @@ narrow.addEventListener?.('change', changed)
 // Text put in the composer from the panel : on a narrow window the sheet goes, so it is seen.
 for (const type of ['anim:compose', 'anim:mention']) document.addEventListener(type, () => narrow.matches && !panel.hidden && closePanel())
 $('panel-back').addEventListener('click', closePanel)
+// The header menu : a new tab each time ; the panel closed on a tab of that
+// kind, the menu shows that one first.
 for (const b of document.querySelectorAll('.menu [data-open]')) {
   b.addEventListener('click', () => {
-    const view = b.dataset.open
-    if (!panel.hidden && currentView() === view && !narrow.matches) closePanel()
-    else openPanel(view)
+    const kind = KIND_OF[b.dataset.open]
+    if (panel.hidden && tabsUi.activeTab()?.kind === kind) showPanel()
+    else openKind(kind)
   })
 }
 // A page from the Pages list or the header's Pages menu.
@@ -186,7 +200,7 @@ document.addEventListener('click', e => {
   const b = e.target.closest('#pages-list [data-page], #pages-pop [data-page]')
   if (b) openPage(b.dataset.page)
 })
-$('pages-all').addEventListener('click', () => openPanel('pages'))
+$('pages-all').addEventListener('click', () => openKind('pages'))
 
 // Width : a share of the row, remembered in this browser.
 function setWidth(percent) {
