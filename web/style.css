@@ -58,6 +58,15 @@ button:disabled { opacity: .5; cursor: default; filter: none; }
 .badge[data-state="valid"] { border-color: var(--ok); color: var(--ok); }
 .badge[data-state="warn"], .badge[data-state="unknown"] { border-color: var(--warn); color: var(--warn); }
 .badge[data-state="absent"], .badge[data-state="refused"], .badge[data-state="expired"] { border-color: var(--danger); color: var(--danger); }
+/* Aide and Paramètres : icons beside Exports ; in the narrow menu, icon and word. */
+.head-button { border-color: transparent; background: transparent; color: var(--muted); }
+.head-button:hover { color: var(--fg); }
+.head-menu-item .head-icon { vertical-align: -3px; margin-right: .4rem; }
+@media (max-width: 820px) {
+  .wide-only { display: none; }
+  /* The brand keeps its whole name ; the token badge shortens instead (layout.css). */
+  .app .top .brand { flex: none; overflow: visible; }
+}
 .link-state { width: .5rem; height: .5rem; border-radius: 50%; background: var(--muted); }
 .link-state[data-up="true"] { background: var(--ok); }
 .network { display: inline-flex; gap: .35rem; align-items: center; height: var(--ctl-h); padding: 0 .65rem; border: 1px solid transparent; border-radius: var(--radius-ctl); color: var(--fg); text-decoration: none; }

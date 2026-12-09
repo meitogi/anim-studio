@@ -31,6 +31,11 @@
 <script src="/projects.js" type="module"></script>
 <link rel="stylesheet" href="/mentions.css">
 <script src="/mentions.js" type="module"></script>
+<script src="/shortcuts.js" type="module"></script>
+<link rel="stylesheet" href="/settings.css">
+<script src="/settings.js" type="module"></script>
+<link rel="stylesheet" href="/help.css">
+<script src="/help.js" type="module"></script>
 </head>
 <body>
 <div class="app" id="app">
@@ -54,7 +59,9 @@
       <span class="menu-sep" aria-hidden="true"></span>
       <button type="button" data-open="terminal">Terminal</button>
       <a id="network-link" class="network" target="_blank" rel="noopener">Sites autorisés <span id="network-count" class="count" hidden></span></a>
-      <button id="launch-open" type="button">Lancer / mettre à jour</button>
+      <!-- Icons Lucide (ISC) : circle-help, settings. In the narrow menu only ; wide, they sit beside Exports. -->
+      <button type="button" class="only-narrow head-menu-item" data-open-help><svg class="head-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></svg>Aide</button>
+      <button type="button" class="only-narrow head-menu-item" data-open-settings><svg class="head-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg>Paramètres</button>
     </nav>
     <span class="spacer"></span>
     <div id="exports" class="exports">
@@ -64,13 +71,11 @@
         <p id="exports-empty" class="muted small">Aucun export. « Exporter », dans l'Aperçu, en ajoute un ici.</p>
         <ul id="exports-list" class="exports-list"></ul>
         <p class="muted small">Les vidéos sont encodées par ce navigateur, l'une après l'autre : garde cet onglet ouvert jusqu'à la fin.</p>
-        <div class="notify">
-          <label class="notify-switch"><input id="notify-switch" type="checkbox" role="switch"> Notifications</label>
-          <span id="notify-state" class="notify-state small" hidden></span>
-          <p class="muted small">Quand un export se termine, et quand Claude a fini pendant que tu es sur un autre onglet ou une autre fenêtre.</p>
-        </div>
+        <p class="exports-notify small">Prévenir à la fin d'un export : <button id="exports-notify" type="button" class="link">Paramètres › Notifications</button></p>
       </div>
     </div>
+    <button type="button" class="icon-only head-button wide-only" data-open-help title="Aide" aria-label="Aide"><svg class="head-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5"/><path d="M12 17h.01"/></svg></button>
+    <button type="button" class="icon-only head-button wide-only" data-open-settings title="Paramètres" aria-label="Paramètres"><svg class="head-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></svg></button>
     <button id="version-note" class="version-note" type="button" hidden></button>
     <button id="update-available" class="update-available" type="button" hidden></button>
     <span id="link-state" class="link-state" title="Connexion au serveur"></span>
@@ -282,29 +287,74 @@
   </div>
 </div>
 
-<dialog id="token-panel" class="token-dialog" aria-labelledby="token-title">
-  <h2 id="token-title">Colle ton token Claude Code pour commencer</h2>
-  <p class="muted">Sans lui, Claude ne peut rien créer. Ça prend une minute.</p>
-  <ol class="token-steps">
-    <li>Dans PowerShell :
-      <div class="token-command"><code>claude setup-token</code><button id="token-copy" type="button">Copier</button></div>
-    </li>
-    <li>Connecte-toi dans la page qui s'ouvre, puis copie le token affiché (il commence par <code>sk-ant-oat01-</code>).</li>
-    <li>Colle-le ici :
-      <form id="token-form" autocomplete="off">
-        <input id="token-input" type="password" placeholder="sk-ant-oat01-…" spellcheck="false" autocomplete="off" aria-label="Token">
-        <button type="submit" class="primary">Valider</button>
-      </form>
-    </li>
-  </ol>
-  <p id="token-error" class="token-error" role="alert" hidden></p>
-  <p class="muted small">Il reste en mémoire seulement : à recoller après un redémarrage.</p>
-  <details class="token-more">
-    <summary>Date de création du token (pour estimer son expiration)</summary>
-    <label class="issued">Créé le <input id="token-issued" type="date"></label>
-    <p id="token-detail" class="muted small"></p>
-  </details>
-  <div class="token-foot"><button id="token-later" type="button" class="link">Plus tard</button></div>
+<dialog id="settings" class="token-dialog settings-dialog" aria-labelledby="settings-title">
+  <div class="dialog-head"><h2 id="settings-title">Paramètres</h2><button type="button" class="icon-only" data-close title="Fermer" aria-label="Fermer les paramètres">×</button></div>
+  <nav class="dialog-tabs" role="tablist" aria-label="Paramètres">
+    <button type="button" role="tab" data-tab="token" aria-selected="true">Token</button>
+    <button type="button" role="tab" data-tab="shortcuts" aria-selected="false">Raccourcis</button>
+    <button type="button" role="tab" data-tab="notify" aria-selected="false">Notifications</button>
+  </nav>
+  <section role="tabpanel" data-tab="token" aria-labelledby="token-title">
+    <h3 id="token-title">Colle ton token Claude Code pour commencer</h3>
+    <p class="muted">Sans lui, Claude ne peut rien créer. Ça prend une minute.</p>
+    <ol class="token-steps">
+      <li>Dans PowerShell :
+        <div class="token-command"><code>claude setup-token</code><button id="token-copy" type="button">Copier</button></div>
+      </li>
+      <li>Connecte-toi dans la page qui s'ouvre, puis copie le token affiché (il commence par <code>sk-ant-oat01-</code>).</li>
+      <li>Colle-le ici :
+        <form id="token-form" autocomplete="off">
+          <input id="token-input" type="password" placeholder="sk-ant-oat01-…" spellcheck="false" autocomplete="off" aria-label="Token">
+          <button type="submit" class="primary">Valider</button>
+        </form>
+      </li>
+    </ol>
+    <p id="token-error" class="token-error" role="alert" hidden></p>
+    <p class="muted small">Il reste en mémoire seulement : à recoller après un redémarrage.</p>
+    <details class="token-more">
+      <summary>Date de création du token (pour estimer son expiration)</summary>
+      <label class="issued">Créé le <input id="token-issued" type="date"></label>
+      <p id="token-detail" class="muted small"></p>
+    </details>
+    <div class="token-foot"><button id="token-later" type="button" class="link">Plus tard</button></div>
+  </section>
+  <section role="tabpanel" data-tab="shortcuts" aria-label="Raccourcis" hidden>
+    <p class="muted small">Clique sur une touche, puis appuie sur la nouvelle (Échap pour annuler). Gardés dans ce navigateur seulement. Ils ne marchent pas pendant que tu écris dans un champ.</p>
+    <p id="shortcut-msg" class="shortcut-msg" role="alert" hidden></p>
+    <div class="shortcut-table"><table>
+      <thead><tr><th>Action</th><th>Touche</th><th>Où</th><th></th></tr></thead>
+      <tbody id="shortcut-rows"></tbody>
+    </table></div>
+    <div class="dialog-foot"><button id="shortcut-reset-all" type="button">Tout remettre par défaut</button></div>
+  </section>
+  <section role="tabpanel" data-tab="notify" aria-label="Notifications" hidden>
+    <div class="notify">
+      <label class="notify-switch"><input id="notify-switch" type="checkbox" role="switch"> Notifications</label>
+      <span id="notify-state" class="notify-state small" hidden></span>
+      <p class="muted small">Quand un export se termine, et quand Claude a fini pendant que tu es sur un autre onglet ou une autre fenêtre.</p>
+    </div>
+  </section>
+</dialog>
+
+<dialog id="help" class="token-dialog help-dialog" aria-labelledby="help-title">
+  <div class="dialog-head"><h2 id="help-title">Aide</h2><button type="button" class="icon-only" data-close title="Fermer" aria-label="Fermer l'aide">×</button></div>
+  <nav class="dialog-tabs" role="tablist" aria-label="Aide">
+    <button type="button" role="tab" data-tab="launch" aria-selected="true">Lancer / mettre à jour</button>
+    <button type="button" role="tab" data-tab="libraries" aria-selected="false">Bibliothèques</button>
+    <button type="button" role="tab" data-tab="links" aria-selected="false">Liens utiles</button>
+  </nav>
+  <section id="help-launch" class="help-launch" role="tabpanel" data-tab="launch" aria-label="Lancer / mettre à jour"></section>
+  <section role="tabpanel" data-tab="libraries" aria-label="Bibliothèques" hidden>
+    <p class="muted small">Ce que Claude a sous la main pour tes animations, tel qu'installé dans cette version.</p>
+    <p id="help-libraries-state" class="muted small" hidden></p>
+    <div class="lib-table"><table>
+      <thead><tr><th>Bibliothèque</th><th>Version</th><th>Licence</th><th>À quoi ça sert ici</th><th></th></tr></thead>
+      <tbody id="help-libraries-rows"></tbody>
+    </table></div>
+  </section>
+  <section role="tabpanel" data-tab="links" aria-label="Liens utiles" hidden>
+    <ul id="help-links-list" class="help-links"></ul>
+  </section>
 </dialog>
 </body>
 </html>

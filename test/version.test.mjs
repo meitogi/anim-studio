@@ -68,7 +68,7 @@ test('page : CSP lets the browser reach api.github.com only ; header and panel w
 	assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com;/)
 	assert.match(csp, /default-src 'self';/)
 	const html = await page.text()
-	for (const needle of ['src="/version.js" type="module"', 'href="/version.css"', 'id="version"', 'id="version-note"', 'id="update-available"', 'id="launch-open"']) {
+	for (const needle of ['src="/version.js" type="module"', 'href="/version.css"', 'id="version"', 'id="version-note"', 'id="update-available"', 'id="help-launch"', 'src="/help.js" type="module"']) {
 		assert.ok(html.includes(needle), needle)
 	}
 	assert.equal((await get('/version.js')).status, 200)

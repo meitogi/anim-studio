@@ -33,6 +33,8 @@ let asVideo = false
 let run = 0
 let shown = 0
 let overlay = null
+// Paused by the Space shortcut or a frame step ; a new animation or « Rejouer » plays.
+let paused = false
 
 export const animationUrl = (name, query = '') => `${PREVIEW}/animations/${encodeURIComponent(name)}/${query}`
 export const state = () => ({ name: current, info, values, background })
@@ -103,6 +105,7 @@ window.addEventListener('message', e => {
 export function open(name) {
   run++
   shown = 0
+  paused = false
   current = name
   info = null
   values = {}
@@ -227,6 +230,7 @@ for (const s of [fpsSelect, blurSelect]) s.addEventListener('change', () => asVi
 
 select.addEventListener('change', () => select.value && open(select.value))
 $('preview-replay').addEventListener('click', () => {
+  paused = false
   if (current && asVideo && info) step(0)
   else if (current) frame.contentWindow.postMessage({ type: 'anim:play', t: 0 }, PREVIEW)
   if (background === 'video') {
@@ -247,3 +251,50 @@ reference.addEventListener('change', () => {
   video.play().catch(() => {})
 })
 setAspect('16/9')
+
+// ── shortcuts (shortcuts.js sends anim:shortcut with the action) ────────
+// Space plays or pauses ; ← → move one frame (at the export's frame rate),
+// with Shift one second, while the stage has the focus — Space gives it.
+
+stage.tabIndex = 0
+stage.setAttribute('aria-label', 'Aperçu : Espace pour lire ou mettre en pause, ← → pour avancer image par image')
+
+function playPause() {
+  if (!current || !info) return
+  paused = !paused
+  if (asVideo) {
+    if (paused) run++
+    else step(shown)
+  } else frame.contentWindow.postMessage(paused ? { type: 'anim:pause' } : { type: 'anim:play' }, PREVIEW)
+  stage.focus()
+}
+
+/** Pauses on the frame `seconds` away from the one shown. */
+async function seekBy(seconds) {
+  if (!current || !info) return
+  run++
+  paused = true
+  stage.removeAttribute('data-blurred')
+  const t = Math.min(info.duration, Math.max(0, shown + seconds))
+  try {
+    ;(await frameAt(t)).close()
+  } catch {
+    return
+  }
+  shown = t
+  showTime(t)
+}
+
+document.addEventListener('anim:shortcut', e => {
+  const fps = Number(fpsSelect.value) || info?.fps || 30
+  const actions = {
+    'play-pause': playPause,
+    replay: () => $('preview-replay').click(),
+    export: () => $('export-start').click(),
+    'frame-prev': () => seekBy(-1 / fps),
+    'frame-next': () => seekBy(1 / fps),
+    'second-prev': () => seekBy(-1),
+    'second-next': () => seekBy(1),
+  }
+  actions[e.detail]?.()
+})

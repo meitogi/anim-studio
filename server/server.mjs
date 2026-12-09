@@ -254,7 +254,34 @@ function json(res, status, body) {
 	res.end(JSON.stringify(body))
 }
 
-export function createServer({ tokens, chat, sessions, work = WORK, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
+// ── /api/libraries : the toolkit as installed, for Aide › Bibliothèques ──
+
+/** A package's web page, from its homepage or repository field ; '' when none is a web address. */
+function webPage(pkg) {
+	const repo = pkg.repository
+	let url = typeof pkg.homepage === 'string' ? pkg.homepage : typeof repo === 'string' ? repo : repo?.url || ''
+	url = url.replace(/^git\+/, '').replace(/^(?:git|ssh):\/\/(?:git@)?/, 'https://').replace(/\.git$/, '').replace(/^git@([^:/]+):/, 'https://$1/').replace(/^github:/, 'https://github.com/')
+	if (/^[\w.-]+\/[\w.-]+$/.test(url)) url = `https://github.com/${url}`
+	return /^https?:\/\//.test(url) ? url : ''
+}
+
+/** Each toolkit dependency with the version, licence and web page of the package installed. */
+export function listLibraries({ manifest = join(ROOT, 'template', 'toolkit', 'package.json'), modules = TOOLKIT } = {}) {
+	const deps = JSON.parse(readFileSync(manifest, 'utf8')).dependencies || {}
+	const list = []
+	for (const name in deps) {
+		let pkg = {}
+		try {
+			pkg = JSON.parse(readFileSync(join(modules, name, 'package.json'), 'utf8'))
+		} catch {}
+		const license = typeof pkg.license === 'string' ? pkg.license : pkg.license?.type || ''
+		list.push({ name, version: pkg.version || '', license, homepage: webPage(pkg) })
+	}
+	return list
+}
+
+export function createServer({ tokens, chat, sessions, work = WORK, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
+	let libs = null
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
 		// A page's call, relayed by the studio (web/page-bridge.js) : page-guard.mjs decides.
@@ -286,6 +313,7 @@ export function createServer({ tokens, chat, sessions, work = WORK, files = crea
 				}
 				if (path === '/api/sessions' && req.method === 'GET') return json(res, 200, await sessions())
 				if (path === '/api/plans' && req.method === 'GET') return json(res, 200, listPlans(WORK))
+				if (path === '/api/libraries' && req.method === 'GET') return json(res, 200, (libs ??= libraries()))
 				if (files(req, res, path)) return
 				if (projects.handle(req, res, path)) return
 			} catch (e) {
