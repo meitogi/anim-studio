@@ -17,7 +17,6 @@ let frame = $('preview-frame')
 const stage = $('preview-stage')
 const video = $('preview-video')
 const reference = $('preview-reference')
-const timeEl = $('preview-time')
 const scrub = $('preview-scrub')
 const asVideoBtn = $('preview-asvideo')
 const fpsSelect = $('export-fps')
@@ -56,32 +55,89 @@ function setPaused(on) {
   playBtn.dataset.paused = String(on)
   playBtn.setAttribute('aria-label', on ? 'Lecture' : 'Pause')
   playBtn.title = `${on ? 'Lecture' : 'Pause'} (Espace)`
+  setGoto()
 }
 
 export const animationUrl = (name, query = '') => `${PREVIEW}/animations/${encodeURIComponent(name)}/${query}`
 export const state = () => ({ name: current, info, values, background })
 
 const imageEl = $('preview-image')
+// « Aller à » : the time and the image number are text that becomes a field
+// when focused (a click, Tab, or the « Aller à une image » key) — paused then ;
+// Entrée goes there, Échap or leaving gives up. The rest of each (« s / 4.00 s »,
+// « / 100 ») stays plain text, so #preview-time and #preview-image still read as before.
+const atEl = $('preview-at')
+const unitEl = $('preview-unit')
+const totalEl = $('preview-total')
+const nEl = $('preview-n')
+const countEl = $('preview-count')
+const prevBtn = $('preview-prev')
+const nextBtn = $('preview-next')
+
+/** The export's frame rate, else the animation's. */
+const fpsNow = () => Number(fpsSelect.value) || info?.fps || 30
+
+/** `text` as the field's value ; on screen unless the person is in it. */
+function fill(el, text) {
+  el.dataset.value = text
+  if (document.activeElement !== el) el.textContent = text
+}
+
+/** The step buttons and the two fields : off with no animation ; the fields editable while paused. */
+function setGoto() {
+  const on = Boolean(info)
+  prevBtn.disabled = nextBtn.disabled = !on
+  for (const el of [atEl, nEl]) {
+    el.tabIndex = on ? 0 : -1
+    el.setAttribute('contenteditable', on && paused ? 'plaintext-only' : 'false')
+    el.setAttribute('aria-readonly', String(!paused))
+    el.setAttribute('aria-disabled', String(!on))
+  }
+}
 
 function showTime(t) {
+  setGoto()
   if (!info) {
-    imageEl.textContent = ''
+    imageEl.hidden = true
     scrub.disabled = true
     scrub.value = '0'
-    return (timeEl.textContent = '–')
+    fill(atEl, '')
+    totalEl.textContent = ''
+    return (unitEl.textContent = '–')
   }
   const d = info.duration
   if (t === undefined) t = 0
-  timeEl.textContent = `${t.toFixed(2)} s / ${d.toFixed(2)} s`
+  fill(atEl, t.toFixed(2))
+  unitEl.textContent = ' s'
+  totalEl.textContent = ` / ${d.toFixed(2)} s`
   // The frame number an editor steps with ← → : at the export's frame rate, counted from 1.
-  const fps = Number(fpsSelect.value) || info.fps
+  const fps = fpsNow()
   // The timeline : one notch per image of the export.
   scrub.disabled = false
   scrub.max = String(d)
   scrub.step = String(1 / fps)
   if (seeking === null) scrub.value = String(t)
   const count = Math.max(1, Math.round(d * fps))
-  imageEl.textContent = `image ${Math.min(count, Math.floor(t * fps + 1e-6) + 1)} / ${count}`
+  imageEl.hidden = false
+  fill(nEl, String(Math.min(count, Math.floor(t * fps + 1e-6) + 1)))
+  countEl.textContent = ` / ${count}`
+}
+
+/**
+ * The time « Aller à » goes to for `text` typed in the `kind` field
+ * ('time' : seconds, « 1.5 » or « 1,5 » ; 'image' : its number, from 1),
+ * clamped to the animation of `duration` s at `fps` ; null when it is not a number.
+ */
+export function gotoTime(kind, text, duration, fps) {
+  const s = String(text).trim()
+  if (kind === 'image') {
+    if (!/^\d+$/.test(s)) return null
+    const count = Math.max(1, Math.round(duration * fps))
+    return (Math.min(count, Math.max(1, Number(s))) - 1) / fps
+  }
+  const m = /^(\d+(?:[.,]\d*)?|[.,]\d+)\s*s?$/.exec(s)
+  if (!m) return null
+  return Math.min(duration, Number(m[1].replace(',', '.')))
 }
 
 function setAspect(ratio) {
@@ -348,12 +404,69 @@ const seekBy = seconds => seekTo((seeking ?? shown) + seconds)
 scrub.addEventListener('input', () => seekTo(Number(scrub.value)))
 
 playBtn.addEventListener('click', playPause)
+// The step buttons : one image (Maj : one second), paused there, as ← → do.
+prevBtn.addEventListener('click', e => seekBy(e.shiftKey ? -1 : -1 / fpsNow()))
+nextBtn.addEventListener('click', e => seekBy(e.shiftKey ? 1 : 1 / fpsNow()))
+
+/** Paused where it is (« Aller à » focused while it plays). */
+function pause() {
+  if (!current || !info || paused) return
+  setPaused(true)
+  if (asVideo) run++
+  else frame.contentWindow.postMessage({ type: 'anim:pause' }, PREVIEW)
+}
+
+/** The field's value back on screen, its text selected (typing replaces it). */
+function selectField(el) {
+  el.textContent = el.dataset.value || ''
+  try {
+    getSelection().selectAllChildren(el)
+  } catch {}
+}
+
+/** A field refused what was typed : red and a shake, its value back. */
+function refuse(el) {
+  el.classList.remove('refused')
+  void el.offsetWidth
+  el.classList.add('refused')
+  el.setAttribute('aria-invalid', 'true')
+  selectField(el)
+  setTimeout(() => {
+    el.classList.remove('refused')
+    el.removeAttribute('aria-invalid')
+  }, 700)
+}
+
+for (const el of [atEl, nEl]) {
+  el.addEventListener('focus', () => {
+    if (!info) return
+    pause()
+    selectField(el)
+  })
+  // Leaving without Entrée gives up.
+  el.addEventListener('blur', () => (el.textContent = el.dataset.value || ''))
+  el.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      stage.focus()
+    } else if (e.key === 'Enter') {
+      e.preventDefault()
+      if (!info) return
+      const t = gotoTime(el === nEl ? 'image' : 'time', el.textContent, info.duration, fpsNow())
+      if (t === null) return refuse(el)
+      // The stage takes the focus : ← → step on from there.
+      stage.focus()
+      seekTo(t)
+    }
+  })
+}
 // A click on the picture lands in the animation's frame, another origin that
 // keeps the keys : the focus comes back to the stage, so Space and ← → still work.
 window.addEventListener('blur', () => setTimeout(() => document.activeElement === frame && stage.focus()))
 
 document.addEventListener('anim:shortcut', e => {
-  const fps = Number(fpsSelect.value) || info?.fps || 30
+  const fps = fpsNow()
   const actions = {
     'play-pause': playPause,
     replay: () => $('preview-replay').click(),
@@ -362,6 +475,7 @@ document.addEventListener('anim:shortcut', e => {
     'frame-next': () => seekBy(1 / fps),
     'second-prev': () => seekBy(-1),
     'second-next': () => seekBy(1),
+    'goto-image': () => info && nEl.focus(),
   }
   actions[e.detail]?.()
 })
