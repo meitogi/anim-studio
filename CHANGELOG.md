@@ -2,7 +2,7 @@
 
 Release notes are written in French, the language of the studio's users.
 
-## 0.1.0 — 2026-12-09
+## 0.1.0 — 2026-12-10
 
 Première version : tout ce que fait le studio.
 
