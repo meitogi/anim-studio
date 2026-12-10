@@ -68,8 +68,9 @@ It then checks that Docker answers, creates `work` (your animations, exports,
 pages, uploads) and `claude` (Claude's memory and sessions) in that folder,
 downloads `compose.yaml` and `seccomp.json` there, pulls the two images,
 starts them and opens the page. The first time takes a few minutes (the
-images are downloaded). The folder is remembered in `~/.anim-studio`
-(`$HOME\.anim-studio` on Windows), for the updates. At the end it prints the
+images are downloaded). Nothing is written outside that folder : Docker
+itself records where its containers come from, and the updates ask it. At the
+end it prints the
 folder and the command that opens it : `explorer "<folder>"` on Windows,
 `open <folder>` in the macOS Finder (Linux : `xdg-open <folder>`).
 
@@ -127,19 +128,21 @@ irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash
 ```
 
-The script asks nothing this time : it takes the remembered folder and says
-`Mise à jour du studio dans <folder>`, wherever you run the line from (an
-install from before the question, in `anim-studio` in your home folder, is
-found too). `ANIM_STUDIO_DIR` set before the line still wins, and becomes the
-remembered folder.
+The script asks nothing this time : it asks Docker where the studio's
+containers come from, and says `Mise à jour du studio dans <folder>`, wherever
+you run the line from (an install in `anim-studio` in your home folder is
+found too). `ANIM_STUDIO_DIR` set before the line still wins. To start a new
+studio elsewhere, stop the old one first (`down`, below) : with no containers
+left, the script asks again.
 
 Moved, renamed or deleted the studio's folder ? The studio does not start
 any more (Docker is told never to recreate `work` and `claude` empty), and
 the page says so after 30 s, with the folder it expects. Put the folder back,
-or run the install line again : it says the remembered folder is gone, looks
-for the studio (a folder with `compose.yaml` and `work/.anim-studio`, two
-levels under your home folder, Desktop, Documents, Downloads — and OneDrive on
-Windows), asks `Trouvé : <folder> — c'est ton studio ? [O/n]` (a numbered
+or run the install line again — from the folder you moved it to, or from
+inside it, it is found at once : it says the remembered folder is gone, looks
+for the studio (a folder with `compose.yaml` and `work/.anim-studio` : the
+current folder itself, then two levels under the current folder, your home
+folder, Desktop, Documents, Downloads — and OneDrive on Windows), asks `Trouvé : <folder> — c'est ton studio ? [O/n]` (a numbered
 list when there are several), else asks the folder question — type the new
 path there. The studio found or typed is updated in place, `work` and
 `claude` as they are.

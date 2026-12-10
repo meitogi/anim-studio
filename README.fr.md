@@ -68,9 +68,9 @@ Il vérifie ensuite que Docker répond, crée `work` (tes animations, exports,
 pages, fichiers envoyés) et `claude` (la mémoire et les sessions de Claude)
 dans ce dossier, y télécharge `compose.yaml` et `seccomp.json`, télécharge
 les deux images, les démarre et ouvre la page. La première fois prend
-quelques minutes (le temps de télécharger les images). Le dossier est retenu
-dans `~/.anim-studio` (`$HOME\.anim-studio` sous Windows), pour les mises à
-jour. À la fin, il affiche le dossier et la commande qui l'ouvre :
+quelques minutes (le temps de télécharger les images). Rien n'est écrit hors
+de ce dossier : Docker note lui-même d'où viennent ses conteneurs, et les
+mises à jour le lui demandent. À la fin, il affiche le dossier et la commande qui l'ouvre :
 `explorer "<dossier>"` sous Windows, `open <dossier>` dans le Finder de macOS
 (Linux : `xdg-open <dossier>`).
 
@@ -129,19 +129,22 @@ irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash
 ```
 
-Le script ne demande rien cette fois : il reprend le dossier retenu et
-affiche `Mise à jour du studio dans <dossier>`, d'où que tu lances la ligne
-(une installation d'avant la question, dans `anim-studio` de ton dossier
-personnel, est trouvée aussi). `ANIM_STUDIO_DIR` défini avant la ligne passe
-toujours en premier, et devient le dossier retenu.
+Le script ne demande rien cette fois : il demande à Docker d'où viennent les
+conteneurs du studio et affiche `Mise à jour du studio dans <dossier>`, d'où
+que tu lances la ligne (une installation dans `anim-studio` de ton dossier
+personnel est trouvée aussi). `ANIM_STUDIO_DIR` défini avant la ligne passe
+toujours en premier. Pour repartir avec un studio neuf ailleurs, arrête
+d'abord l'ancien (`down`, plus bas) : sans conteneurs, le script redemande.
 
 Tu as déplacé, renommé ou supprimé le dossier du studio ? Le studio ne
 démarre plus (Docker a pour consigne de ne jamais recréer `work` et `claude`
 vides), et la page le dit au bout de 30 s, avec le dossier attendu. Remets le
-dossier à sa place, ou relance la ligne d'installation : elle dit que le
-dossier retenu est introuvable, cherche le studio (un dossier avec
-`compose.yaml` et `work/.anim-studio`, sur deux niveaux dans ton dossier
-personnel, le Bureau, Documents, Téléchargements — et OneDrive sous Windows),
+dossier à sa place, ou relance la ligne d'installation — depuis le dossier
+où tu l'as mis, ou de l'intérieur, il est trouvé tout de suite : elle dit que
+le dossier retenu est introuvable, cherche le studio (un dossier avec
+`compose.yaml` et `work/.anim-studio` : le dossier courant lui-même, puis deux
+niveaux dans le dossier courant, ton dossier personnel, le Bureau, Documents,
+Téléchargements — et OneDrive sous Windows),
 demande `Trouvé : <dossier> — c'est ton studio ? [O/n]` (une liste numérotée
 s'il y en a plusieurs), sinon pose la question du dossier — tape là le
 nouveau chemin. Le studio trouvé ou tapé est mis à jour sur place, `work` et

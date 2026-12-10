@@ -98,13 +98,15 @@ test('install.ps1 and install.sh : at the end, where the studio lives and the co
 
 // Where the studio goes : ANIM_STUDIO_DIR, else the remembered folder (an update, from
 // any folder), else a question whose default is anim-studio in the current folder.
-test('install.sh : ANIM_STUDIO_DIR, then the remembered folder, then the question read from /dev/tty', () => {
+test('install.sh : Docker checked first, then ANIM_STUDIO_DIR, then the folder Docker knows, then the question read from /dev/tty', () => {
+	const docker = shCode.indexOf('if ! docker info > /dev/null 2>&1; then')
 	const env = shCode.indexOf('if [ -n "${ANIM_STUDIO_DIR:-}" ]; then')
-	const memo = shCode.indexOf('if [ -f "$memo" ]; then remembered="$(head -n 1 "$memo")"')
+	const known = shCode.indexOf(`--format '{{.Label "com.docker.compose.project.working_dir"}}'`)
 	const ask = shCode.indexOf("printf 'Où installer le studio ? [Entrée = %s] ' \"$default\"")
-	assert.ok(env > 0 && env < memo && memo < ask, 'that order')
-	assert.match(shCode, /local memo="\$HOME\/\.anim-studio"/)
-	assert.match(shCode, /elif \[ -f "\$HOME\/anim-studio\/compose\.yaml" \]; then remembered="\$HOME\/anim-studio"/, 'the old fixed place counts as remembered')
+	assert.ok(docker > 0 && docker < env && env < known && known < ask, 'that order')
+	assert.match(shCode, /docker ps -a --filter "label=com\.docker\.compose\.project=\$\{COMPOSE_PROJECT_NAME:-anim-studio\}"/)
+	assert.doesNotMatch(shCode, /> "\$memo"|\$HOME\/\.anim-studio" \]; then remembered/, 'nothing written in the home folder')
+	assert.match(shCode, /if \[ -z "\$remembered" \] && \[ -f "\$HOME\/anim-studio\/compose\.yaml" \]; then remembered="\$HOME\/anim-studio"; fi/, 'the old fixed place counts as remembered')
 	assert.match(shCode, /\[ -f "\$remembered\/compose\.yaml" \]; then\n\s+dir="\$remembered"\n\s+echo "Mise à jour du studio dans \$dir"/)
 	assert.match(shCode, /local default="\$PWD\/anim-studio"\n\s+if \[ "\$PWD" = \/ \] \|\| \[ ! -w "\$PWD" \]; then default="\$HOME\/anim-studio"; fi/)
 	assert.match(shCode, /if \( : < \/dev\/tty \) 2> \/dev\/null; then/, 'no tty : the default, no question')
@@ -115,23 +117,28 @@ test('install.sh : ANIM_STUDIO_DIR, then the remembered folder, then the questio
 	// .env tells the page ; the folder is remembered once the studio is up
 	assert.match(shCode, /grep -v '\^ANIM_STUDIO_DIR=' "\$dir\/\.env"/)
 	assert.match(shCode, /printf "ANIM_STUDIO_DIR='%s'\\n" "\$dir"/)
-	const up = shCode.indexOf('docker compose -f "$compose" up -d')
-	assert.ok(up > 0 && shCode.indexOf(`printf '%s\\n' "$dir" > "$memo"`) > up, 'remembered after up')
+	// 0.1.2's ~/.anim-studio is removed
+	assert.match(shCode, /if \[ -f "\$HOME\/\.anim-studio" \]; then rm -f "\$HOME\/\.anim-studio"; fi/)
+	// run from inside a studio : that studio is the default
+	assert.match(shCode, /if \[ -f "\$PWD\/compose\.yaml" \] && \[ -d "\$PWD\/work\/\.anim-studio" \]; then default="\$PWD"; fi/)
 })
 
-test('install.ps1 : ANIM_STUDIO_DIR, then the remembered folder, then Read-Host ; never under SystemRoot', () => {
+test('install.ps1 : Docker checked first, then ANIM_STUDIO_DIR, then the folder Docker knows, then Read-Host ; never under SystemRoot', () => {
+	const docker = code.indexOf('docker info *> $null')
 	const env = code.indexOf('$answer = $env:ANIM_STUDIO_DIR')
-	const memo = code.indexOf('[IO.File]::ReadAllLines($memo)')
+	const known = code.indexOf("$labels.'com.docker.compose.project.working_dir'")
 	const ask = code.indexOf('Read-Host "Où installer le studio ? [Entrée = $default]"')
-	assert.ok(env > 0 && env < memo && memo < ask, 'that order')
-	assert.match(code, /\$memo = Join-Path \$HOME '\.anim-studio'/)
-	assert.match(code, /Join-Path \$HOME 'anim-studio\\compose\.yaml'\)\) \{ \$remembered = Join-Path \$HOME 'anim-studio' \}/, 'the old fixed place counts as remembered')
+	assert.ok(docker > 0 && docker < env && env < known && known < ask, 'that order')
+	// PowerShell 5.1 strips the inner quotes of a native argument : the labels come as JSON
+	assert.match(code, /docker inspect --format '\{\{json \.Config\.Labels\}\}' \$ids\[0\]/)
+	assert.doesNotMatch(code, /\{\{\.Label "/)
+	assert.match(code, /if \(-not \$remembered -and \(Test-Path -LiteralPath \(Join-Path \$HOME 'anim-studio\\compose\.yaml'\)\)\) \{ \$remembered = Join-Path \$HOME 'anim-studio' \}/, 'the old fixed place counts as remembered')
 	assert.match(code, /Write-Host "Mise à jour du studio dans \$dir"/)
 	assert.match(code, /\$here\.StartsWith\(\$env:SystemRoot, \[StringComparison\]::OrdinalIgnoreCase\)/)
 	assert.match(code, /\[IO\.Path\]::IsPathRooted\(\$answer\)\) \{ \$answer = Join-Path \$here \$answer \}/)
 	assert.match(code, /\$lines \+= "ANIM_STUDIO_DIR='\$dir'"/)
-	const up = code.indexOf('docker compose -f $compose up -d')
-	assert.ok(up > 0 && code.indexOf('[IO.File]::WriteAllLines($memo, [string[]]@($dir))') > up, 'remembered after up')
+	assert.match(code, /if \(Test-Path -LiteralPath \$oldMemo -PathType Leaf\) \{ Remove-Item -LiteralPath \$oldMemo -Force \}/)
+	assert.match(code, /\{ \$default = \$here \}/, 'run from inside a studio : that studio is the default')
 	// Get-Content / Set-Content of PowerShell 5.1 read and write ANSI : a folder like C:\Users\Kévin would break.
 	assert.doesNotMatch(code, /Get-Content|Set-Content|Out-File/)
 })
@@ -152,7 +159,7 @@ test('install.sh and install.ps1 : a remembered studio that is gone is said befo
 
 test('install.sh and install.ps1 : a remembered studio that is gone is searched for (compose.yaml + work/.anim-studio) before the question', () => {
 	// install.sh : home, Desktop, Documents, Downloads ; two levels ; never ~/Library ; only with a tty to confirm
-	assert.match(shCode, /for base in "\$HOME" "\$HOME\/Desktop" "\$HOME\/Documents" "\$HOME\/Downloads"; do/)
+	assert.match(shCode, /for base in "\$PWD" "\$HOME" "\$HOME\/Desktop" "\$HOME\/Documents" "\$HOME\/Downloads"; do/, 'the current folder first')
 	assert.match(shCode, /case "\$a" in "\$HOME\/Library\/" \| \*\/node_modules\/\) continue ;; esac/)
 	assert.match(shCode, /if \[ -f "\$b\/compose\.yaml" \] && \[ -d "\$b\/work\/\.anim-studio" \]; then/)
 	assert.match(shCode, /printf "Trouvé : %s — c'est ton studio \? \[O\/n\] " "\$1"/)
@@ -160,7 +167,7 @@ test('install.sh and install.ps1 : a remembered studio that is gone is searched 
 	const search = shCode.indexOf('for base in')
 	assert.ok(shCode.indexOf('introuvable') < search && search < shCode.indexOf("printf 'Où installer le studio"), 'said, searched, then asked')
 	// install.ps1 : the same places, and OneDrive's
-	assert.match(code, /\$roots = @\(\$HOME, \(Join-Path \$HOME 'Desktop'\), \(Join-Path \$HOME 'Documents'\), \(Join-Path \$HOME 'Downloads'\)\)/)
+	assert.match(code, /\$roots = @\(\$here, \$HOME, \(Join-Path \$HOME 'Desktop'\), \(Join-Path \$HOME 'Documents'\), \(Join-Path \$HOME 'Downloads'\)\)/)
 	assert.match(code, /if \(\$env:OneDrive\) \{ \$roots \+= \$env:OneDrive, \(Join-Path \$env:OneDrive 'Documents'\), \(Join-Path \$env:OneDrive 'Desktop'\) \}/)
 	assert.match(code, /Join-Path \$path 'work\\\.anim-studio'/)
 	assert.match(code, /Read-Host "Trouvé : \$\(\$found\[0\]\) — c'est ton studio \? \[O\/n\]"/)

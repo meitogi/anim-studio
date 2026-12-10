@@ -6,7 +6,7 @@
 # Ce que fait ce script, et rien d'autre :
 #   1. vérifie que Docker est installé et démarré ;
 #   2. demande où installer le studio (Entrée = anim-studio dans le dossier où tu es),
-#      sauf s'il est déjà installé (le dossier noté dans ~/.anim-studio) ou si
+#      sauf s'il est déjà installé (Docker connaît le dossier de ses conteneurs) ou si
 #      ANIM_STUDIO_DIR=/chemin est mis devant bash ; un studio retenu mais déplacé est
 #      cherché et proposé ; y crée work/ (tes fichiers)
 #      et claude/ (la mémoire de Claude) — s'ils existent déjà, il n'y touche pas ;
@@ -18,21 +18,35 @@
 
 install_anim_studio() {
 	local raw='https://raw.githubusercontent.com/meitogi/anim-studio/main'
-	local memo="$HOME/.anim-studio"
 	local dir='' answer=''
 	local port=24300
 	if [ -n "${ANIM_STUDIO_PORTS:-}" ]; then port="${ANIM_STUDIO_PORTS%%-*}"; fi
 	local page="http://127.0.0.1:$port"
+
+	if ! command -v docker > /dev/null 2>&1; then
+		echo "Docker n'est pas installé. Installe Docker Desktop (macOS) ou Docker Engine (Linux), démarre-le, puis relance cette commande :" >&2
+		echo '  https://docs.docker.com/get-started/get-docker/' >&2
+		return 1
+	fi
+	if ! docker info > /dev/null 2>&1; then
+		echo "Docker ne répond pas. Démarre Docker Desktop (ou le service docker sous Linux), puis relance cette commande." >&2
+		echo "Sous Linux, ton utilisateur doit aussi pouvoir lancer docker sans sudo (groupe docker)." >&2
+		return 1
+	fi
+	if ! docker compose version > /dev/null 2>&1; then
+		echo "La commande « docker compose » manque : installe le plugin Docker Compose, puis relance cette commande." >&2
+		return 1
+	fi
 
 	# Le dossier : ANIM_STUDIO_DIR, sinon celui d'une installation existante (mise à jour),
 	# sinon la réponse à la question. Le script est lu depuis un tube : la réponse vient de /dev/tty.
 	if [ -n "${ANIM_STUDIO_DIR:-}" ]; then
 		answer="$ANIM_STUDIO_DIR"
 	else
-		local remembered=''
-		if [ -f "$memo" ]; then remembered="$(head -n 1 "$memo")"
-		elif [ -f "$HOME/anim-studio/compose.yaml" ]; then remembered="$HOME/anim-studio"
-		fi
+		# Le studio déjà installé : Docker note le dossier de chaque conteneur de compose.
+		local remembered
+		remembered="$(docker ps -a --filter "label=com.docker.compose.project=${COMPOSE_PROJECT_NAME:-anim-studio}" --format '{{.Label "com.docker.compose.project.working_dir"}}' 2> /dev/null | head -n 1)"
+		if [ -z "$remembered" ] && [ -f "$HOME/anim-studio/compose.yaml" ]; then remembered="$HOME/anim-studio"; fi
 		if [ -n "$remembered" ] && [ -f "$remembered/compose.yaml" ]; then
 			dir="$remembered"
 			echo "Mise à jour du studio dans $dir"
@@ -42,12 +56,13 @@ install_anim_studio() {
 			if [ -n "$remembered" ]; then
 				echo "Le studio retenu ($remembered) est introuvable : déplacé ou supprimé ?"
 				# Cherché là où il a pu glisser : un dossier avec compose.yaml et work/.anim-studio (le
-				# repère du studio), deux niveaux sous le dossier personnel, le Bureau, Documents et
-				# Téléchargements. Jamais ~/Library (macOS demanderait des autorisations), ni les dossiers
+				# repère du studio) — le dossier courant lui-même, puis deux niveaux sous le dossier
+				# courant, le dossier personnel, le Bureau, Documents et Téléchargements. Jamais ~/Library (macOS demanderait des autorisations), ni les dossiers
 				# cachés (le * ne les prend pas), ni node_modules. Les trouvés vont dans "$@".
 				if [ -n "$tty" ]; then
 					local base a b f known
-					for base in "$HOME" "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads"; do
+					if [ -f "$PWD/compose.yaml" ] && [ -d "$PWD/work/.anim-studio" ]; then set -- "$PWD"; fi
+					for base in "$PWD" "$HOME" "$HOME/Desktop" "$HOME/Documents" "$HOME/Downloads"; do
 						for a in "$base"/*/; do
 							case "$a" in "$HOME/Library/" | */node_modules/) continue ;; esac
 							for b in "$a" "$a"*/; do
@@ -80,6 +95,8 @@ install_anim_studio() {
 			if [ -z "$dir" ]; then
 				local default="$PWD/anim-studio"
 				if [ "$PWD" = / ] || [ ! -w "$PWD" ]; then default="$HOME/anim-studio"; fi
+				# Lancée depuis l'intérieur d'un studio : c'est lui.
+				if [ -f "$PWD/compose.yaml" ] && [ -d "$PWD/work/.anim-studio" ]; then default="$PWD"; fi
 				if [ -n "$tty" ]; then
 					if [ -n "$remembered" ]; then echo "Si tu l'as déplacé, tape son nouveau chemin pour le retrouver."; fi
 					printf 'Où installer le studio ? [Entrée = %s] ' "$default"
@@ -104,21 +121,6 @@ install_anim_studio() {
 		fi
 	fi
 	local compose="$dir/compose.yaml"
-
-	if ! command -v docker > /dev/null 2>&1; then
-		echo "Docker n'est pas installé. Installe Docker Desktop (macOS) ou Docker Engine (Linux), démarre-le, puis relance cette commande :" >&2
-		echo '  https://docs.docker.com/get-started/get-docker/' >&2
-		return 1
-	fi
-	if ! docker info > /dev/null 2>&1; then
-		echo "Docker ne répond pas. Démarre Docker Desktop (ou le service docker sous Linux), puis relance cette commande." >&2
-		echo "Sous Linux, ton utilisateur doit aussi pouvoir lancer docker sans sudo (groupe docker)." >&2
-		return 1
-	fi
-	if ! docker compose version > /dev/null 2>&1; then
-		echo "La commande « docker compose » manque : installe le plugin Docker Compose, puis relance cette commande." >&2
-		return 1
-	fi
 
 	mkdir -p "$dir/work" "$dir/claude" || return 1
 	dir="$(cd "$dir" && pwd)" && compose="$dir/compose.yaml" || return 1
@@ -146,8 +148,8 @@ install_anim_studio() {
 	echo 'Téléchargement des images (la première fois : quelques minutes)…'
 	if ! docker compose -f "$compose" pull; then echo 'docker compose pull a échoué (voir ci-dessus).' >&2; return 1; fi
 	if ! docker compose -f "$compose" up -d; then echo 'docker compose up a échoué (voir ci-dessus).' >&2; return 1; fi
-	# Le prochain lancement (une mise à jour) reprend ce dossier, d'où qu'on lance la ligne.
-	printf '%s\n' "$dir" > "$memo"
+	# La 0.1.2 notait le dossier dans ~/.anim-studio : Docker le sait déjà, le fichier part.
+	if [ -f "$HOME/.anim-studio" ]; then rm -f "$HOME/.anim-studio"; fi
 
 	echo "Attente de la page $page…"
 	local waited=0

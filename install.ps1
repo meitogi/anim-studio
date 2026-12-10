@@ -5,7 +5,7 @@
 # Ce que fait ce script, et rien d'autre :
 #   1. vérifie que Docker Desktop est installé et démarré ;
 #   2. demande où installer le studio (Entrée = anim-studio dans le dossier où tu es),
-#      sauf s'il est déjà installé (le dossier noté dans $HOME\.anim-studio) ou si
+#      sauf s'il est déjà installé (Docker connaît le dossier de ses conteneurs) ou si
 #      $env:ANIM_STUDIO_DIR est rempli ; un studio retenu mais déplacé est
 #      cherché et proposé ; y crée work\ (tes fichiers)
 #      et claude\ (la mémoire de Claude) — s'ils existent déjà, il n'y touche pas ;
@@ -17,10 +17,20 @@
 
 function Install-AnimStudio {
 	$ProgressPreference = 'SilentlyContinue'  # sans ça, les téléchargements de PowerShell 5.1 rampent
-	$memo = Join-Path $HOME '.anim-studio'
 	$port = 24300
 	if ($env:ANIM_STUDIO_PORTS) { $port = [int]($env:ANIM_STUDIO_PORTS -split '-')[0] }
 	$page = "http://127.0.0.1:$port"
+
+	if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
+		Write-Host "Docker n'est pas installé. Installe Docker Desktop, démarre-le, puis relance cette commande :" -ForegroundColor Red
+		Write-Host '  https://docs.docker.com/desktop/setup/install/windows-install/'
+		return
+	}
+	docker info *> $null
+	if ($LASTEXITCODE -ne 0) {
+		Write-Host "Docker Desktop n'est pas démarré. Lance-le, attends qu'il indique « Engine running », puis relance cette commande." -ForegroundColor Red
+		return
+	}
 
 	# Le dossier : ANIM_STUDIO_DIR, sinon celui d'une installation existante (mise à jour),
 	# sinon la réponse à la question. Fichiers lus et écrits en UTF-8 (un nom comme Kévin).
@@ -28,9 +38,17 @@ function Install-AnimStudio {
 	$dir = $null
 	$answer = $env:ANIM_STUDIO_DIR
 	if (-not $answer) {
+		# Le studio déjà installé : Docker note le dossier de chaque conteneur de compose
+		# (lu en JSON : PowerShell 5.1 abîme les guillemets d'un --format passé à docker).
 		$remembered = $null
-		if (Test-Path -LiteralPath $memo -PathType Leaf) { $remembered = @([IO.File]::ReadAllLines($memo))[0] }
-		elseif (Test-Path -LiteralPath (Join-Path $HOME 'anim-studio\compose.yaml')) { $remembered = Join-Path $HOME 'anim-studio' }
+		$project = 'anim-studio'
+		if ($env:COMPOSE_PROJECT_NAME) { $project = $env:COMPOSE_PROJECT_NAME }
+		$ids = @(docker ps -aq --filter "label=com.docker.compose.project=$project" 2> $null)
+		if ($ids.Count -and $ids[0]) {
+			$labels = (docker inspect --format '{{json .Config.Labels}}' $ids[0] 2> $null | Out-String) | ConvertFrom-Json
+			$remembered = $labels.'com.docker.compose.project.working_dir'
+		}
+		if (-not $remembered -and (Test-Path -LiteralPath (Join-Path $HOME 'anim-studio\compose.yaml'))) { $remembered = Join-Path $HOME 'anim-studio' }
 		if ($remembered -and (Test-Path -LiteralPath (Join-Path $remembered 'compose.yaml'))) {
 			$dir = $remembered
 			Write-Host "Mise à jour du studio dans $dir"
@@ -38,11 +56,12 @@ function Install-AnimStudio {
 			if ($remembered) {
 				Write-Host "Le studio retenu ($remembered) est introuvable : déplacé ou supprimé ?"
 				# Cherché là où il a pu glisser : un dossier avec compose.yaml et work\.anim-studio (le
-				# repère du studio), deux niveaux sous le dossier personnel, le Bureau, Documents,
-				# Téléchargements et OneDrive. Ni dossiers cachés (AppData) ni node_modules.
-				$roots = @($HOME, (Join-Path $HOME 'Desktop'), (Join-Path $HOME 'Documents'), (Join-Path $HOME 'Downloads'))
+				# repère du studio) — le dossier courant lui-même, puis deux niveaux sous le dossier
+				# courant, le dossier personnel, le Bureau, Documents, Téléchargements et OneDrive. Ni dossiers cachés (AppData) ni node_modules.
+				$roots = @($here, $HOME, (Join-Path $HOME 'Desktop'), (Join-Path $HOME 'Documents'), (Join-Path $HOME 'Downloads'))
 				if ($env:OneDrive) { $roots += $env:OneDrive, (Join-Path $env:OneDrive 'Documents'), (Join-Path $env:OneDrive 'Desktop') }
 				$found = @()
+				if ((Test-Path -LiteralPath (Join-Path $here 'compose.yaml')) -and (Test-Path -LiteralPath (Join-Path $here 'work\.anim-studio'))) { $found += $here }
 				foreach ($root in $roots) {
 					foreach ($a in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^(\.|node_modules$)' })) {
 						foreach ($b in @($a) + @(Get-ChildItem -LiteralPath $a.FullName -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^(\.|node_modules$)' })) {
@@ -70,6 +89,8 @@ function Install-AnimStudio {
 				$writable = $true
 				try { [IO.File]::Create((Join-Path $here ".anim-studio-$PID"), 1, [IO.FileOptions]::DeleteOnClose).Dispose() } catch { $writable = $false }
 				if (-not $writable -or ($env:SystemRoot -and $here.StartsWith($env:SystemRoot, [StringComparison]::OrdinalIgnoreCase))) { $default = Join-Path $HOME 'anim-studio' }
+				# Lancée depuis l'intérieur d'un studio : c'est lui.
+				if ((Test-Path -LiteralPath (Join-Path $here 'compose.yaml')) -and (Test-Path -LiteralPath (Join-Path $here 'work\.anim-studio'))) { $default = $here }
 				$answer = Read-Host "Où installer le studio ? [Entrée = $default]"
 				if (-not $answer) { $answer = $default }
 			}
@@ -87,17 +108,6 @@ function Install-AnimStudio {
 		else { Write-Host "Installation du studio dans $dir" }
 	}
 	$compose = Join-Path $dir 'compose.yaml'
-
-	if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
-		Write-Host "Docker n'est pas installé. Installe Docker Desktop, démarre-le, puis relance cette commande :" -ForegroundColor Red
-		Write-Host '  https://docs.docker.com/desktop/setup/install/windows-install/'
-		return
-	}
-	docker info *> $null
-	if ($LASTEXITCODE -ne 0) {
-		Write-Host "Docker Desktop n'est pas démarré. Lance-le, attends qu'il indique « Engine running », puis relance cette commande." -ForegroundColor Red
-		return
-	}
 
 	New-Item -ItemType Directory -Force -Path (Join-Path $dir 'work'), (Join-Path $dir 'claude') | Out-Null
 	# .env, lu par docker compose à côté de compose.yaml : la page y apprend où est le studio
@@ -122,8 +132,9 @@ function Install-AnimStudio {
 	if ($LASTEXITCODE -ne 0) { Write-Host 'docker compose pull a échoué (voir ci-dessus).' -ForegroundColor Red; return }
 	docker compose -f $compose up -d
 	if ($LASTEXITCODE -ne 0) { Write-Host 'docker compose up a échoué (voir ci-dessus).' -ForegroundColor Red; return }
-	# Le prochain lancement (une mise à jour) reprend ce dossier, d'où qu'on lance la ligne.
-	[IO.File]::WriteAllLines($memo, [string[]]@($dir))
+	# La 0.1.2 notait le dossier dans $HOME\.anim-studio : Docker le sait déjà, le fichier part.
+	$oldMemo = Join-Path $HOME '.anim-studio'
+	if (Test-Path -LiteralPath $oldMemo -PathType Leaf) { Remove-Item -LiteralPath $oldMemo -Force }
 
 	Write-Host "Attente de la page $page…"
 	$start = Get-Date

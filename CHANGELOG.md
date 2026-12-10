@@ -2,6 +2,11 @@
 
 Release notes are written in French, the language of the studio's users.
 
+## 0.1.3 — 2026-12-10
+
+- L'installation n'écrit plus rien dans ton dossier personnel : elle demande à Docker où est le studio (il le note pour chaque conteneur) au lieu de le retenir dans `~/.anim-studio`, et efface ce fichier laissé par la 0.1.2. Pour repartir avec un studio neuf ailleurs, arrêter l'ancien suffit.
+- Un studio déplacé est cherché d'abord là où tu lances la ligne : depuis son nouveau dossier, ou de l'intérieur, il est retrouvé tout de suite.
+
 ## 0.1.2 — 2026-12-10
 
 - L'installation demande où mettre le studio : Entrée garde `anim-studio` dans le dossier d'où tu lances la ligne (ton dossier personnel si c'est `C:\Windows\System32`, `/` ou un dossier où tu ne peux pas écrire), sinon tape le dossier voulu. `ANIM_STUDIO_DIR` devant la ligne choisit le dossier sans question.
