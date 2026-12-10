@@ -2,6 +2,10 @@
 
 Release notes are written in French, the language of the studio's users.
 
+## 0.1.4 — 2026-12-10
+
+- L'image du studio pèse environ 290 Mo de moins (1,73 Go → 1,44 Go une fois installée, environ 90 Mo de moins à télécharger) : ffmpeg vient d'une version 9.1 compacte (BtbN/FFmpeg-Builds) au lieu du paquet Debian, qui entraînait LLVM et Mesa, et les binaires du terminal pour macOS et Windows ne sont plus copiés. Les recettes vidéo de Claude (incrustation, flou, logo masqué, fond vert, montage, export H.264) marchent comme avant.
+
 ## 0.1.3 — 2026-12-10
 
 - L'installation n'écrit plus rien dans ton dossier personnel : elle demande à Docker où est le studio (il le note pour chaque conteneur) au lieu de le retenir dans `~/.anim-studio`, et efface ce fichier laissé par la 0.1.2. Pour repartir avec un studio neuf ailleurs, arrêter l'ancien suffit.

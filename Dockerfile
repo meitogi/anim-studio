@@ -14,6 +14,34 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --omit=optional \
  && node -e "require('node-pty').spawn('/bin/true', [], {})"
 
+# ffmpeg / ffprobe : BtbN's FFmpeg-Builds, release line 9.1, GPL, shared
+# libraries (ffmpeg and ffprobe share libav* instead of each carrying them) —
+# Debian's package drags LLVM, Mesa and speech synthesis along (~400 MB, this
+# is ~160 MB). The month-end autobuilds are the ones kept on GitHub ; each
+# file is pinned by its sha256. Binaries go to /usr/local/bin, libraries to
+# /usr/local/lib (their RPATH is $ORIGIN/../lib) ; ffplay and the headers stay
+# out.
+FROM node:26-slim AS ffmpeg
+ARG TARGETARCH
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates curl xz-utils \
+ && rm -rf /var/lib/apt/lists/*
+RUN set -e; \
+    base=https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) f=ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1 sum=85073619134aceab23f39b27e60fc7fed27a59e15b40ad12555b172bf4b595a5 ;; \
+      arm64) f=ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-shared-9.1 sum=f7eafbd3f87f37ebf07e4185c1e69132476eb9f9640d36873f999307ad0be32a ;; \
+      *) echo "no ffmpeg build for this architecture" >&2; exit 1 ;; \
+    esac; \
+    curl -fsSL -o /tmp/ffmpeg.tar.xz "$base/$f.tar.xz"; \
+    echo "$sum  /tmp/ffmpeg.tar.xz" | sha256sum -c -; \
+    tar -xJf /tmp/ffmpeg.tar.xz -C /tmp; \
+    mkdir -p /out/bin /out/lib /out/share/doc/ffmpeg; \
+    cp "/tmp/$f/bin/ffmpeg" "/tmp/$f/bin/ffprobe" /out/bin/; \
+    cp -P "/tmp/$f"/lib/*.so* /out/lib/; \
+    cp "/tmp/$f/LICENSE.txt" /out/share/doc/ffmpeg/; \
+    /out/bin/ffmpeg -hide_banner -version | head -1
+
 FROM node:26-slim
 
 RUN apt-get update \
@@ -26,21 +54,27 @@ COPY package.json package-lock.json ./
 # dependency ; it is also exposed as `claude` on the PATH.
 RUN npm ci --omit=dev --ignore-scripts \
  && npm cache clean --force \
+ && rm -rf node_modules/node-pty/prebuilds \
  && for d in node_modules/@anthropic-ai/claude-agent-sdk-linux-*; do \
       case "$d" in *musl) ;; *) ln -s "/opt/anim-studio/$d/claude" /usr/local/bin/claude ;; esac; \
     done \
  && claude --version
 
-# Terminal tab : node-pty's compiled addon, from the build stage.
+# Terminal tab : node-pty's compiled addon, from the build stage. node-pty
+# loads build/Release first ; its prebuilds/ (macOS and Windows only) are
+# removed above.
 COPY --from=pty-build /build/node_modules/node-pty/build/Release ./node_modules/node-pty/build/Release
 RUN node -e "require('/opt/anim-studio/node_modules/node-pty')"
 
 # ffmpeg / ffprobe : Claude's « replace this in my video » recipes (fixed
 # regions and intervals : overlay, delogo/boxblur, insert a segment, keying).
+# fontconfig and the DejaVu fonts came with Debian's ffmpeg : kept, so
+# drawtext / subtitles without a fontfile and fc-list still work.
+COPY --from=ffmpeg /out/ /usr/local/
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ffmpeg \
+ && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core fonts-dejavu-mono \
  && rm -rf /var/lib/apt/lists/* \
- && ffmpeg -hide_banner -version | head -1
+ && ffmpeg -hide_banner -version | head -1 && ffprobe -hide_banner -version | head -1
 
 # Animation toolkit (vite, gsap, three, pixi.js, fonts, icons…) : installed
 # once here, in /node_modules — an ancestor of every /work folder, so Node and

@@ -101,8 +101,9 @@ télécharger » downloads it from the browser instead and writes nothing in
   `package.json` declares `"engines": { "node": ">=24" }`.
 - **Why** : the server, the gateway and the toolkit are all JavaScript ; the
   slim Debian image is the smallest official one that still has `apt` for
-  bubblewrap and ffmpeg. The app image adds `bubblewrap`, `ca-certificates`,
-  `curl`, `git`, `procps`, `socat` and `ffmpeg` from Debian (not pinned).
+  bubblewrap. The app image adds `bubblewrap`, `ca-certificates`, `curl`,
+  `git`, `procps`, `socat`, `fontconfig` and the DejaVu fonts from Debian
+  (not pinned) ; ffmpeg itself is a pinned build (see below).
 - **Gain** : one runtime for every part, and Node's built-in proxy support
   (`NODE_USE_ENV_PROXY=1`) so the server's own `fetch` (token checks) goes
   through the gateway like the rest. `node-pty` is compiled in a separate
@@ -261,8 +262,17 @@ for the common cases ; `registry.npmjs.org` stays allowed for anything else.
 
 ### ffmpeg
 
-- **Version** : Debian's `ffmpeg` package (not pinned ; the build prints its
-  version).
+- **Version** : 9.1 (release branch, `n9.1-7-gb19b76de55`), GPL build with
+  shared libraries from [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds)
+  — the month-end autobuild of 2026-11-30, one file per architecture (amd64,
+  arm64), each pinned by its sha256 in the Dockerfile. `ffmpeg` and `ffprobe`
+  in `/usr/local/bin`, their `libav*` in `/usr/local/lib`.
+- **Why not Debian's package** : it pulls LLVM, Mesa, speech synthesis and
+  more along (about 400 MB) ; this build is about 160 MB and has every
+  encoder, decoder and filter the recipes use (libx264, AAC, libvpx-vp9 with
+  alpha, overlay, delogo, boxblur, colorkey, chromakey, concat). Debian's
+  `fontconfig` and DejaVu fonts, which its package brought along, are still
+  installed : `drawtext` and `subtitles` find a font without a `fontfile`.
 - **Why** : Claude's recipes for « replace this in my video » on fixed
   regions and intervals : overlay, delogo / boxblur, inserting a segment,
   keying.
