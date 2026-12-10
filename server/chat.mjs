@@ -711,7 +711,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			} catch (e) {
 				log(`resume ${id}: ${e.message}`)
 			}
-			const out = [{ type: 'history', sessionId: id, messages, streaming: s.busy ? s.partial : '' }, state(s), activity(s)]
+			const out = [{ type: 'history', sessionId: id, messages, streaming: s.busy ? s.partial : '', running: s.busy }, state(s), activity(s)]
 			if (s.context) out.push(s.context)
 			if (s.cache) out.push({ ...s.cache, now: Date.now() })
 			for (const c of clients) for (const msg of out) reply(c, msg)

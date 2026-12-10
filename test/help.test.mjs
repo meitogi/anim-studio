@@ -105,9 +105,10 @@ test('liens utiles : the asked ones, https', () => {
 })
 
 /** The page with shortcuts.js, settings.js, help.js ; /api/libraries answers `libraries`. */
-async function page(libraries) {
-	const dom = new JSDOM(html, { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+async function page(libraries, { platform = 'Win32', url = 'http://127.0.0.1:24300/' } = {}) {
+	const dom = new JSDOM(html, { url, runScripts: 'outside-only' })
 	const w = dom.window
+	Object.defineProperty(w.navigator, 'platform', { configurable: true, value: platform })
 	windows.push(w)
 	const asked = []
 	w.fetch = async path => {
@@ -170,6 +171,28 @@ test('aide : the header icon opens « Lancer / mettre à jour » ; « H » too ;
 	p.w.document.body.dispatchEvent(new p.w.KeyboardEvent('keydown', { key: 'h', bubbles: true, cancelable: true }))
 	assert.equal(p.dialog.hasAttribute('open'), true)
 	assert.equal(p.tab(), 'launch')
+})
+
+test('aide : on macOS / Linux, « Lancer / mettre à jour » shows install.sh and the terminal commands', async () => {
+	const { UNIX_COMMANDS } = await import('../web/version.js')
+	for (const platform of ['MacIntel', 'Linux x86_64']) {
+		const p = await page([], { platform })
+		p.w.document.querySelector('header.top > [data-open-help]').click()
+		const first = p.$('help-launch').firstElementChild
+		assert.equal(first.querySelector('code').textContent, 'curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash', platform)
+		assert.match(first.querySelector('p').textContent, /^Colle-la dans un terminal : /)
+		const rows = [...p.$('help-launch').querySelectorAll('.launch-commands li')]
+		assert.deepEqual(rows.map(r => r.querySelector('.launch-label').textContent), ['Ouvrir la page', 'Arrêter', 'Voir les journaux', 'Claude en console, si la page ne marche plus (demande le token)'])
+		assert.deepEqual(rows.map(r => r.querySelector('code').textContent), UNIX_COMMANDS.slice(1).map(c => c.command))
+		assert.equal(p.$('help-launch').querySelector('.launch-note'), null, 'default port : no note')
+		assert.ok([...p.$('help-launch').querySelectorAll('p.muted')].some(m => m.textContent.includes('dans un terminal')))
+	}
+	const moved = await page([], { platform: 'MacIntel', url: 'http://127.0.0.1:27000/' })
+	moved.w.document.querySelector('header.top > [data-open-help]').click()
+	assert.equal(moved.$('help-launch').querySelector('.launch-note').textContent, 'Tes ports sont décalés : lance la ligne avec ANIM_STUDIO_PORTS devant bash, | ANIM_STUDIO_PORTS=27000-27002 bash, et ouvre http://127.0.0.1:27000.')
+	const win = await page([], { url: 'http://127.0.0.1:27000/' })
+	win.w.document.querySelector('header.top > [data-open-help]').click()
+	assert.match(win.$('help-launch').querySelector('.launch-note').textContent, /^Tes ports sont décalés : dans la même fenêtre PowerShell/)
 })
 
 test('aide : a failed read says so and retries on the next visit ; anim:help opens a given tab', async () => {

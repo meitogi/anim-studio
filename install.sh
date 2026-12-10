@@ -17,7 +17,7 @@ install_anim_studio() {
 	local raw='https://raw.githubusercontent.com/meitogi/anim-studio/main'
 	local dir="$HOME/anim-studio"
 	local compose="$dir/compose.yaml"
-	local port=26300
+	local port=24300
 	if [ -n "${ANIM_STUDIO_PORTS:-}" ]; then port="${ANIM_STUDIO_PORTS%%-*}"; fi
 	local page="http://127.0.0.1:$port"
 

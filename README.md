@@ -73,14 +73,14 @@ docker compose pull
 docker compose up -d
 ```
 
-Then open `http://127.0.0.1:26300`. Both files must stay next to each other,
+Then open `http://127.0.0.1:24300`. Both files must stay next to each other,
 with `work` and `claude` : `compose.yaml` names them by relative path.
 `ANIM_STUDIO_VERSION=0.1.0` before `docker compose` pins a version instead of
 the latest.
 
 ## First run
 
-The page opens on `http://127.0.0.1:26300` with the token window :
+The page opens on `http://127.0.0.1:24300` with the token window :
 
 ![The token window at first start : the command to run, then the field to paste the token in](docs/images/first-run.png)
 
@@ -124,7 +124,7 @@ From any folder, in PowerShell (the same lines are in the page, Aide ›
 
 | What | Command |
 |---|---|
-| Open the page | `start http://127.0.0.1:26300` |
+| Open the page | `start http://127.0.0.1:24300` |
 | Stop | `docker compose -f "$HOME\anim-studio\compose.yaml" down` |
 | See the logs | `docker compose -f "$HOME\anim-studio\compose.yaml" logs --tail 100` |
 | Claude in a console, if the page no longer works (asks for the token) | `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\anim-studio\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
@@ -133,14 +133,14 @@ On macOS or Linux, in a terminal :
 
 | What | Command |
 |---|---|
-| Open the page | `open http://127.0.0.1:26300` (Linux : `xdg-open`) |
+| Open the page | `open http://127.0.0.1:24300` (Linux : `xdg-open`) |
 | Stop | `docker compose -f ~/anim-studio/compose.yaml down` |
 | See the logs | `docker compose -f ~/anim-studio/compose.yaml logs --tail 100` |
 | Claude in a console, if the page no longer works (asks for the token) | `printf 'Token : '; read -rs CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN; docker compose -f ~/anim-studio/compose.yaml exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
 
 The containers start again by themselves with Docker until you stop
 them. `ANIM_STUDIO_PORTS=27000-27002` (set before the install line) moves the
-three ports if 26300-26302 are taken.
+three ports if 24300-24302 are taken.
 
 ## The two folders
 
@@ -205,7 +205,7 @@ volume (`gateway-data`), which `down` keeps too.
   in its own tab.
 - **Terminal** : Claude Code itself, in a terminal, on the same sessions as
   the chat.
-- **Sites autorisés** (`http://127.0.0.1:26302`) : what Claude tried to reach
+- **Sites autorisés** (`http://127.0.0.1:24302`) : what Claude tried to reach
   and was refused, with « Autoriser » (for this session or always).
 - **Aide** (?) : the install, stop and logs commands, the animation libraries
   installed, useful links. **Paramètres** (⚙) : the token, keyboard shortcuts
@@ -267,7 +267,7 @@ reach, read from the code :
   `yarn.lock`, `pnpm-lock.yaml`, `bunfig.toml`, `.npmrc`, `.env*`…) and keeps
   them read-only for commands, so a command cannot plant a lockfile or a
   config that another tool would run. The page hides them.
-- **Animations and pages run on a separate origin** (port 26301), under a
+- **Animations and pages run on a separate origin** (port 24301), under a
   content security policy that lets them send nothing out of the browser.
   A page may write only inside its own folder `work\pages\<name>\`, and cannot
   touch the token or the protected files above.
@@ -280,7 +280,7 @@ What it does **not** protect against :
 - **Prompt injection** : text in a file you drop or a page Claude reads can
   steer Claude. The sandbox and the allowlist limit the damage ; they do not
   make Claude ignore it.
-- **Other programs on your computer** can reach `127.0.0.1:26300` and send
+- **Other programs on your computer** can reach `127.0.0.1:24300` and send
   requests a browser could not (the Origin check stops websites, not local
   programs). Anything already running on your computer is trusted.
 - **Pages can read one another.** All animations and pages share the preview
@@ -321,9 +321,12 @@ usage on claude.ai for consumption you do not recognise.
 
 ```
 mkdir -p work claude
+echo ANIM_STUDIO_PORTS=26300-26302 > .env
 docker compose -p anim-studio up -d --build
 ```
 
+The `.env` line (git-ignored) keeps the dev stack on 26300-26302, the ports
+the devcontainer forwards, apart from an installed studio on 24300-24302.
 The page is on http://localhost:26300, the Network page on
 http://localhost:26302 (« Sites autorisés ») and the animation preview on
 http://localhost:26301.

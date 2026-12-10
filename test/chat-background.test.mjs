@@ -180,6 +180,7 @@ test('status : ids and flags only, to every tab ; a running session opened mid-t
 	await chat.handle(y, { type: 'resume', sessionId: A })
 	const history = y.of('history').at(-1)
 	assert.deepEqual(history.messages, [{ role: 'user', text: 'A ASK' }, { role: 'assistant', text: 'Avant la question.' }])
+	assert.equal(history.running, true, 'the page leaves out « Session reprise » mid-turn')
 	const pending = y.of('state').at(-1).pending
 	assert.equal(pending.length, 1)
 	assert.equal(pending[0].type, 'ask')

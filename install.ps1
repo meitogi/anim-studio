@@ -16,7 +16,7 @@ function Install-AnimStudio {
 	$ProgressPreference = 'SilentlyContinue'  # sans ça, les téléchargements de PowerShell 5.1 rampent
 	$dir = Join-Path $HOME 'anim-studio'
 	$compose = Join-Path $dir 'compose.yaml'
-	$port = 26300
+	$port = 24300
 	if ($env:ANIM_STUDIO_PORTS) { $port = [int]($env:ANIM_STUDIO_PORTS -split '-')[0] }
 	$page = "http://127.0.0.1:$port"
 

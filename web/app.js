@@ -558,8 +558,9 @@ const on = {
       const node = add(el('div', `msg ${h.role}`, h.text))
       if (h.role === 'assistant') renderAssistant(node, h.text)
     }
-    system('Session reprise : la suite de la conversation continue ici.')
-    // Opened while Claude writes : what it wrote so far of this message, the rest follows live.
+    // Opened while Claude writes : no line between the question and its answer ;
+    // what it wrote so far of this message, the rest follows live.
+    if (!m.running) system('Session reprise : la suite de la conversation continue ici.')
     if (m.streaming) appendText(m.streaming)
   },
   error(m) {

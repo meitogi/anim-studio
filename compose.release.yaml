@@ -3,8 +3,9 @@
 # comments for the why of each option), pulled from ghcr.io instead of built.
 # test/compose-release.test.mjs keeps the two files from drifting.
 #
-# Ports : 26300 page · 26301 preview · 26302 Network page, on 127.0.0.1.
-# ANIM_STUDIO_PORTS=27000-27002 moves the three together.
+# Ports : 24300 page · 24301 preview · 24302 Network page, on 127.0.0.1 (26300-26302
+# inside the containers). ANIM_STUDIO_PORTS=27000-27002 moves the three together ;
+# the dev checkout sets 26300-26302 in its own .env (git-ignored).
 # ANIM_STUDIO_VERSION=0.1.0 pins a version (default : latest).
 # Next to this file : seccomp.json, work/ and claude/ (both must exist before `up`).
 
@@ -14,7 +15,7 @@ services:
     restart: unless-stopped
     networks: [internal, external]
     ports:
-      - "127.0.0.1:${ANIM_STUDIO_PORTS:-26300-26302}:26300-26302"
+      - "127.0.0.1:${ANIM_STUDIO_PORTS:-24300-24302}:26300-26302"
     volumes:
       - gateway-data:/data
     cap_drop: [ALL]

@@ -20,7 +20,8 @@ The `.excalidraw` sources of the three pictures are next to them in
 ![The two containers, their networks, the browser's three origins and the two bind folders](diagrams/architecture.png)
 
 - **gateway** is the only container on both networks. It publishes the three
-  ports on `127.0.0.1` : `26300` (the studio page) and `26301` (the preview
+  ports on `127.0.0.1` (24300-24302 on the host by default, 26300-26302
+  inside, the numbers used below) : `26300` (the studio page) and `26301` (the preview
   origin) are reverse-proxied to the `app` container (HTTP and WebSocket) ;
   `26302` (the « Sites autorisés » network page) is served by the gateway
   itself. On the internal network only, it listens on `3128` : a CONNECT proxy

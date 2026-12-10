@@ -73,14 +73,14 @@ docker compose pull
 docker compose up -d
 ```
 
-Ouvre ensuite `http://127.0.0.1:26300`. Les deux fichiers restent l'un à côté
+Ouvre ensuite `http://127.0.0.1:24300`. Les deux fichiers restent l'un à côté
 de l'autre, avec `work` et `claude` : `compose.yaml` les nomme par chemin
 relatif. `ANIM_STUDIO_VERSION=0.1.0` devant `docker compose` fixe une version
 au lieu de la dernière.
 
 ## Premier lancement
 
-La page s'ouvre sur `http://127.0.0.1:26300`, avec la fenêtre du token :
+La page s'ouvre sur `http://127.0.0.1:24300`, avec la fenêtre du token :
 
 ![La fenêtre du token au premier lancement : la commande à lancer, puis le champ où coller le token](docs/images/first-run.png)
 
@@ -126,7 +126,7 @@ page, Aide › « Lancer / mettre à jour », avec un bouton Copier) :
 
 | Quoi | Commande |
 |---|---|
-| Ouvrir la page | `start http://127.0.0.1:26300` |
+| Ouvrir la page | `start http://127.0.0.1:24300` |
 | Arrêter | `docker compose -f "$HOME\anim-studio\compose.yaml" down` |
 | Voir les journaux | `docker compose -f "$HOME\anim-studio\compose.yaml" logs --tail 100` |
 | Claude en console, si la page ne marche plus (demande le token) | `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\anim-studio\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
@@ -135,14 +135,14 @@ Sous macOS ou Linux, dans un terminal :
 
 | Quoi | Commande |
 |---|---|
-| Ouvrir la page | `open http://127.0.0.1:26300` (Linux : `xdg-open`) |
+| Ouvrir la page | `open http://127.0.0.1:24300` (Linux : `xdg-open`) |
 | Arrêter | `docker compose -f ~/anim-studio/compose.yaml down` |
 | Voir les journaux | `docker compose -f ~/anim-studio/compose.yaml logs --tail 100` |
 | Claude en console, si la page ne marche plus (demande le token) | `printf 'Token : '; read -rs CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN; docker compose -f ~/anim-studio/compose.yaml exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
 
 Les conteneurs redémarrent d'eux-mêmes avec Docker tant que tu ne les
 arrêtes pas. `ANIM_STUDIO_PORTS=27000-27002` (défini avant la ligne
-d'installation) déplace les trois ports si 26300-26302 sont pris.
+d'installation) déplace les trois ports si 24300-24302 sont pris.
 
 ## Les deux dossiers
 
@@ -210,7 +210,7 @@ volume Docker (`gateway-data`), que `down` conserve aussi.
   sélecteur, un vérificateur…), chacun dans son onglet.
 - **Terminal** : Claude Code lui-même, dans un terminal, sur les mêmes
   sessions que le chat.
-- **Sites autorisés** (`http://127.0.0.1:26302`) : ce que Claude a essayé
+- **Sites autorisés** (`http://127.0.0.1:24302`) : ce que Claude a essayé
   d'atteindre et qui a été refusé, avec « Autoriser » (pour la session ou
   toujours).
 - **Aide** (?) : les commandes pour installer, arrêter, voir les journaux,
@@ -283,7 +283,7 @@ de Claude, lu dans le code :
   commande ne peut pas y déposer un fichier de verrouillage ou une
   configuration qu'un autre outil exécuterait. La page les masque.
 - **Les animations et les pages tournent sur une origine à part** (port
-  26301), sous une politique de sécurité du contenu qui ne leur laisse rien
+  24301), sous une politique de sécurité du contenu qui ne leur laisse rien
   envoyer hors du navigateur. Une page ne peut écrire que dans son propre
   dossier `work\pages\<nom>\`, et ne peut toucher ni au token ni aux fichiers
   protégés ci-dessus.
@@ -298,7 +298,7 @@ Ce contre quoi il **ne** protège **pas** :
   Claude lit peut orienter Claude. Le bac à sable et la liste de sites
   limitent les dégâts ; ils ne font pas ignorer ce texte à Claude.
 - **Les autres programmes de ton ordinateur** peuvent atteindre
-  `127.0.0.1:26300` et envoyer des requêtes qu'un navigateur ne pourrait pas
+  `127.0.0.1:24300` et envoyer des requêtes qu'un navigateur ne pourrait pas
   envoyer (le contrôle de l'Origin arrête les sites web, pas les programmes
   locaux). Tout ce qui tourne déjà sur ton ordinateur est considéré comme sûr.
 - **Les pages peuvent se lire entre elles.** Toutes les animations et pages
@@ -343,9 +343,13 @@ une consommation que tu ne reconnais pas est le signe d'une fuite.
 
 ```
 mkdir -p work claude
+echo ANIM_STUDIO_PORTS=26300-26302 > .env
 docker compose -p anim-studio up -d --build
 ```
 
+La ligne `.env` (ignorée par git) garde la pile de dev sur 26300-26302, les
+ports que transfère le devcontainer, à l'écart d'un studio installé sur
+24300-24302.
 La page est sur http://localhost:26300, la page Réseau sur
 http://localhost:26302 (« Sites autorisés ») et l'aperçu des animations sur
 http://localhost:26301.

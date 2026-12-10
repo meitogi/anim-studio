@@ -146,6 +146,18 @@ test('markdown dom : a resumed session renders the assistant as Markdown and the
 	w.close()
 })
 
+test('history : « Session reprise » after an idle session, none when it is opened mid-turn', () => {
+	const { w, receive, messages } = page()
+	const lines = () => [...messages.children].map(n => n.textContent)
+	receive({ type: 'history', messages: [{ role: 'user', text: 'Bonjour' }, { role: 'assistant', text: 'Salut' }], streaming: '', running: false })
+	assert.deepEqual(lines(), ['Bonjour', 'Salut', 'Session reprise : la suite de la conversation continue ici.'])
+	receive({ type: 'history', messages: [{ role: 'user', text: 'Écris ALPHA' }], streaming: 'ALPHA-1', running: true })
+	assert.deepEqual(lines(), ['Écris ALPHA', 'ALPHA-1'])
+	receive({ type: 'delta', text: ' ALPHA-2' })
+	assert.deepEqual(lines(), ['Écris ALPHA', 'ALPHA-1 ALPHA-2'])
+	w.close()
+})
+
 test('markdown dom : a 20 KB reply renders fast enough to re-render on every delta', t => {
 	const { w, receive, messages } = page()
 	let reply = ''

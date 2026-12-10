@@ -4,8 +4,9 @@
 #   app     — server + Claude Code, on an internal network with no way out
 #             except the gateway's proxy.
 #
-# Ports : 26300 page · 26301 preview · 26302 Network page, on 127.0.0.1.
-# ANIM_STUDIO_PORTS=27000-27002 moves the three together.
+# Ports : 24300 page · 24301 preview · 24302 Network page, on 127.0.0.1 (26300-26302
+# inside the containers). ANIM_STUDIO_PORTS=27000-27002 moves the three together ;
+# the dev checkout sets 26300-26302 in its own .env (git-ignored).
 
 services:
   gateway:
@@ -17,7 +18,7 @@ services:
     restart: unless-stopped
     networks: [internal, external]
     ports:
-      - "127.0.0.1:${ANIM_STUDIO_PORTS:-26300-26302}:26300-26302"
+      - "127.0.0.1:${ANIM_STUDIO_PORTS:-24300-24302}:26300-26302"
     volumes:
       - gateway-data:/data
     cap_drop: [ALL]

@@ -13,7 +13,7 @@ export const INSTALL_URL = `${RAW_URL}/install.ps1`
 export const COMPOSE_URL = `${RAW_URL}/compose.release.yaml`
 export const TAGS_API = 'https://api.github.com/repos/meitogi/anim-studio/tags?per_page=100'
 export const TAGS_PAGE = 'https://github.com/meitogi/anim-studio/tags'
-export const PAGE_PORT = 26300
+export const PAGE_PORT = 24300
 // install.ps1 creates this folder in the person's home ; every command names its
 // compose.yaml, so they work from any folder.
 export const INSTALL_DIR = '$HOME\\anim-studio'
@@ -27,7 +27,7 @@ export const COMMANDS = [
   { id: 'console', label: 'Claude en console, si la page ne marche plus (demande le token)', command: `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; ${COMPOSE} exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` },
 ]
 
-// macOS and Linux (install.sh) : the READMEs only, the panel shows Windows.
+// macOS and Linux (install.sh) : the READMEs, and the panel when the browser runs there.
 export const INSTALL_SH_URL = `${RAW_URL}/install.sh`
 const UNIX_COMPOSE = 'docker compose -f ~/anim-studio/compose.yaml'
 export const UNIX_COMMANDS = [
@@ -161,18 +161,24 @@ function commandRow(command) {
 /** Fills Aide › « Lancer / mettre à jour » : the install line first, then the update state and the other commands. */
 function buildLaunch() {
   const box = $('help-launch')
-  const [install, ...others] = COMMANDS
+  // macOS and Linux get install.sh and the terminal's commands ; the labels are the same.
+  const unix = /Mac|Linux|X11/.test(navigator.platform || '')
+  const shell = unix ? 'un terminal' : 'PowerShell'
+  const [install, ...others] = COMMANDS.map((c, i) => (unix ? { ...c, command: UNIX_COMMANDS[i].command } : c))
   const first = el('section', 'launch-install')
   first.append(
     el('h3', '', install.label),
     commandRow(install.command),
-    el('p', '', 'Colle-la dans PowerShell : elle installe le studio ou le met à jour, puis ouvre la page — tes fichiers et la mémoire de Claude restent tels quels.'),
+    el('p', '', `Colle-la dans ${shell} : elle installe le studio ou le met à jour, puis ouvre la page — tes fichiers et la mémoire de Claude restent tels quels.`),
   )
   box.append(first)
 
   const port = Number(location.port) || 80
   if (port !== PAGE_PORT) {
-    box.append(el('p', 'launch-note', `Tes ports sont décalés : dans la même fenêtre PowerShell, tape d'abord $env:ANIM_STUDIO_PORTS="${port}-${port + 2}" et ouvre http://127.0.0.1:${port}.`))
+    const ports = `${port}-${port + 2}`
+    box.append(el('p', 'launch-note', unix
+      ? `Tes ports sont décalés : lance la ligne avec ANIM_STUDIO_PORTS devant bash, | ANIM_STUDIO_PORTS=${ports} bash, et ouvre http://127.0.0.1:${port}.`
+      : `Tes ports sont décalés : dans la même fenêtre PowerShell, tape d'abord $env:ANIM_STUDIO_PORTS="${ports}" et ouvre http://127.0.0.1:${port}.`))
   }
 
   const status = el('p', 'update-status')
@@ -189,7 +195,7 @@ function buildLaunch() {
     item.append(el('span', 'launch-label', label), commandRow(command))
     list.append(item)
   }
-  box.append(el('p', 'muted', 'Les autres commandes, dans PowerShell depuis n\'importe quel dossier :'), list)
+  box.append(el('p', 'muted', `Les autres commandes, dans ${shell} depuis n'importe quel dossier :`), list)
 
   const token = el('section', 'launch-token')
   token.append(
