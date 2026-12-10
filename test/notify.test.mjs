@@ -1,7 +1,7 @@
 // Desktop notifications, run by the page's own notify.js in jsdom against the
-// real index.html, with a stand-in Notification API. The switch : off by
-// default, switching on asks the browser, remembered, « bloquées par le
-// navigateur » when refused. The end of a turn : only when the tab is not
+// real index.html, with a stand-in Notification API. On by default : the
+// browser is asked at the first « Exporter » or message sent ; the switch
+// turns them off (remembered), « bloquées par le navigateur » when refused. The end of a turn : only when the tab is not
 // focused and no Activité row still runs, titled from the turn's card.
 
 import { after, test } from 'node:test'
@@ -59,18 +59,21 @@ function page({ permission = 'default', answer = 'granted', stored = null, api =
 	return { w, $, sent, asked, server, flip, setFocus }
 }
 
-test('switch : off by default ; on asks the browser once, is remembered, sends ; off stops', async () => {
+test('on by default : the browser is asked at the first « Exporter » or message sent, once ; the switch turns them off, remembered', async () => {
 	const p = page()
 	const box = p.$('notify-switch')
 	assert.equal(box.getAttribute('role'), 'switch')
-	assert.equal(box.checked, false)
+	assert.equal(box.checked, true, 'on by default')
 	assert.equal(p.$('notify-state').hidden, true)
+	assert.equal(p.asked.length, 0, 'nothing asked at load')
 	p.w.notify('rien')
-	assert.equal(p.sent.length, 0, 'off by default : nothing sent')
-	await p.flip()
-	assert.equal(p.asked.length, 1)
-	assert.equal(box.checked, true)
-	assert.equal(p.w.localStorage.getItem('anim-studio.notify'), 'on')
+	assert.equal(p.sent.length, 0, 'not allowed yet : nothing sent')
+	p.$('composer').dispatchEvent(new p.w.Event('submit', { cancelable: true }))
+	await new Promise(r => setTimeout(r, 0))
+	assert.equal(p.asked.length, 1, 'asked at the first message sent')
+	p.$('export-start').click()
+	await new Promise(r => setTimeout(r, 0))
+	assert.equal(p.asked.length, 1, 'answered : not asked again')
 	p.w.notify('Export terminé : exemple.webm', 'Enregistré dans /work/exports/exemple.webm')
 	assert.deepEqual(p.sent, [{ title: 'Export terminé : exemple.webm', body: 'Enregistré dans /work/exports/exemple.webm' }])
 	await p.flip()
@@ -79,19 +82,35 @@ test('switch : off by default ; on asks the browser once, is remembered, sends ;
 	p.w.notify('plus rien')
 	assert.equal(p.sent.length, 1)
 
-	const again = page({ permission: 'granted', stored: 'on' })
-	assert.equal(again.$('notify-switch').checked, true, 'remembered across reloads')
+	const e = page()
+	e.$('export-start').click()
+	await new Promise(r => setTimeout(r, 0))
+	assert.equal(e.asked.length, 1, 'asked at the first « Exporter »')
+
+	const off = page({ stored: 'off' })
+	assert.equal(off.$('notify-switch').checked, false, '« off » remembered across reloads')
+	off.$('export-start').click()
+	await new Promise(r => setTimeout(r, 0))
+	assert.equal(off.asked.length, 0, 'turned off : never asked')
+	await off.flip()
+	assert.equal(off.asked.length, 1, 'switching on asks')
+	assert.equal(off.$('notify-switch').checked, true)
 })
 
 test('switch : a refusal shows « bloquées par le navigateur » and nothing is sent', async () => {
 	const p = page({ answer: 'denied' })
-	await p.flip()
+	p.$('export-start').click()
+	await new Promise(r => setTimeout(r, 0))
+	assert.equal(p.asked.length, 1)
 	assert.equal(p.$('notify-switch').checked, false)
 	assert.equal(p.$('notify-state').hidden, false)
 	assert.equal(p.$('notify-state').textContent, 'bloquées par le navigateur')
-	assert.equal(p.w.localStorage.getItem('anim-studio.notify'), 'off')
 	p.w.notify('x')
 	assert.equal(p.sent.length, 0)
+	await p.flip()
+	assert.equal(p.asked.length, 1, 'refused : the browser does not ask again')
+	assert.equal(p.$('notify-switch').checked, false)
+	assert.equal(p.w.localStorage.getItem('anim-studio.notify'), 'off')
 
 	const blocked = page({ permission: 'denied', stored: 'on' })
 	assert.equal(blocked.$('notify-switch').checked, false, 'remembered « on » but refused since : off')
@@ -105,9 +124,12 @@ test('switch : no Notification API, or no localStorage', async () => {
 	p.w.notify('x')
 
 	const q = page({ storage: false, permission: 'granted' })
-	assert.equal(q.$('notify-switch').checked, false)
+	assert.equal(q.$('notify-switch').checked, true, 'on by default without storage too')
 	await q.flip()
-	assert.equal(q.$('notify-switch').checked, true, 'on for this page, only not remembered')
+	assert.equal(q.$('notify-switch').checked, false, 'off for this page, only not remembered')
+	q.w.notify('x')
+	assert.equal(q.sent.length, 0)
+	await q.flip()
 	q.w.notify('x')
 	assert.equal(q.sent.length, 1)
 })
@@ -153,7 +175,7 @@ test('end of turn : focused, or a row still running → nothing ; no card → «
 	p.server({ type: 'result' })
 	assert.deepEqual(p.sent.map(s => s.title), ['Claude a fini', 'Plan prêt : Les nitrites'])
 
-	const off = page({ permission: 'granted' })
+	const off = page({ permission: 'granted', stored: 'off' })
 	off.server({ type: 'delta', text: card })
 	off.server({ type: 'result' })
 	assert.equal(off.sent.length, 0, 'switch off : nothing')

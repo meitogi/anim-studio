@@ -31,7 +31,7 @@ function hasKeys(o) {
 
 /** Adds a job : { name, format, fps (optional : the animation's when absent), blur (4, 8 or 32 sub-frames, 0 = none), values, fill, toDisk }. */
 export function add(spec) {
-  const job = { ...spec, id: ++seq, file: fileName(spec.name, spec.format), state: 'waiting', progress: 0, text: '', href: '', controller: new AbortController() }
+  const job = { ...spec, id: ++seq, file: fileName(spec.name, spec.format, spec.blur), state: 'waiting', progress: 0, text: '', href: '', controller: new AbortController() }
   jobs.push(job)
   list.prepend(row(job))
   paint(job)
@@ -125,12 +125,15 @@ async function run(job) {
       job.text = 'Enregistrement dans /work…'
       paint(job)
       const path = await save(job.file, blob)
+      // The server never overwrites : a taken name came back as name-2, name-3…
+      job.file = path.slice(path.lastIndexOf('/') + 1)
+      job.els.download.download = job.file
       job.href = rawUrl(path)
       job.text = `Enregistré dans /work/${path} · ${facts}`
     }
     if (warn) job.text += ` — ${warn}`
     job.state = 'done'
-    notify(`Export terminé : ${job.file}`, job.text)
+    ended(job, `Export terminé : ${job.file}`)
   } catch (e) {
     if (e.name === 'AbortError') {
       job.state = 'cancelled'
@@ -142,7 +145,7 @@ async function run(job) {
       job.href = URL.createObjectURL(blob)
       job.text = `L'enregistrement dans /work a échoué (${e.message}) : la vidéo reste téléchargeable.`
     } else job.text = job.format === 'mp4' ? `L'export MP4 a échoué (${e.message}) : ce navigateur n'encode sans doute pas le H.264. Essaie WebM, ou l'export MP4 dans Chrome ou Edge.` : `L'export a échoué : ${e.message}`
-    notify(`Export échoué : ${job.file}`, job.text)
+    ended(job, `Export échoué : ${job.file}`)
   }
 }
 
@@ -248,6 +251,51 @@ function paint(job) {
   if (job.href) download.href = job.href
   removeBtn.hidden = active
   counter()
+}
+
+// ── the end of a job : a toast in the page, a desktop notification when the tab is not in front ──
+
+const toasts = el('div', 'toasts')
+toasts.setAttribute('role', 'status')
+toasts.setAttribute('aria-live', 'polite')
+document.body.append(toasts)
+const TOAST_MS = 6000
+
+function ended(job, title) {
+  if (!document.hasFocus()) notify(title, job.text)
+  toast(job, title)
+}
+
+/** Shows for 6 s (held while hovered or focused) ; « Voir dans Exports » opens the popover, × closes it. */
+function toast(job, title) {
+  const t = el('div', `toast${job.state === 'error' ? ' failed' : ''}`)
+  const see = el('button', 'link', 'Voir dans Exports')
+  see.type = 'button'
+  const close = el('button', 'icon-only toast-close', '×')
+  close.type = 'button'
+  close.setAttribute('aria-label', 'Fermer')
+  t.append(el('span', 'toast-text', title), see, close)
+  toasts.append(t)
+  let timer = 0
+  const gone = () => {
+    clearTimeout(timer)
+    t.remove()
+  }
+  const arm = () => {
+    clearTimeout(timer)
+    timer = setTimeout(gone, TOAST_MS)
+  }
+  t.addEventListener('mouseenter', () => clearTimeout(timer))
+  t.addEventListener('focusin', () => clearTimeout(timer))
+  t.addEventListener('mouseleave', arm)
+  t.addEventListener('focusout', e => !t.contains(e.relatedTarget) && arm())
+  see.addEventListener('click', e => {
+    e.stopPropagation() // the document's click-outside would close the popover again
+    openPop(true)
+    gone()
+  })
+  close.addEventListener('click', gone)
+  arm()
 }
 
 /** The header button : how many jobs are still to do. */

@@ -234,7 +234,7 @@
               <option value="webm">WebM (transparent)</option>
             </select>
             <select id="export-fps" aria-label="Images par seconde de la vidéo" title="Images par seconde de la vidéo : celles de l'animation, ou plus (l'animation est recalculée à chaque image, pas étirée)">
-              <option value="">i/s de l'animation</option>
+              <option value="" id="export-fps-own">i/s de l'animation</option>
               <option value="24">24 i/s</option>
               <option value="25">25 i/s</option>
               <option value="30">30 i/s</option>
@@ -358,7 +358,7 @@
     <div class="notify">
       <label class="notify-switch"><input id="notify-switch" type="checkbox" role="switch"> Notifications</label>
       <span id="notify-state" class="notify-state small" hidden></span>
-      <p class="muted small">Quand un export se termine, et quand Claude a fini pendant que tu es sur un autre onglet ou une autre fenêtre.</p>
+      <p class="muted small">Quand un export se termine, et quand Claude a fini pendant que tu es sur un autre onglet ou une autre fenêtre. Activées par défaut : le navigateur te les demande au premier export ou au premier message.</p>
     </div>
   </section>
 </dialog>

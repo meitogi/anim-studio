@@ -44,8 +44,9 @@ function bar({ unsupported = '', background = 'checker' } = {}) {
 }
 
 /** queue.js alone, with encodeJob() answering through `jobs[i].resolve / reject`. */
-function queue({ saveOk = true } = {}) {
+function queue({ saveOk = true, focused = false, taken = {} } = {}) {
 	const w = dom()
+	w.document.hasFocus = () => focused
 	const encoded = []
 	const notes = []
 	const downloads = []
@@ -57,7 +58,7 @@ function queue({ saveOk = true } = {}) {
 		save: async (file, blob) => {
 			fetched.push({ file, type: blob.type })
 			if (!saveOk) throw new Error('HTTP 500')
-			return `exports/${file}`
+			return `exports/${taken[file] || file}`
 		},
 		encode: () => assert.fail('encode is reached through encodeJob only'),
 		PREVIEW: 'http://127.0.0.1:26301',
@@ -124,7 +125,7 @@ test('export bar : « Flou de mouvement » says what it costs and goes with the 
 	p.$('export-start').click()
 	await settle()
 	assert.equal(p.added[0].blur, 4)
-	assert.equal(p.$('export-status').textContent, 'exemple.mp4 ajouté aux exports : tu peux continuer pendant l\'encodage. Flou de mouvement ×4 : l\'export prend environ 4 fois plus de temps.')
+	assert.equal(p.$('export-status').textContent, 'exemple-flou4.mp4 ajouté aux exports : tu peux continuer pendant l\'encodage. Flou de mouvement ×4 : l\'export prend environ 4 fois plus de temps.')
 	blur.value = ''
 	blur.dispatchEvent(new p.w.Event('change'))
 	assert.equal(p.$('export-status').textContent, '', 'back to no blur : nothing to say')
@@ -194,6 +195,48 @@ test('queue : jobs run one at a time in order ; each ends saved with its line, �
 	await settle()
 	assert.equal(q.$('exports-count').hidden, true, 'no counter once everything is done')
 	assert.deepEqual(q.notes.map(n => n.title), ['Export terminé : exemple.webm', 'Export terminé : nitrites.webm'])
+})
+
+test('queue : the end of a job shows a toast ; the desktop notification only when the tab is not in front', async () => {
+	const q = queue({ focused: true })
+	q.add('exemple')
+	await settle()
+	q.encoded[0].resolve()
+	await settle()
+	assert.equal(q.notes.length, 0, 'tab in front : the toast only')
+	const toasts = () => [...q.w.document.querySelectorAll('.toasts .toast')]
+	assert.equal(toasts().length, 1)
+	const t = toasts()[0]
+	assert.equal(t.querySelector('.toast-text').textContent, 'Export terminé : exemple.webm')
+	assert.equal(t.classList.contains('failed'), false)
+	assert.equal(t.parentElement.getAttribute('role'), 'status')
+	assert.equal(q.$('exports-pop').hidden, true)
+	t.querySelector('.link').click()
+	assert.equal(q.$('exports-pop').hidden, false, '« Voir dans Exports » opens the popover')
+	assert.equal(toasts().length, 0, 'and the toast goes')
+
+	q.add('casse')
+	await settle()
+	q.encoded[1].reject(new Error('boom'))
+	await settle()
+	const failed = toasts()[0]
+	assert.equal(failed.querySelector('.toast-text').textContent, 'Export échoué : casse.webm')
+	assert.equal(failed.classList.contains('failed'), true)
+	failed.querySelector('.toast-close').click()
+	assert.equal(toasts().length, 0, '× closes it')
+})
+
+test('queue : a taken name comes back from the server as name-2 : the row, the link and the toast say so', async () => {
+	const q = queue({ taken: { 'exemple-flou4.mp4': 'exemple-flou4-2.mp4' } })
+	q.w.fileName = (name, ext, blur) => `${name}${blur ? `-flou${blur}` : ''}.${ext}`
+	q.add('exemple', 'mp4', false, { blur: 4 })
+	await settle()
+	q.encoded[0].resolve()
+	await settle()
+	assert.deepEqual(q.fetched, [{ file: 'exemple-flou4.mp4', type: 'video/mp4' }])
+	assert.match(q.rows()[0].text, /^Enregistré dans \/work\/exports\/exemple-flou4-2\.mp4 · /)
+	assert.equal(q.w.document.querySelector('#exports-list .export-job a').download, 'exemple-flou4-2.mp4')
+	assert.equal(q.w.document.querySelector('.toasts .toast-text').textContent, 'Export terminé : exemple-flou4-2.mp4')
 })
 
 test('queue : « Annuler » drops a waiting job, stops the running one ; the next starts, no notification', async () => {

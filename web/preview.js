@@ -183,6 +183,7 @@ window.addEventListener('message', e => {
   if (m.type === 'anim:ready' || m.type === 'anim:info') {
     const fresh = !info
     info = { duration: m.duration, fps: m.fps, width: m.width, height: m.height, background: m.background }
+    $('export-fps-own').textContent = m.fps ? `${m.fps} i/s (animation)` : 'i/s de l\'animation'
     values = { ...m.values }
     params = m.params || {}
     if (m.type === 'anim:ready') saved = { ...m.values }

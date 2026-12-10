@@ -1,6 +1,8 @@
-// Desktop notifications, behind the « Notifications » switch of Paramètres
-// › Notifications (off by default, remembered in this browser). Two kinds only : an
-// export ended (queue.js calls notify()), and Claude has finished working
+// Desktop notifications, on by default : the browser is asked at the first
+// « Exporter » or the first message sent (a click the person made), and the
+// « Notifications » switch of Paramètres › Notifications turns them off
+// (remembered in this browser). Two kinds only : an export ended while the tab
+// is not in front (queue.js calls notify()), and Claude has finished working
 // while the tab is not in front — a `result` with no sub-agent or background
 // task still running. Nothing in between (no question, no step).
 
@@ -15,9 +17,9 @@ const supported = () => typeof Notification !== 'undefined'
 
 function stored() {
   try {
-    return localStorage.getItem(KEY) === 'on'
+    return localStorage.getItem(KEY) !== 'off'
   } catch {
-    return false
+    return true
   }
 }
 
@@ -30,12 +32,12 @@ function store(on) {
   } catch {}
 }
 
-/** The switch as it should show : on only when asked for and allowed. */
+/** The switch as it should show : on unless turned off here or refused by the browser. */
 export function switchState() {
   if (!supported()) return { on: false, disabled: true, text: 'non prises en charge par ce navigateur' }
   const permission = Notification.permission
   if (permission === 'denied') return { on: false, disabled: false, text: 'bloquées par le navigateur' }
-  return { on: wanted && permission === 'granted', disabled: false, text: '' }
+  return { on: wanted, disabled: false, text: '' }
 }
 
 function show(s = switchState()) {
@@ -56,9 +58,19 @@ box.addEventListener('change', async () => {
   show()
 })
 
-/** One notification, when the switch is on. */
+/** Asks the browser, once, while notifications are wanted and it has not answered yet. */
+export async function ask() {
+  if (!supported() || !wanted || Notification.permission !== 'default') return
+  await Notification.requestPermission()
+  show()
+}
+// The first moments a notification makes sense, both a click of the person's.
+document.addEventListener('click', e => e.target.closest?.('#export-start, #export-download-now') && ask(), true)
+$('composer')?.addEventListener('submit', () => ask())
+
+/** One notification, when the switch is on and the browser allows it. */
 export function notify(title, body = '') {
-  if (!switchState().on) return
+  if (!switchState().on || Notification.permission !== 'granted') return
   const n = new Notification(title, { body })
   n.onclick = () => {
     window.focus()

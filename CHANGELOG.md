@@ -41,10 +41,12 @@ Première version : tout ce que fait le studio.
 - Réglages : textes, couleurs et durées que l'animation propose, modifiés en direct, enregistrés avec « Enregistrer ».
 
 ### Export
-- MP4 (H.264) ou WebM transparent, encodés par le navigateur, à la cadence choisie (24 à 60 i/s).
+- MP4 (H.264) ou WebM transparent, encodés par le navigateur, à la cadence de l'animation (affichée, par exemple « 30 i/s (animation) ») ou à celle choisie (24 à 60 i/s).
 - Flou de mouvement léger, fort ou film, pour des mouvements plus fluides.
 - Les exports font la queue dans « Exports », avec leur avancement ; ils arrivent dans `work\exports\` ou se téléchargent tout de suite.
-- Une notification du bureau à la fin d'un export, si tu l'actives.
+- Un message en bas de la page à la fin de chaque export, avec « Voir dans Exports » ; une notification du bureau quand tu es sur un autre onglet.
+- Un export n'en écrase jamais un autre : la version floue s'appelle `exemple-flou4.mp4`, et un nom déjà pris devient `exemple-2.mp4`.
+- Les notifications sont activées par défaut : le navigateur te les demande au premier export ou au premier message ; Paramètres › Notifications les coupe.
 - Un avertissement s'affiche si tu quittes la page pendant un export.
 
 ### Claude

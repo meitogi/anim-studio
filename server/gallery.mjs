@@ -184,6 +184,9 @@ async function saveExport(req, res, name, work) {
 	if (Number(req.headers['content-length']) > EXPORT_LIMIT) return json(res, 413, { error: 'too large' })
 	const dir = join(work, 'exports')
 	mkdirSync(dir, { recursive: true })
+	// Never overwrites an earlier export : a taken name becomes name-2.ext, name-3.ext…
+	const dot = name.lastIndexOf('.')
+	for (let i = 2; existsSync(join(dir, name)); i++) name = `${name.slice(0, dot)}-${i}${name.slice(dot)}`
 	const part = join(dir, `.${name}.part`)
 	let size = 0
 	req.on('data', chunk => {

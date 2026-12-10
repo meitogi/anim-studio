@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, utimesSync, readdirSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, utimesSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -139,6 +139,10 @@ test('page routes : Origin-checked listing, streamed exports, vendor build', asy
 		assert.deepEqual(JSON.parse(saved.text), { path: 'exports/exemple.mp4', size: 300_000 })
 		assert.deepEqual(readFileSync(join(work, 'exports', 'exemple.mp4')), body)
 		assert.deepEqual(readdirSync(join(work, 'exports')), ['exemple.mp4'], 'no .part left behind')
+		const again = await request(port, { method: 'POST', path: '/api/exports/exemple.mp4', headers: { ...own, 'content-type': 'video/mp4' }, body: body.subarray(0, 10) })
+		assert.deepEqual(JSON.parse(again.text), { path: 'exports/exemple-2.mp4', size: 10 }, 'an earlier export is never overwritten')
+		assert.deepEqual(readFileSync(join(work, 'exports', 'exemple.mp4')), body)
+		rmSync(join(work, 'exports', 'exemple-2.mp4'))
 
 		const refused = [
 			[{ ...own, 'content-type': 'video/mp4' }, '/api/exports/..%2Fevil.mp4', 400],

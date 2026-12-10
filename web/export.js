@@ -125,7 +125,8 @@ const blurSelect = $('export-blur')
 /** What motion blur costs, said on the bar. */
 export const slower = n => `Flou de mouvement ×${n} : l'export prend environ ${n} fois plus de temps.`
 
-export const fileName = (name, ext) => `${name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '') || 'animation'}.${ext}`
+/** The video's file name : the animation's, plus the blur variant (`-flou4`) ; the server adds -2, -3… when it is taken. */
+export const fileName = (name, ext, blur = 0) => `${name.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[^A-Za-z0-9]+/, '') || 'animation'}${blur ? `-flou${blur}` : ''}.${ext}`
 export const size = bytes => (bytes < 1e6 ? `${Math.max(1, Math.round(bytes / 1e3))} ko` : `${(bytes / 1e6).toFixed(1).replace('.', ',')} Mo`)
 
 function openMenu(open) {
@@ -156,7 +157,7 @@ async function add(toDisk) {
   // MP4 has no transparency : transparent pixels go on black, or on green when that is the preview's background.
   const fill = format === 'mp4' ? (background === 'green' ? preview.CHROMA_GREEN : '#000') : null
   document.dispatchEvent(new CustomEvent('anim:export', { detail: { name, format, fps, blur, values: { ...values }, fill, toDisk } }))
-  status.textContent = `${fileName(name, format)} ajouté aux exports : tu peux continuer pendant l'encodage.${blur ? ` ${slower(blur)}` : ''}`
+  status.textContent = `${fileName(name, format, blur)} ajouté aux exports : tu peux continuer pendant l'encodage.${blur ? ` ${slower(blur)}` : ''}`
   $('export-queue').hidden = false
 }
 
