@@ -14,8 +14,9 @@ export const COMPOSE_URL = `${RAW_URL}/compose.release.yaml`
 export const TAGS_API = 'https://api.github.com/repos/meitogi/anim-studio/tags?per_page=100'
 export const TAGS_PAGE = 'https://github.com/meitogi/anim-studio/tags'
 export const PAGE_PORT = 24300
-// install.ps1 creates this folder in the person's home ; every command names its
-// compose.yaml, so they work from any folder.
+// The default folder of install.ps1 (it asks, and remembers the answer) ; every
+// command names its compose.yaml, so they work from any folder. The panel shows
+// the real folder when /api/info knows it (launchCommands).
 export const INSTALL_DIR = '$HOME\\anim-studio'
 const COMPOSE = `docker compose -f "${INSTALL_DIR}\\compose.yaml"`
 
@@ -160,13 +161,32 @@ function commandRow(command) {
   return row
 }
 
+/** The panel's commands for this platform : COMMANDS' labels, UNIX_COMMANDS' text on
+ *  macOS / Linux ; with `dir` (the folder the install script chose, from /api/info)
+ *  in place of the default folder. Display only. */
+export function launchCommands(unix, dir) {
+  return COMMANDS.map((c, i) => {
+    let command = unix ? UNIX_COMMANDS[i].command : c.command
+    if (dir) {
+      command = unix
+        ? command.replace(/~\/anim-studio(\/compose\.yaml)?/g, (_, file) => shellPath(dir + (file || '')))
+        : command.split(INSTALL_DIR).join(dir)
+    }
+    return { ...c, command }
+  })
+}
+
+/** A macOS / Linux path as typed in a terminal : in quotes when it has spaces or other specials. */
+const shellPath = path => (/^[\w./~@%+=:,-]+$/.test(path) ? path : `"${path}"`)
+
 /** Fills Aide › « Lancer / mettre à jour » : the install line first, then the update state and the other commands. */
-function buildLaunch() {
+function buildLaunch(dir) {
   const box = $('help-launch')
+  box.replaceChildren()
   // macOS and Linux get install.sh and the terminal's commands ; the labels are the same.
   const unix = /Mac|Linux|X11/.test(navigator.platform || '')
   const shell = unix ? 'un terminal' : 'PowerShell'
-  const [install, ...others] = COMMANDS.map((c, i) => (unix ? { ...c, command: UNIX_COMMANDS[i].command } : c))
+  const [install, ...others] = launchCommands(unix, dir)
   const first = el('section', 'launch-install')
   first.append(
     el('h3', '', install.label),
@@ -223,6 +243,12 @@ async function start() {
 
   const [app, gateway] = await Promise.allSettled([getJson('/api/info'), getJson('/_gateway/version')])
   state.app = app.status === 'fulfilled' ? app.value.version : null
+  // The studio's folder, when the install script told it : the commands name it.
+  const dir = app.status === 'fulfilled' ? app.value.dir : null
+  if (dir) {
+    buildLaunch(dir)
+    renderUpdate()
+  }
   state.gateway = gateway.status === 'fulfilled' ? gateway.value.version : null
   renderVersions()
   if (!state.app) return

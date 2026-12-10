@@ -4,7 +4,11 @@ Release notes are written in French, the language of the studio's users.
 
 ## 0.1.2 — 2026-12-10
 
-- L'installation dit où est le studio (toujours `anim-studio` dans ton dossier personnel, avec `work` et `claude`) et donne la commande qui l'ouvre dans l'Explorateur ou le Finder ; la même commande est dans Aide › « Lancer / mettre à jour » et dans le README.
+- L'installation demande où mettre le studio : Entrée garde `anim-studio` dans le dossier d'où tu lances la ligne (ton dossier personnel si c'est `C:\Windows\System32`, `/` ou un dossier où tu ne peux pas écrire), sinon tape le dossier voulu. `ANIM_STUDIO_DIR` devant la ligne choisit le dossier sans question.
+- Le dossier choisi est retenu (`~/.anim-studio`) : une mise à jour le reprend sans rien demander, d'où que tu lances la ligne, et affiche « Mise à jour du studio dans … ». Une installation existante dans `anim-studio` de ton dossier personnel est reprise telle quelle.
+- Dossier du studio déplacé, renommé ou supprimé : le studio ne démarre plus au lieu de revenir vide (Docker ne recrée plus `work` et `claude` vides), et la page dit au bout de 30 s que son dossier est sans doute introuvable, avec le chemin attendu et les lignes d'installation. Relancer l'installation dit que le dossier retenu est introuvable, cherche le studio dans ton dossier personnel, le Bureau, Documents, Téléchargements (et OneDrive sous Windows) et propose ce qu'elle trouve ; sinon tape son nouveau chemin. Un dossier qui contient déjà un studio est mis à jour sur place.
+- Le projet Docker s'appelle toujours `anim-studio`, quel que soit le nom ou l'emplacement du dossier : un dossier renommé met à jour le même studio au lieu d'en démarrer un second.
+- À la fin, l'installation dit où est le studio (avec `work` et `claude`) et donne la commande qui l'ouvre dans l'Explorateur ou le Finder ; Aide › « Lancer / mettre à jour » montre les commandes avec le vrai dossier du studio, le README avec le dossier par défaut.
 
 ## 0.1.1 — 2026-12-10
 

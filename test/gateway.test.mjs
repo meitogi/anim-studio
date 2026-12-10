@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import WebSocket, { WebSocketServer } from 'ws'
 import {
 	parseAllowlist, hostMatches, isPrivateAddress, splitTarget, originAllowed, validHost,
-	createState, createProxy, createAdmin, createReverseProxy,
+	createState, createProxy, createAdmin, createReverseProxy, INSTALL_LINES, STUCK_AFTER,
 } from '../gateway/gateway.mjs'
 
 const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
@@ -197,4 +197,52 @@ test('reverse proxy : HTTP and WebSocket reach the app untouched, status counts 
 	assert.equal(first, 'hello http://localhost:26300')
 	ws.close()
 	app.close()
+})
+
+test('reverse proxy : app down → « démarre » ; down for more than 30 s → the likely cause (folder moved), its folder and both install lines ; up again → the app', async () => {
+	const { COMMANDS, UNIX_COMMANDS } = await import('../web/version.js')
+	assert.deepEqual(INSTALL_LINES.map(l => l[1]), [COMMANDS[0].command, UNIX_COMMANDS[0].command], 'the panel\'s install lines')
+	assert.equal(STUCK_AFTER, 30_000)
+	let clock = 1_000_000
+	const dir = '/Users/kev/Mes <animations>/anim-studio'
+	const make = (appPort, d) => listen(createReverseProxy({ appHost: '127.0.0.1', appPort, dir: d, now: () => clock }))
+	// a port nobody listens on : close the server we got the port from
+	const closed = http.createServer()
+	const deadPort = await listen(closed)
+	closed.close()
+	const port = await make(deadPort, dir)
+	const first = await request(port, {})
+	assert.equal(first.status, 502)
+	assert.match(first.text, /anim-studio démarre…/)
+	assert.match(first.text, /http-equiv="refresh" content="2"/)
+	clock += STUCK_AFTER
+	assert.match((await request(port, {})).text, /démarre…/, '30 s : still starting')
+	clock += 1
+	const stuck = await request(port, {})
+	assert.equal(stuck.status, 502)
+	assert.ok(stuck.text.includes('<h1 style="font-size:1.3rem">Le studio ne démarre pas.</h1>'))
+	assert.ok(stuck.text.includes('Le plus souvent, son dossier a été déplacé, renommé ou supprimé : <code>/Users/kev/Mes &#60;animations&#62;/anim-studio</code>.'), 'the folder, escaped')
+	assert.ok(stuck.text.includes('Remets-le à cette place, ou relance la ligne d\'installation : elle le retrouve et te demande son nouveau chemin.'))
+	assert.ok(stuck.text.includes(`<pre>${COMMANDS[0].command}</pre>`))
+	assert.ok(stuck.text.includes(`<pre>${UNIX_COMMANDS[0].command.replace(/&/g, '&#38;')}</pre>`))
+	assert.match(stuck.text, /http-equiv="refresh" content="15"/, 'still refreshes itself, slowly enough to copy a line')
+	// no folder known (dev) : the cause without a path
+	const devPort = await make(deadPort, null)
+	await request(devPort, {})
+	clock += STUCK_AFTER + 1
+	assert.ok((await request(devPort, {})).text.includes('déplacé, renommé ou supprimé.</p>'))
+	// the app answers again : back to it, and the clock starts over on the next failure
+	const app = http.createServer((req, res) => res.end('app'))
+	const appPort = await listen(app)
+	const flaky = await make(appPort, dir)
+	app.close()
+	await request(flaky, {})
+	clock += STUCK_AFTER + 1
+	assert.match((await request(flaky, {})).text, /ne démarre pas/)
+	const again = http.createServer((req, res) => res.end('app'))
+	await new Promise(r => again.listen(appPort, '127.0.0.1', r))
+	assert.equal((await request(flaky, {})).text, 'app')
+	again.close()
+	await new Promise(r => setTimeout(r, 20))
+	assert.match((await request(flaky, {})).text, /démarre…/, 'a new failure starts the 30 s again')
 })

@@ -273,7 +273,33 @@ const STARTING_PAGE =
 	'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="2">' +
 	'<title>anim-studio</title><body style="font:16px system-ui;padding:2rem">anim-studio démarre…</body>'
 
-export function createReverseProxy({ appHost, appPort, state }) {
+// The install lines (web/version.js COMMANDS / UNIX_COMMANDS, kept equal by test/gateway.test.mjs) :
+// the gateway image holds no copy of web/.
+export const INSTALL_LINES = [
+	['Windows, dans PowerShell', 'irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex'],
+	['macOS ou Linux, dans un terminal', 'curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash'],
+]
+// app unreachable for longer than this : not a slow start any more.
+export const STUCK_AFTER = 30_000
+
+const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+
+/** The page shown when app has not answered for STUCK_AFTER : most often its folder
+ *  (work, claude : binds that must exist) was moved, renamed or deleted. `dir` is the
+ *  host folder from .env (ANIM_STUDIO_DIR), display only. Slow refresh : the lines can be copied. */
+export function stuckPage(dir) {
+	const where = dir ? ` : <code>${escapeHtml(dir)}</code>` : ''
+	const lines = INSTALL_LINES.map(([label, line]) => `<p>${label} :</p><pre>${escapeHtml(line)}</pre>`).join('')
+	return '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="15">' +
+		'<title>anim-studio</title><body style="font:16px system-ui;padding:2rem;max-width:48rem">' +
+		'<h1 style="font-size:1.3rem">Le studio ne démarre pas.</h1>' +
+		`<p>Le plus souvent, son dossier a été déplacé, renommé ou supprimé${where}.</p>` +
+		'<p>Remets-le à cette place, ou relance la ligne d\'installation : elle le retrouve et te demande son nouveau chemin.</p>' +
+		`${lines}</body>`
+}
+
+export function createReverseProxy({ appHost, appPort, state, dir = null, now = Date.now }) {
+	let downSince = 0
 	const server = http.createServer((req, res) => {
 		if (state && req.method === 'GET' && req.url === '/_gateway/status') {
 			res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
@@ -286,13 +312,15 @@ export function createReverseProxy({ appHost, appPort, state }) {
 		const upstream = http.request(
 			{ host: appHost, port: appPort, method: req.method, path: req.url, headers: req.headers },
 			upRes => {
+				downSince = 0
 				res.writeHead(upRes.statusCode, upRes.headers)
 				upRes.pipe(res)
 			},
 		)
 		upstream.on('error', () => {
+			if (!downSince) downSince = now()
 			if (!res.headersSent) res.writeHead(502, { 'content-type': 'text/html; charset=utf-8' })
-			res.end(STARTING_PAGE)
+			res.end(now() - downSince > STUCK_AFTER ? stuckPage(dir) : STARTING_PAGE)
 		})
 		req.pipe(upstream)
 	})
@@ -430,7 +458,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		dataFile: join(process.env.GATEWAY_DATA || '/data', 'allowlist.json'),
 	})
 	const { external, internal } = detectAddresses()
-	listen(createReverseProxy({ appHost, appPort: PORTS.page, state }), PORTS.page, external, 'page')
+	listen(createReverseProxy({ appHost, appPort: PORTS.page, state, dir: process.env.ANIM_STUDIO_DIR || null }), PORTS.page, external, 'page')
 	listen(createReverseProxy({ appHost, appPort: PORTS.preview }), PORTS.preview, external, 'preview')
 	listen(createAdmin(state), PORTS.admin, external, 'network-page')
 	listen(createProxy(state), PORTS.proxy, internal, 'egress-proxy')

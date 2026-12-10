@@ -73,6 +73,15 @@ test('page : CSP lets the browser reach api.github.com only ; header and panel w
 	assert.equal((await get('/version.js')).status, 200)
 	assert.equal((await get('/version.css')).status, 200)
 	const info = await fetch(`http://localhost:${port}/api/info`, { headers: { 'sec-fetch-site': 'same-origin' } })
-	assert.deepEqual(await info.json(), { version: PACKAGE_VERSION })
+	assert.deepEqual(await info.json(), { version: PACKAGE_VERSION, dir: null }, 'no folder from the install script : null')
+	server.close()
+})
+
+test('/api/info : dir, the folder the install script wrote to .env (ANIM_STUDIO_DIR), as given', async () => {
+	const dir = 'C:\\Users\\Kévin\\Documents\\anim-studio'
+	const server = createServer({ tokens: {}, chat: {}, sessions: async () => [], dir })
+	const port = await listen(server)
+	const info = await fetch(`http://localhost:${port}/api/info`, { headers: { 'sec-fetch-site': 'same-origin' } })
+	assert.deepEqual(await info.json(), { version: PACKAGE_VERSION, dir })
 	server.close()
 })

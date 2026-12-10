@@ -9,6 +9,11 @@
 # ANIM_STUDIO_VERSION=0.1.0 pins a version (default : latest).
 # Next to this file : seccomp.json, work/ and claude/ (both must exist before `up`).
 
+# The project is anim-studio wherever the folder is and whatever its name : a
+# renamed or moved folder updates the same containers and volumes, never a
+# second project fighting for the ports. `-p` still overrides it.
+name: anim-studio
+
 services:
   gateway:
     image: ghcr.io/meitogi/anim-studio-gateway:${ANIM_STUDIO_VERSION:-latest}
@@ -18,6 +23,9 @@ services:
       - "127.0.0.1:${ANIM_STUDIO_PORTS:-24300-24302}:26300-26302"
     volumes:
       - gateway-data:/data
+    environment:
+      # The host folder the install script chose (.env) : named on the page shown while app does not start.
+      ANIM_STUDIO_DIR: ${ANIM_STUDIO_DIR:-}
     cap_drop: [ALL]
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -29,8 +37,20 @@ services:
     depends_on: [gateway]
     networks: [internal]
     volumes:
-      - ./work:/work
-      - ./claude:/home/node/.claude
+      # Long syntax with create_host_path: false : when the folder was moved or
+      # deleted, the container refuses to start (the gateway's page then says
+      # why) instead of Docker creating empty folders and the studio coming back
+      # empty.
+      - type: bind
+        source: ./work
+        target: /work
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./claude
+        target: /home/node/.claude
+        bind:
+          create_host_path: false
       # Claude's home before claude/ : read once, copied into claude/. Remove after 0.2.
       - claude-home:/home/node/.claude-legacy:ro
     cap_drop: [ALL]
@@ -38,6 +58,9 @@ services:
     security_opt: ["no-new-privileges:true", "seccomp=./seccomp.json", "systempaths=unconfined"]
     tmpfs: ["/tmp:exec,size=2g"]
     init: true
+    environment:
+      # The host folder the install script chose (it writes .env next to this file) : shown in Aide.
+      ANIM_STUDIO_DIR: ${ANIM_STUDIO_DIR:-}
 
 networks:
   internal:

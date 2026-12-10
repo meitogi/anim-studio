@@ -296,7 +296,7 @@ export function listLibraries({ manifest = join(ROOT, 'template', 'toolkit', 'pa
 	return list.sort((a, b) => libraryRank(a.name) - libraryRank(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
-export function createServer({ tokens, chat, sessions, deletion = null, work = WORK, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK, running: id => chat.running(id) }) }) {
+export function createServer({ tokens, chat, sessions, deletion = null, work = WORK, dir = process.env.ANIM_STUDIO_DIR || null, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK, running: id => chat.running(id) }) }) {
 	let libs = null
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
@@ -315,7 +315,8 @@ export function createServer({ tokens, chat, sessions, deletion = null, work = W
 			const unsafe = req.method !== 'GET' && req.method !== 'HEAD'
 			if (!originAllowed(req, { unsafe })) return json(res, 403, { error: 'origin refused' })
 			try {
-				if (path === '/api/info' && req.method === 'GET') return json(res, 200, { version: VERSION })
+				// dir : the host folder the install script chose (compose passes it from .env), shown in Aide ; never a path here.
+				if (path === '/api/info' && req.method === 'GET') return json(res, 200, { version: VERSION, dir })
 				if (path === '/api/token' && req.method === 'GET') return json(res, 200, tokens.status())
 				if (path === '/api/token' && req.method === 'POST') {
 					if (!(req.headers['content-type'] || '').startsWith('application/json')) return json(res, 415, { error: 'json only' })

@@ -8,6 +8,11 @@
 # inside the containers). ANIM_STUDIO_PORTS=27000-27002 moves the three together ;
 # the dev checkout sets 26300-26302 in its own .env (git-ignored).
 
+# The project is anim-studio wherever the folder is and whatever its name : a
+# renamed or moved folder updates the same containers and volumes, never a
+# second project fighting for the ports. `-p` still overrides it.
+name: anim-studio
+
 services:
   gateway:
     build:
@@ -21,6 +26,9 @@ services:
       - "127.0.0.1:${ANIM_STUDIO_PORTS:-24300-24302}:26300-26302"
     volumes:
       - gateway-data:/data
+    environment:
+      # The host folder the install script chose (.env) : named on the page shown while app does not start.
+      ANIM_STUDIO_DIR: ${ANIM_STUDIO_DIR:-}
     cap_drop: [ALL]
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -35,8 +43,20 @@ services:
     # Claude's home (history, memory, the person's own CLAUDE.md, settings),
     # outside /work. Both must exist before `up` (owned by uid 1000).
     volumes:
-      - ./work:/work
-      - ./claude:/home/node/.claude
+      # Long syntax with create_host_path: false : when the folder was moved or
+      # deleted, the container refuses to start (the gateway's page then says
+      # why) instead of Docker creating empty folders and the studio coming back
+      # empty.
+      - type: bind
+        source: ./work
+        target: /work
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ./claude
+        target: /home/node/.claude
+        bind:
+          create_host_path: false
       # The named volume that held Claude's home before claude/ : read once,
       # copied into claude/ when claude/projects is absent. Remove after 0.2.
       - claude-home:/home/node/.claude-legacy:ro
@@ -57,6 +77,9 @@ services:
     # orphans, which otherwise pile up as zombies under the node server.
     tmpfs: ["/tmp:exec,size=2g"]
     init: true
+    environment:
+      # The host folder the install script chose (it writes .env next to this file) : shown in Aide.
+      ANIM_STUDIO_DIR: ${ANIM_STUDIO_DIR:-}
 
 networks:
   internal:

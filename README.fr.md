@@ -48,16 +48,31 @@ macOS ou Linux, dans un terminal :
 curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash
 ```
 
-Le script vérifie que Docker répond, crée le dossier `anim-studio` dans ton
-dossier personnel — toujours là, d'où que tu lances la ligne :
-`C:\Users\<toi>\anim-studio` sous Windows, `~/anim-studio` sous macOS et
-Linux — avec `work` (tes animations, exports, pages, fichiers envoyés) et
-`claude` (la mémoire et les sessions de Claude) dedans, y télécharge
-`compose.yaml` et `seccomp.json`, télécharge les deux images, les démarre et
-ouvre la page. La première fois prend quelques minutes (le temps de
-télécharger les images). À la fin, il affiche le dossier et la commande qui
-l'ouvre : `explorer "$HOME\anim-studio"` sous Windows, `open ~/anim-studio`
-dans le Finder de macOS (Linux : `xdg-open ~/anim-studio`).
+Le script demande d'abord où mettre le studio :
+
+```
+Où installer le studio ? [Entrée = /Users/toi/Documents/anim-studio]
+```
+
+Entrée garde le dossier proposé, `anim-studio` dans le dossier d'où tu lances
+la ligne (ton dossier personnel à la place quand ce dossier est
+`C:\Windows\System32` — là où démarre un PowerShell administrateur —, `/`, ou
+un dossier où tu ne peux pas écrire). Ce que tu tapes sinon est le dossier du
+studio lui-même (`~` est ton dossier personnel, un chemin relatif part du
+dossier où tu es ; créé s'il manque). Sans terminal où poser la question, le
+dossier proposé est pris. Pour ne pas avoir la question, donne le dossier
+avant la ligne : `$env:ANIM_STUDIO_DIR="D:\Studio"` d'abord dans PowerShell,
+`| ANIM_STUDIO_DIR=/chemin/du/studio bash` sous macOS et Linux.
+
+Il vérifie ensuite que Docker répond, crée `work` (tes animations, exports,
+pages, fichiers envoyés) et `claude` (la mémoire et les sessions de Claude)
+dans ce dossier, y télécharge `compose.yaml` et `seccomp.json`, télécharge
+les deux images, les démarre et ouvre la page. La première fois prend
+quelques minutes (le temps de télécharger les images). Le dossier est retenu
+dans `~/.anim-studio` (`$HOME\.anim-studio` sous Windows), pour les mises à
+jour. À la fin, il affiche le dossier et la commande qui l'ouvre :
+`explorer "<dossier>"` sous Windows, `open <dossier>` dans le Finder de macOS
+(Linux : `xdg-open <dossier>`).
 
 Sous Linux, le studio écrit dans `work` et `claude` en tant qu'uid 1000. Si
 ton uid est un autre (`id -u`), le script le dit et donne la ligne `chown` à
@@ -114,6 +129,24 @@ irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash
 ```
 
+Le script ne demande rien cette fois : il reprend le dossier retenu et
+affiche `Mise à jour du studio dans <dossier>`, d'où que tu lances la ligne
+(une installation d'avant la question, dans `anim-studio` de ton dossier
+personnel, est trouvée aussi). `ANIM_STUDIO_DIR` défini avant la ligne passe
+toujours en premier, et devient le dossier retenu.
+
+Tu as déplacé, renommé ou supprimé le dossier du studio ? Le studio ne
+démarre plus (Docker a pour consigne de ne jamais recréer `work` et `claude`
+vides), et la page le dit au bout de 30 s, avec le dossier attendu. Remets le
+dossier à sa place, ou relance la ligne d'installation : elle dit que le
+dossier retenu est introuvable, cherche le studio (un dossier avec
+`compose.yaml` et `work/.anim-studio`, sur deux niveaux dans ton dossier
+personnel, le Bureau, Documents, Téléchargements — et OneDrive sous Windows),
+demande `Trouvé : <dossier> — c'est ton studio ? [O/n]` (une liste numérotée
+s'il y en a plusieurs), sinon pose la question du dossier — tape là le
+nouveau chemin. Le studio trouvé ou tapé est mis à jour sur place, `work` et
+`claude` tels quels.
+
 Sans le script : retélécharge `compose.yaml` et `seccomp.json` comme plus
 haut, puis `docker compose pull` et `docker compose up -d` dans le dossier.
 
@@ -126,8 +159,10 @@ conteneurs).
 
 ## Arrêter, journaux, console
 
-Depuis n'importe quel dossier, dans PowerShell (les mêmes lignes sont dans la
-page, Aide › « Lancer / mettre à jour », avec un bouton Copier) :
+Depuis n'importe quel dossier, dans PowerShell. Les commandes ci-dessous
+utilisent le dossier par défaut `$HOME\anim-studio` ; la page les montre avec
+le dossier de ton studio dans Aide › « Lancer / mettre à jour », avec un
+bouton Copier :
 
 | Quoi | Commande |
 |---|---|
@@ -137,7 +172,7 @@ page, Aide › « Lancer / mettre à jour », avec un bouton Copier) :
 | Voir les journaux | `docker compose -f "$HOME\anim-studio\compose.yaml" logs --tail 100` |
 | Claude en console, si la page ne marche plus (demande le token) | `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\anim-studio\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
 
-Sous macOS ou Linux, dans un terminal :
+Sous macOS ou Linux, dans un terminal (pareil, avec `~/anim-studio`) :
 
 | Quoi | Commande |
 |---|---|
@@ -153,8 +188,8 @@ d'installation) déplace les trois ports si 24300-24302 sont pris.
 
 ## Les deux dossiers
 
-Ils sont tous deux dans `%USERPROFILE%\anim-studio\`, à côté de
-`compose.yaml`, et survivent à chaque mise à jour et réinstallation (rien ne
+Ils sont tous deux dans le dossier du studio, à côté de `compose.yaml`, et
+survivent à chaque mise à jour et réinstallation (rien ne
 les supprime ; efface-les toi-même pour repartir de zéro).
 
 - **`work\`** contient ton travail, et c'est le dossier de travail de Claude

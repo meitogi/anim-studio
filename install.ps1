@@ -4,7 +4,10 @@
 #
 # Ce que fait ce script, et rien d'autre :
 #   1. vérifie que Docker Desktop est installé et démarré ;
-#   2. crée le dossier anim-studio dans ton dossier personnel, avec work\ (tes fichiers)
+#   2. demande où installer le studio (Entrée = anim-studio dans le dossier où tu es),
+#      sauf s'il est déjà installé (le dossier noté dans $HOME\.anim-studio) ou si
+#      $env:ANIM_STUDIO_DIR est rempli ; un studio retenu mais déplacé est
+#      cherché et proposé ; y crée work\ (tes fichiers)
 #      et claude\ (la mémoire de Claude) — s'ils existent déjà, il n'y touche pas ;
 #   3. y télécharge compose.yaml et seccomp.json depuis ce dépôt (remplacés à chaque fois) ;
 #   4. télécharge les deux images (docker compose pull) et les démarre (docker compose up -d) ;
@@ -14,11 +17,76 @@
 
 function Install-AnimStudio {
 	$ProgressPreference = 'SilentlyContinue'  # sans ça, les téléchargements de PowerShell 5.1 rampent
-	$dir = Join-Path $HOME 'anim-studio'
-	$compose = Join-Path $dir 'compose.yaml'
+	$memo = Join-Path $HOME '.anim-studio'
 	$port = 24300
 	if ($env:ANIM_STUDIO_PORTS) { $port = [int]($env:ANIM_STUDIO_PORTS -split '-')[0] }
 	$page = "http://127.0.0.1:$port"
+
+	# Le dossier : ANIM_STUDIO_DIR, sinon celui d'une installation existante (mise à jour),
+	# sinon la réponse à la question. Fichiers lus et écrits en UTF-8 (un nom comme Kévin).
+	$here = (Get-Location -PSProvider FileSystem).ProviderPath
+	$dir = $null
+	$answer = $env:ANIM_STUDIO_DIR
+	if (-not $answer) {
+		$remembered = $null
+		if (Test-Path -LiteralPath $memo -PathType Leaf) { $remembered = @([IO.File]::ReadAllLines($memo))[0] }
+		elseif (Test-Path -LiteralPath (Join-Path $HOME 'anim-studio\compose.yaml')) { $remembered = Join-Path $HOME 'anim-studio' }
+		if ($remembered -and (Test-Path -LiteralPath (Join-Path $remembered 'compose.yaml'))) {
+			$dir = $remembered
+			Write-Host "Mise à jour du studio dans $dir"
+		} else {
+			if ($remembered) {
+				Write-Host "Le studio retenu ($remembered) est introuvable : déplacé ou supprimé ?"
+				# Cherché là où il a pu glisser : un dossier avec compose.yaml et work\.anim-studio (le
+				# repère du studio), deux niveaux sous le dossier personnel, le Bureau, Documents,
+				# Téléchargements et OneDrive. Ni dossiers cachés (AppData) ni node_modules.
+				$roots = @($HOME, (Join-Path $HOME 'Desktop'), (Join-Path $HOME 'Documents'), (Join-Path $HOME 'Downloads'))
+				if ($env:OneDrive) { $roots += $env:OneDrive, (Join-Path $env:OneDrive 'Documents'), (Join-Path $env:OneDrive 'Desktop') }
+				$found = @()
+				foreach ($root in $roots) {
+					foreach ($a in @(Get-ChildItem -LiteralPath $root -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^(\.|node_modules$)' })) {
+						foreach ($b in @($a) + @(Get-ChildItem -LiteralPath $a.FullName -Directory -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch '^(\.|node_modules$)' })) {
+							$path = $b.FullName
+							if ((Test-Path -LiteralPath (Join-Path $path 'compose.yaml')) -and (Test-Path -LiteralPath (Join-Path $path 'work\.anim-studio')) -and ($found -notcontains $path)) { $found += $path }
+						}
+					}
+				}
+				if ($found.Count -eq 1) {
+					$reply = Read-Host "Trouvé : $($found[0]) — c'est ton studio ? [O/n]"
+					if (-not $reply -or $reply -match '^[OoYy]') { $dir = $found[0] }
+				} elseif ($found.Count -gt 1) {
+					Write-Host 'Studios trouvés :'
+					for ($i = 0; $i -lt $found.Count; $i++) { Write-Host ("  {0}) {1}" -f ($i + 1), $found[$i]) }
+					$reply = Read-Host 'Lequel est le tien ? [numéro, Entrée = aucun]'
+					$n = 0
+					if ([int]::TryParse($reply, [ref]$n) -and $n -ge 1 -and $n -le $found.Count) { $dir = $found[$n - 1] }
+				}
+				if ($dir) { Write-Host "Mise à jour du studio dans $dir" }
+			}
+			if (-not $dir) {
+				if ($remembered) { Write-Host "Si tu l'as déplacé, tape son nouveau chemin pour le retrouver." }
+				# Un PowerShell administrateur démarre dans C:\Windows\System32 : pas là.
+				$default = Join-Path $here 'anim-studio'
+				$writable = $true
+				try { [IO.File]::Create((Join-Path $here ".anim-studio-$PID"), 1, [IO.FileOptions]::DeleteOnClose).Dispose() } catch { $writable = $false }
+				if (-not $writable -or ($env:SystemRoot -and $here.StartsWith($env:SystemRoot, [StringComparison]::OrdinalIgnoreCase))) { $default = Join-Path $HOME 'anim-studio' }
+				$answer = Read-Host "Où installer le studio ? [Entrée = $default]"
+				if (-not $answer) { $answer = $default }
+			}
+		}
+	}
+	if (-not $dir) {
+		# « Copier en tant que chemin » de l'Explorateur met des guillemets autour.
+		$answer = $answer.Trim().Trim('"')
+		if ($answer -eq '~') { $answer = $HOME }
+		elseif ($answer -match '^~[\\/]') { $answer = Join-Path $HOME $answer.Substring(2) }
+		elseif (-not [IO.Path]::IsPathRooted($answer)) { $answer = Join-Path $here $answer }
+		$dir = [IO.Path]::GetFullPath($answer)
+		# Un dossier qui a déjà compose.yaml est un studio : mis à jour sur place, work\ et claude\ tels quels.
+		if (Test-Path -LiteralPath (Join-Path $dir 'compose.yaml')) { Write-Host "Mise à jour du studio dans $dir" }
+		else { Write-Host "Installation du studio dans $dir" }
+	}
+	$compose = Join-Path $dir 'compose.yaml'
 
 	if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
 		Write-Host "Docker n'est pas installé. Installe Docker Desktop, démarre-le, puis relance cette commande :" -ForegroundColor Red
@@ -31,8 +99,14 @@ function Install-AnimStudio {
 		return
 	}
 
-	Write-Host "Dossier : $dir"
 	New-Item -ItemType Directory -Force -Path (Join-Path $dir 'work'), (Join-Path $dir 'claude') | Out-Null
+	# .env, lu par docker compose à côté de compose.yaml : la page y apprend où est le studio
+	# (Aide › « Lancer / mettre à jour »). Les autres lignes de .env restent.
+	$envFile = Join-Path $dir '.env'
+	$lines = @()
+	if (Test-Path -LiteralPath $envFile) { $lines = @([IO.File]::ReadAllLines($envFile) | Where-Object { $_ -notmatch '^ANIM_STUDIO_DIR=' }) }
+	$lines += "ANIM_STUDIO_DIR='$dir'"
+	[IO.File]::WriteAllLines($envFile, [string[]]$lines)
 
 	Write-Host 'Téléchargement de compose.yaml et seccomp.json…'
 	try {
@@ -48,6 +122,8 @@ function Install-AnimStudio {
 	if ($LASTEXITCODE -ne 0) { Write-Host 'docker compose pull a échoué (voir ci-dessus).' -ForegroundColor Red; return }
 	docker compose -f $compose up -d
 	if ($LASTEXITCODE -ne 0) { Write-Host 'docker compose up a échoué (voir ci-dessus).' -ForegroundColor Red; return }
+	# Le prochain lancement (une mise à jour) reprend ce dossier, d'où qu'on lance la ligne.
+	[IO.File]::WriteAllLines($memo, [string[]]@($dir))
 
 	Write-Host "Attente de la page $page…"
 	$start = Get-Date
@@ -58,7 +134,7 @@ function Install-AnimStudio {
 			Write-Host "anim-studio tourne : $page" -ForegroundColor Green
 			Write-Host "Dossier du studio : $dir (tes fichiers dans work\, la mémoire de Claude dans claude\)"
 			Write-Host 'Pour l''ouvrir dans l''Explorateur :'
-			Write-Host '  explorer "$HOME\anim-studio"'
+			Write-Host "  explorer `"$dir`""
 			Start-Process $page
 			return
 		} catch {

@@ -105,7 +105,7 @@ test('liens utiles : the asked ones, https', () => {
 })
 
 /** The page with shortcuts.js, settings.js, help.js ; /api/libraries answers `libraries`. */
-async function page(libraries, { platform = 'Win32', url = 'http://127.0.0.1:24300/' } = {}) {
+async function page(libraries, { platform = 'Win32', url = 'http://127.0.0.1:24300/', info = null } = {}) {
 	const dom = new JSDOM(html, { url, runScripts: 'outside-only' })
 	const w = dom.window
 	Object.defineProperty(w.navigator, 'platform', { configurable: true, value: platform })
@@ -113,6 +113,8 @@ async function page(libraries, { platform = 'Win32', url = 'http://127.0.0.1:243
 	const asked = []
 	w.fetch = async path => {
 		asked.push(path)
+		if (path === '/api/info' && info) return { ok: true, json: async () => info }
+		if (path === '/_gateway/version' && info) return { ok: true, json: async () => ({ version: info.version }) }
 		if (path !== '/api/libraries') return new Promise(() => {})
 		return libraries === 500 ? { ok: false, status: 500 } : { ok: true, json: async () => libraries }
 	}
@@ -204,4 +206,38 @@ test('aide : a failed read says so and retries on the next visit ; anim:help ope
 	p.dialog.querySelector('[role="tab"][data-tab="links"]').click()
 	p.dialog.querySelector('[role="tab"][data-tab="libraries"]').click()
 	assert.equal(p.asked.filter(a => a === '/api/libraries').length, 2)
+})
+
+test('aide : the commands name the studio\'s real folder when /api/info knows it, the default ones otherwise', async () => {
+	const { COMMANDS, UNIX_COMMANDS } = await import('../web/version.js')
+	const shown = async (platform, dir) => {
+		const p = await page([], { platform, info: { version: '0.1.2', dir } })
+		await new Promise(r => setTimeout(r, 10))
+		p.w.document.querySelector('header.top > [data-open-help]').click()
+		const box = p.$('help-launch')
+		assert.equal(box.querySelectorAll('.launch-install').length, 1, 'built once more, not twice')
+		assert.equal(box.querySelectorAll('#update-status').length, 1)
+		return [box.querySelector('.launch-install code'), ...box.querySelectorAll('.launch-commands code')].map(c => c.textContent)
+	}
+	assert.deepEqual(await shown('Win32', null), COMMANDS.map(c => c.command))
+	assert.deepEqual(await shown('MacIntel', null), UNIX_COMMANDS.map(c => c.command))
+	assert.deepEqual(await shown('Win32', 'D:\\Studio Kévin\\anim-studio'), [
+		COMMANDS[0].command,
+		COMMANDS[1].command,
+		'explorer "D:\\Studio Kévin\\anim-studio"',
+		'docker compose -f "D:\\Studio Kévin\\anim-studio\\compose.yaml" down',
+		'docker compose -f "D:\\Studio Kévin\\anim-studio\\compose.yaml" logs --tail 100',
+		'$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "D:\\Studio Kévin\\anim-studio\\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude',
+	])
+	assert.deepEqual(await shown('MacIntel', '/Users/kev/Documents/anim-studio'), [
+		UNIX_COMMANDS[0].command,
+		UNIX_COMMANDS[1].command,
+		'open /Users/kev/Documents/anim-studio',
+		'docker compose -f /Users/kev/Documents/anim-studio/compose.yaml down',
+		'docker compose -f /Users/kev/Documents/anim-studio/compose.yaml logs --tail 100',
+		"printf 'Token : '; read -rs CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN; docker compose -f /Users/kev/Documents/anim-studio/compose.yaml exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude",
+	])
+	const spaced = await shown('Linux x86_64', '/home/kev/Mes animations/anim-studio')
+	assert.equal(spaced[2], 'open "/home/kev/Mes animations/anim-studio"')
+	assert.equal(spaced[3], 'docker compose -f "/home/kev/Mes animations/anim-studio/compose.yaml" down')
 })
