@@ -17,7 +17,7 @@ import { PREVIEW } from './preview.js'
 import { openPanel, openAnimation, openPage } from './layout.js'
 import { confirmBox } from './confirm.js'
 import { add as addExport, cancel as cancelJob } from './queue.js'
-import { busy, newSession, resumeSession } from './app.js'
+import { capReached, newSession, resumeSession } from './app.js'
 
 const TEXT_MAX = 20000
 const VIEWS = { preview: true, gallery: true, files: true, videos: true, pages: true }
@@ -111,8 +111,8 @@ async function confirmed(page, title, detail) {
 }
 
 function startable() {
-  // The Stop button is visible while Claude answers : a new session now would cut that answer short.
-  if (busy()) throw new Refused('Claude est en train de répondre : réessaie à la fin du tour.')
+  // Opening a session stops none : the others keep running, up to the cap.
+  if (capReached()) throw new Refused('Claude travaille déjà dans 3 sessions : réessaie quand l\'une d\'elles a fini.')
 }
 
 // The exports this studio tab queued for each page : { page: { id: job } }.

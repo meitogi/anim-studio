@@ -8,6 +8,9 @@
 // Page → server : JSON text frames { type: 'input', data } | { type: 'resize', cols, rows }.
 // Server → page : the PTY's output as binary frames ; JSON text frames for
 // { type: 'no-token' } and { type: 'exit', code }.
+//
+// A session running a turn in the chat is not resumed here : two `claude`
+// writing one transcript would corrupt it. The pane says so, nothing runs.
 
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -45,7 +48,10 @@ const size = (v, fallback, max) => {
 	return Number.isInteger(n) && n > 0 && n <= max ? n : fallback
 }
 
-export function createTerminal({ getToken, version, cwd = '/work', spawn = ptySpawn, log = console.error }) {
+/** Shown in the pane instead of `claude --resume` of a session the chat runs. */
+export const BUSY_RESUME = 'Claude travaille dans cette session dans le chat : attends la fin de sa réponse (ou arrête-la), puis rouvre le terminal sur cette session.'
+
+export function createTerminal({ getToken, version, cwd = '/work', spawn = ptySpawn, running = () => false, log = console.error }) {
 	const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
 	const vendorCache = {}
 
@@ -57,6 +63,10 @@ export function createTerminal({ getToken, version, cwd = '/work', spawn = ptySp
 		}
 		const resume = url.searchParams.get('resume')
 		const args = resume && UUID_RE.test(resume) ? ['--resume', resume] : []
+		if (args.length && running(resume)) {
+			ws.send(Buffer.from(`\r\n${BUSY_RESUME}\r\n`))
+			return ws.close()
+		}
 		let pty
 		try {
 			pty = spawn('claude', args, {

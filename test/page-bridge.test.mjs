@@ -67,7 +67,11 @@ function studio({ confirm = async () => true } = {}) {
 	w.parseMessage = parseMessage
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
-	for (const file of ['copy.js', 'app.js']) w.eval(source(file))
+	// projects.js draws the rail's marks : not loaded here.
+	w.setStatus = () => {}
+	w.eval(source('copy.js'))
+	// Eval code keeps its consts to itself : app.js's receive() is handed out.
+	w.eval(`{\n${source('app.js')}\nwindow.receive = receive\n}`)
 	loadTabs(w)
 	w.pages = w.eval(module('pages.js', 'frame, currentPage, openPage, pageUrl, refresh, titleOf'))
 	const layout = w.eval(module('layout.js', 'openPanel, openAnimation, openPage'))
@@ -198,7 +202,7 @@ test('bridge : each family answered — animations, files, plans and sessions, p
 	assert.match((await call(s, 'openAnimation', '../CLAUDE.md')).error, /invalide/)
 })
 
-test('bridge : startSession opens a new session and puts the prompt in the box, unsent ; refused while Claude answers', async () => {
+test('bridge : startSession opens a new session and puts the prompt in the box, unsent ; allowed while Claude answers, refused when 3 sessions run', async () => {
 	const s = studio()
 	s.w.document.getElementById('prompt').value = ''
 	const r = await call(s, 'startSession', 'Crée la séquence 2 du plan nitrites')
@@ -207,14 +211,20 @@ test('bridge : startSession opens a new session and puts the prompt in the box, 
 	assert.equal(s.w.document.getElementById('prompt').value, 'Crée la séquence 2 du plan nitrites')
 	assert.equal(s.w.document.getElementById('messages').children.length, 0)
 
+	// Claude answers in the session shown : opening another one cuts nothing, so it is allowed.
 	s.w.document.getElementById('stop').hidden = false
-	const busy = await call(s, 'startSession', 'autre')
-	assert.equal(busy.ok, false)
-	assert.match(busy.error, /en train de répondre/)
-	assert.equal((await call(s, 'openSession', 's1')).ok, false)
-	s.w.document.getElementById('stop').hidden = true
+	const running = n => s.w.receive({ type: 'status', now: Date.now(), sessions: Array.from({ length: n }, (_, i) => ({ id: `r${i}`, running: true, since: Date.now(), waiting: false })) })
+	running(2)
 	assert.equal((await call(s, 'openSession', 's1')).ok, true)
-	assert.deepEqual(s.sent, [{ type: 'new' }, { type: 'resume', sessionId: 's1' }])
+	assert.equal((await call(s, 'startSession', 'autre')).ok, true)
+	assert.deepEqual(s.sent, [{ type: 'new' }, { type: 'resume', sessionId: 's1' }, { type: 'new' }])
+	// Three running : refused, nothing sent.
+	running(3)
+	const full = await call(s, 'startSession', 'encore')
+	assert.equal(full.ok, false)
+	assert.match(full.error, /^Claude travaille déjà dans 3 sessions : réessaie quand l'une d'elles a fini\.$/)
+	assert.equal((await call(s, 'openSession', 's1')).ok, false)
+	assert.equal(s.sent.length, 3)
 })
 
 test('bridge : a deletion waits for the person\'s confirmation, naming the page and the path', async () => {

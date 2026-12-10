@@ -20,6 +20,8 @@ Première version : tout ce que fait le studio.
 - Le panneau est fait d'onglets : un par animation, terminal, dossier ou page, avec « + » pour en ouvrir, « ⌄ » pour tous les voir, un × pour fermer, et la rangée se pilote au clavier.
 - Les onglets portent le nom de l'animation et un point quand un fichier n'est pas enregistré.
 - Sessions : la barre de gauche liste les sessions passées, qu'on reprend d'un clic ; repliée, elle ne montre que › et +.
+- Sessions en arrière-plan : Claude continue de travailler dans une session pendant que tu en ouvres une autre, jusqu'à trois en même temps ; la barre les marque « en cours » avec leurs secondes, ou « attend ta réponse » quand Claude pose une question, et une notification dit quand l'une a fini.
+- La barre range les sessions par leur dernier message : ouvrir une session ne la déplace plus, et une session qu'un message fait monter glisse jusqu'à sa place.
 - Projets : les sessions se rangent par projet, chacun avec son propre `CLAUDE.md` ; « Uniquement du projet en cours » filtre Galerie, Pages et Vidéos.
 - Deux dossiers : `work\` pour ton travail, `claude\` pour l'historique et la mémoire de Claude, avec ton propre `CLAUDE.md`.
 - Exemples : un studio neuf montre neuf animations de la Vitrine et les conversations qui les ont faites, dans le projet « Exemples », lisibles sans token ; supprimés, ils ne reviennent pas (l'animation `exemple` aussi).

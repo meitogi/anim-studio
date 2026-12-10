@@ -4,7 +4,9 @@
 // (remembered in this browser). Two kinds only : an export ended while the tab
 // is not in front (queue.js calls notify()), and Claude has finished working
 // while the tab is not in front — a `result` with no sub-agent or background
-// task still running. Nothing in between (no question, no step).
+// task still running in the session shown, or, for any other session, its
+// end of turn in the server's status (named by its title in the rail).
+// Nothing in between (no question, no step).
 
 import { parseMessage } from './messages.js'
 
@@ -68,10 +70,10 @@ export async function ask() {
 document.addEventListener('click', e => e.target.closest?.('#export-start, #export-download-now') && ask(), true)
 $('composer')?.addEventListener('submit', () => ask())
 
-/** One notification, when the switch is on and the browser allows it. */
-export function notify(title, body = '') {
+/** One notification, when the switch is on and the browser allows it ; `tag` : one per tag (two tabs, one note). */
+export function notify(title, body = '', tag = '') {
   if (!switchState().on || Notification.permission !== 'granted') return
-  const n = new Notification(title, { body })
+  const n = new Notification(title, tag ? { body, tag } : { body })
   n.onclick = () => {
     window.focus()
     n.close()
@@ -95,9 +97,15 @@ export function turnTitle({ text, rows, focused }) {
   return 'Claude a fini'
 }
 
-// What Claude wrote since the person's last message, and the Activité rows.
+/** A session's title as the rail shows it, '' when it is not there. */
+const titleIn = id => document.querySelector(`#session-list .session-open[data-id="${id}"]`)?.title || ''
+
+// What Claude wrote since the person's last message, and the Activité rows ;
+// the session shown, and the other sessions running at the last status.
 let text = ''
 let rows = []
+let shown = null
+let running = {}
 document.addEventListener('anim:server', e => {
   const m = e.detail
   const type = m.type
@@ -105,10 +113,20 @@ document.addEventListener('anim:server', e => {
   else if (type === 'delta') text += m.text
   else if (type === 'assistant-end') text += '\n'
   else if (type === 'activity') rows = m.rows
+  else if (type === 'state') shown = m.sessionId
   else if (type === 'result') {
     const title = turnTitle({ text, rows, focused: document.hasFocus() })
     text = ''
-    if (title) notify(title)
+    if (title) notify(title, shown ? titleIn(shown) : '', shown ? `turn-${shown}` : '')
+  } else if (type === 'status') {
+    const now = {}
+    for (const s of m.sessions) if (s.id && s.running) now[s.id] = true
+    for (const id in running) {
+      if (now[id] || id === shown) continue
+      const title = turnTitle({ text: '', rows: [], focused: document.hasFocus() })
+      if (title) notify(title, titleIn(id), `turn-${id}`)
+    }
+    running = now
   }
 })
 

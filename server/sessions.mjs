@@ -7,11 +7,11 @@
 // each folder they sit in must be the real one (no link followed), and an
 // entry that is itself a link refuses the session. No undo.
 //
-// The session running a turn is refused ; the open idle one gives way to a
-// new empty session (chat.mjs). Its id leaves every project.json.
+// A session running a turn is refused ; an idle one shown in a tab gives way
+// to a new empty session there (chat.mjs). Its id leaves every project.json.
 // Origin checks are done by the caller (server.mjs) for every /api request.
 
-import { lstat, realpath, rm } from 'node:fs/promises'
+import { lstat, open, realpath, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -43,11 +43,72 @@ function readBody(req, limit) {
 	})
 }
 
+/** How much of a transcript's end is read for its last message. */
+const TAIL = 64 * 1024
+
+/** The time (ms) of the last `user` / `assistant` record in the last TAIL bytes of transcript `file`, or null. */
+export async function lastMessageTime(file) {
+	let fh
+	try {
+		fh = await open(file, 'r')
+	} catch {
+		return null
+	}
+	try {
+		const { size } = await fh.stat()
+		const start = Math.max(0, size - TAIL)
+		const buf = Buffer.alloc(size - start)
+		await fh.read(buf, 0, buf.length, start)
+		const lines = buf.toString('utf8').split('\n')
+		// The first line of a tail is cut.
+		if (start > 0) lines.shift()
+		for (let i = lines.length - 1; i >= 0; i--) {
+			const line = lines[i]
+			if (!line.includes('"user"') && !line.includes('"assistant"')) continue
+			let r
+			try {
+				r = JSON.parse(line)
+			} catch {
+				continue
+			}
+			if (r.type !== 'user' && r.type !== 'assistant') continue
+			const t = Date.parse(r.timestamp)
+			if (!Number.isNaN(t)) return t
+		}
+		return null
+	} finally {
+		await fh.close()
+	}
+}
+
+/**
+ * The rail's sessions, the latest activity first. A session's time is its
+ * last `user` / `assistant` record : opening one only appends metadata
+ * (mode, cost-state, last-prompt) and moves the file's mtime, not this. No
+ * such record in the tail : the SDK's lastModified. A shipped example keeps
+ * the time it was delivered with (`delivered`, examples.mjs) until a real
+ * message is newer. `list` : the SDK's listSessions().
+ */
+export async function railSessions({ list, claudeDir, delivered = {} }) {
+	const times = await Promise.all(list.map(s => (claudeDir ? lastMessageTime(join(claudeDir, TRANSCRIPTS, `${s.sessionId}.jsonl`)) : null)))
+	const out = []
+	const message = {}
+	for (let i = 0; i < list.length; i++) {
+		const s = list[i]
+		const id = s.sessionId
+		const t = times[i]
+		message[id] = t ?? 0
+		out.push({ id, title: s.customTitle || s.summary || '', lastModified: Math.max(t ?? s.lastModified, Date.parse(delivered[`sessions/${id}`]) || 0) })
+	}
+	out.sort((a, b) => b.lastModified - a.lastModified || message[b.id] - message[a.id])
+	return out
+}
+
 const lstatOrNull = p => lstat(p).catch(e => (e.code === 'ENOENT' ? null : Promise.reject(e)))
 
 /**
- * `claudeDir` : Claude's home. `chat.forget(ids)` answers the id of the one
- * running a turn (refused) and resets the open one ; `projects.forget(ids)`
+ * `claudeDir` : Claude's home. `chat.forget(ids)` answers the ids of those
+ * running a turn (refused) and resets the idle ones shown ; `projects.forget(ids)`
  * takes them out of project.json.
  */
 export function createSessions({ claudeDir = process.env.CLAUDE_CONFIG_DIR, chat, projects, log = console.error } = {}) {
@@ -90,10 +151,10 @@ export function createSessions({ claudeDir = process.env.CLAUDE_CONFIG_DIR, chat
 				if (typeof p === 'string') refused.push({ id, reason: p })
 				else go.push(id)
 			}
-			// The chat lets go of these first : the one in a turn stays.
+			// The chat lets go of these first : those in a turn stay.
 			const running = chat.forget(go)
 			for (const id of go) {
-				if (id === running) {
+				if (running.includes(id)) {
 					refused.push({ id, reason: 'Claude répond dans cette session : attends la fin de la réponse ou arrête-la, puis recommence.' })
 					continue
 				}

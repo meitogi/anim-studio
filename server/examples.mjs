@@ -63,7 +63,7 @@ export function deliverExamples({ work, template, claude, log = console.log, now
 		}
 	}
 
-	// Projects' order of sessions : the first one shows on top of the rail (newest mtime).
+	// Projects' order of sessions : the first one shows on top of the rail (newest mtime and delivery time).
 	const projectsDir = join(template, 'examples', 'projects')
 	const shipped = {}
 	const rank = {}
@@ -89,6 +89,8 @@ export function deliverExamples({ work, template, claude, log = console.log, now
 			if (copied.length > was) {
 				const t = new Date(now - 1000 * (rank[id] ?? 999))
 				utimesSync(dest, t, t)
+				// The rail sorts by last message (sessions.mjs) : this time keeps the shipped order until one is sent.
+				delivered[`sessions/${id}`] = t.toISOString()
 			}
 		}
 	}

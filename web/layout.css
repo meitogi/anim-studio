@@ -38,6 +38,12 @@ button.link:hover, a.link:hover { color: var(--fg); background: none; }
 .session-list .session-open[aria-current="true"] { background: var(--user); }
 .session-list .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .session-list .when { color: var(--muted); font-size: 11px; }
+/* A session Claude works in : the working line's mark, verb and seconds ; one waiting for an answer : its own mark. */
+.session-list .session-live { display: flex; align-items: center; gap: .35rem; min-width: 0; font-size: 11px; }
+.session-list .session-live .working-mark { width: .6rem; height: .6rem; }
+.session-list .session-open[data-live] .when { display: none; }
+.session-list .session-wait { color: var(--warn); font-weight: 600; white-space: nowrap; }
+.session-list .session-wait::before { content: ""; display: inline-block; width: .45rem; height: .45rem; margin-right: .35rem; border-radius: 50%; background: currentColor; }
 .session-list .initial { display: none; }
 .session-list .empty { color: var(--muted); font-size: var(--fs-small); padding: .2rem .5rem; }
 

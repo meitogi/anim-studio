@@ -116,7 +116,11 @@ volume (`gateway-data`), which `down` keeps too.
 - **Chat** (left) : write, drop or attach files (images, CSV, PDF, video),
   type `@` to name a file or an animation. Claude's questions appear as
   buttons to click. Stop interrupts it. The sessions rail lists the past
-  sessions, grouped by **project** (a project has its own `CLAUDE.md`). The
+  sessions, grouped by **project** (a project has its own `CLAUDE.md`).
+  Claude keeps working in a session while you open another one : up to three
+  sessions work at once, each marked « en cours » in the rail. A restart of
+  the studio stops the sessions Claude was working in ; each keeps what it
+  had written, and none shows « en cours » afterwards. The
   context gauge and the usage chips show how full the session is and how much
   of your subscription's limits is used.
 - **Panel** (right) : tabs, like an editor — one per animation, folder, page
@@ -250,8 +254,9 @@ usage on claude.ai for consumption you do not recognise.
 
 ## Limits
 
-- **One chat session at a time.** Two browser tabs on the studio show the
-  same session ; a message from one appears in the other.
+- **Three sessions working at once, at most.** A message that would start a
+  fourth waits in the box until one of them ends. Two browser tabs on the
+  same session both show it ; a tab on another session sees nothing of it.
 - **Sandbox stubs are visible in Explorer.** The page hides the empty files
   the sandbox leaves at the top of `work\`, Windows Explorer does not. Leave
   them : they come back at each session.

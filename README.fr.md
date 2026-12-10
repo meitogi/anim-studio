@@ -122,7 +122,11 @@ volume Docker (`gateway-data`), que `down` conserve aussi.
   PDF, vidéo), tape `@` pour citer un fichier ou une animation. Les questions
   de Claude s'affichent en boutons à cliquer. Stop l'interrompt. La barre des
   sessions liste les sessions passées, rangées par **projet** (un projet a
-  son propre `CLAUDE.md`). La jauge de contexte et les pastilles d'usage
+  son propre `CLAUDE.md`). Claude continue de travailler dans une session
+  pendant que tu en ouvres une autre : jusqu'à trois sessions travaillent en
+  même temps, chacune marquée « en cours » dans la barre. Un redémarrage du
+  studio arrête les sessions où Claude travaillait ; chacune garde ce qui
+  était écrit, et aucune ne reste « en cours ». La jauge de contexte et les pastilles d'usage
   montrent le remplissage de la session et la part utilisée des limites de
   ton abonnement.
 - **Panneau** (à droite) : des onglets, comme dans un éditeur — un par
@@ -270,9 +274,10 @@ une consommation que tu ne reconnais pas est le signe d'une fuite.
 
 ## Limites
 
-- **Une seule session de chat à la fois.** Deux onglets du navigateur
-  ouverts sur le studio montrent la même session ; un message envoyé depuis
-  l'un apparaît dans l'autre.
+- **Trois sessions au travail en même temps, au plus.** Un message qui en
+  lancerait une quatrième attend dans la boîte que l'une d'elles ait fini.
+  Deux onglets sur la même session la montrent tous les deux ; un onglet sur
+  une autre session n'en voit rien.
 - **Les fichiers vides du bac à sable se voient dans l'Explorateur.** La page
   masque les fichiers vides que le bac à sable laisse en haut de `work\`,
   l'Explorateur Windows non. Laisse-les : ils reviennent à chaque session.
