@@ -8,6 +8,7 @@ Première version : tout ce que fait le studio.
 
 ### Installation
 - Une seule ligne PowerShell installe le studio ou le met à jour, puis ouvre la page ; `work\` et `claude\` restent tels quels.
+- Sur macOS et Linux, la même chose en une ligne de terminal (`install.sh`) ; le README donne aussi les étapes à la main, en mode avancé.
 - Deux images publiées (amd64 et arm64), téléchargées par l'installation.
 - La version s'affiche sous le titre ; un bouton signale une version plus récente (vérifiée par le navigateur sur GitHub).
 - Aide › « Lancer / mettre à jour » : la ligne d'installation en tête, puis ouvrir, arrêter, voir les journaux et Claude en console, chacune avec « Copier ».

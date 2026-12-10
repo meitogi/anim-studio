@@ -19,10 +19,15 @@ supprimables).
 
 ## Ce qu'il faut
 
-- **Windows 10 ou 11 avec Docker Desktop** installé et démarré (sa fenêtre
-  indique « Engine running »). Docker Desktop sur macOS ou Linux fait tourner
-  les mêmes images ; les commandes ci-dessous sont écrites pour PowerShell
-  sous Windows.
+- **Docker, installé et démarré** :
+  - Windows 10 ou 11 : Docker Desktop (sa fenêtre indique « Engine running ») ;
+  - macOS : Docker Desktop ;
+  - Linux : Docker Engine avec le plugin Compose (`docker compose version`
+    répond), utilisable sans `sudo` (ton utilisateur dans le groupe `docker`).
+
+  Un autre outil qui fournit les commandes `docker` et `docker compose`
+  (OrbStack ou Colima sur macOS, par exemple) peut marcher aussi, mais il n'a
+  pas été testé.
 - **Un abonnement Claude** (Pro ou Max) et **un token Claude Code**, créé une
   fois avec `claude setup-token` sur n'importe quel ordinateur où Claude Code
   est installé. Le token commence par `sk-ant-oat01-` et dure environ un an.
@@ -31,17 +36,47 @@ supprimables).
 
 ## Installer
 
-Dans PowerShell :
+Windows, dans PowerShell :
 
 ```powershell
 irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex
 ```
 
+macOS ou Linux, dans un terminal :
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash
+```
+
 Le script vérifie que Docker répond, crée le dossier `anim-studio` dans ton
-dossier personnel avec `work\` et `claude\` dedans, y télécharge
+dossier personnel avec `work` et `claude` dedans, y télécharge
 `compose.yaml` et `seccomp.json`, télécharge les deux images, les démarre et
 ouvre la page. La première fois prend quelques minutes (le temps de
 télécharger les images).
+
+Sous Linux, le studio écrit dans `work` et `claude` en tant qu'uid 1000. Si
+ton uid est un autre (`id -u`), le script le dit et donne la ligne `chown` à
+lancer.
+
+### Mode avancé : sans le script
+
+Docker déjà réglé à ta façon, ou tu préfères ne pas lancer de script : les
+mêmes étapes à la main (macOS ou Linux ; sous Windows, les mêmes fichiers
+dans `$HOME\anim-studio`) :
+
+```sh
+mkdir -p ~/anim-studio/work ~/anim-studio/claude
+cd ~/anim-studio
+curl -fsSL -o compose.yaml https://raw.githubusercontent.com/meitogi/anim-studio/main/compose.release.yaml
+curl -fsSL -o seccomp.json https://raw.githubusercontent.com/meitogi/anim-studio/main/seccomp.json
+docker compose pull
+docker compose up -d
+```
+
+Ouvre ensuite `http://127.0.0.1:26300`. Les deux fichiers restent l'un à côté
+de l'autre, avec `work` et `claude` : `compose.yaml` les nomme par chemin
+relatif. `ANIM_STUDIO_VERSION=0.1.0` devant `docker compose` fixe une version
+au lieu de la dernière.
 
 ## Premier lancement
 
@@ -70,6 +105,13 @@ La même ligne que pour installer :
 irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex
 ```
 
+```sh
+curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash
+```
+
+Sans le script : retélécharge `compose.yaml` et `seccomp.json` comme plus
+haut, puis `docker compose pull` et `docker compose up -d` dans le dossier.
+
 `work\` et `claude\` restent tels quels ; `compose.yaml` et `seccomp.json`
 sont remplacés, les images retéléchargées et les conteneurs recréés. La
 version s'affiche sous le nom, en haut à gauche ; quand une plus récente
@@ -89,7 +131,16 @@ page, Aide › « Lancer / mettre à jour », avec un bouton Copier) :
 | Voir les journaux | `docker compose -f "$HOME\anim-studio\compose.yaml" logs --tail 100` |
 | Claude en console, si la page ne marche plus (demande le token) | `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\anim-studio\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
 
-Les conteneurs redémarrent d'eux-mêmes avec Docker Desktop tant que tu ne les
+Sous macOS ou Linux, dans un terminal :
+
+| Quoi | Commande |
+|---|---|
+| Ouvrir la page | `open http://127.0.0.1:26300` (Linux : `xdg-open`) |
+| Arrêter | `docker compose -f ~/anim-studio/compose.yaml down` |
+| Voir les journaux | `docker compose -f ~/anim-studio/compose.yaml logs --tail 100` |
+| Claude en console, si la page ne marche plus (demande le token) | `printf 'Token : '; read -rs CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN; docker compose -f ~/anim-studio/compose.yaml exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
+
+Les conteneurs redémarrent d'eux-mêmes avec Docker tant que tu ne les
 arrêtes pas. `ANIM_STUDIO_PORTS=27000-27002` (défini avant la ligne
 d'installation) déplace les trois ports si 26300-26302 sont pris.
 

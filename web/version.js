@@ -27,6 +27,17 @@ export const COMMANDS = [
   { id: 'console', label: 'Claude en console, si la page ne marche plus (demande le token)', command: `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; ${COMPOSE} exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` },
 ]
 
+// macOS and Linux (install.sh) : the READMEs only, the panel shows Windows.
+export const INSTALL_SH_URL = `${RAW_URL}/install.sh`
+const UNIX_COMPOSE = 'docker compose -f ~/anim-studio/compose.yaml'
+export const UNIX_COMMANDS = [
+  { id: 'install', command: `curl -fsSL ${INSTALL_SH_URL} | bash` },
+  { id: 'open', command: `open http://127.0.0.1:${PAGE_PORT}` },
+  { id: 'stop', command: `${UNIX_COMPOSE} down` },
+  { id: 'logs', command: `${UNIX_COMPOSE} logs --tail 100` },
+  { id: 'console', command: `printf 'Token : '; read -rs CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN; ${UNIX_COMPOSE} exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` },
+]
+
 // ── versions ─────────────────────────────────────────────────────────────
 
 /** 'x.y.z' or 'vx.y.z' → [x, y, z] ; anything else (pre-releases included) → null. */

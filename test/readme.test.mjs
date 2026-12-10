@@ -1,4 +1,5 @@
-// The READMEs show the panel's PowerShell commands (web/version.js COMMANDS),
+// The READMEs show the panel's PowerShell commands (web/version.js COMMANDS)
+// and the macOS / Linux ones (UNIX_COMMANDS),
 // never a hand copy that drifts : each command appears verbatim, the install
 // line on a line of its own. And every relative link of the docs resolves.
 
@@ -7,7 +8,7 @@ import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { COMMANDS } from '../web/version.js'
+import { COMMANDS, UNIX_COMMANDS } from '../web/version.js'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const READMES = ['README.md', 'README.fr.md']
@@ -19,6 +20,15 @@ for (const name of READMES) {
   test(`${name} : the install / update line is COMMANDS' own, alone on its line`, () => {
     const install = COMMANDS.find(c => c.id === 'install').command
     assert.ok(lines.filter(l => l === install).length >= 2, `${name} needs the install line twice (install, update) : ${install}`)
+  })
+
+  test(`${name} : the macOS / Linux commands are UNIX_COMMANDS' text, verbatim`, () => {
+    const install = UNIX_COMMANDS.find(c => c.id === 'install').command
+    assert.ok(lines.filter(l => l === install).length >= 2, `${name} needs the install.sh line twice (install, update) : ${install}`)
+    for (const { id, command } of UNIX_COMMANDS) {
+      if (id === 'install') continue
+      assert.ok(text.includes(`\`${command}\``), `${name} lacks the macOS / Linux ${id} command : ${command}`)
+    }
   })
 
   test(`${name} : every other command is COMMANDS' text, verbatim`, () => {

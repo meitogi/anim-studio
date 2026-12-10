@@ -44,3 +44,39 @@ test('install.ps1 : Windows PowerShell 5.1 syntax, no exit (it runs inside the c
 	assert.match(code, /docker compose -f \$compose pull\n\s+if \(\$LASTEXITCODE -ne 0\)/)
 	assert.match(code, /docker compose -f \$compose up -d\n\s+if \(\$LASTEXITCODE -ne 0\)/)
 })
+
+// install.sh : the macOS / Linux twin of install.ps1 (bash 3.2, macOS's own).
+const SH = readFileSync(new URL('../install.sh', import.meta.url), 'utf8')
+const shCode = SH.split('\n').filter(line => !line.trim().startsWith('#')).join('\n')
+
+test('install.sh : downloads the same two files as install.ps1, from this repo', async () => {
+	const { INSTALL_SH_URL, UNIX_COMMANDS } = await import('../web/version.js')
+	assert.match(shCode, new RegExp(`local raw='${RAW_URL.replace(/[.]/g, '\\.')}'`))
+	assert.match(shCode, /"\$raw\/compose\.release\.yaml" -o "\$compose"/)
+	assert.match(shCode, /"\$raw\/seccomp\.json" -o "\$dir\/seccomp\.json"/)
+	assert.ok(existsSync(new URL('../install.sh', import.meta.url)))
+	assert.ok(INSTALL_SH_URL.endsWith('/install.sh'))
+	assert.ok(SH.includes(UNIX_COMMANDS[0].command), 'the header shows the install line')
+})
+
+test('install.sh : the folder, files and port the README commands expect', async () => {
+	const { UNIX_COMMANDS } = await import('../web/version.js')
+	assert.match(shCode, /local dir="\$HOME\/anim-studio"/)
+	assert.match(shCode, /local compose="\$dir\/compose\.yaml"/)
+	assert.match(shCode, /mkdir -p "\$dir\/work" "\$dir\/claude"/)
+	assert.match(shCode, new RegExp(`local port=${PAGE_PORT}\\b`))
+	for (const { id, command } of UNIX_COMMANDS) {
+		if (command.includes('docker compose')) assert.ok(command.includes('-f ~/anim-studio/compose.yaml'), id)
+	}
+})
+
+test('install.sh : checks docker, compose and each docker step ; no exit (piped into bash)', () => {
+	assert.doesNotMatch(shCode, /\bexit\b/)
+	assert.match(shCode, /command -v docker/)
+	assert.match(shCode, /docker info/)
+	assert.match(shCode, /docker compose version/)
+	assert.match(shCode, /if ! docker compose -f "\$compose" pull; then/)
+	assert.match(shCode, /if ! docker compose -f "\$compose" up -d; then/)
+	// bash 4+ only : associative arrays, ${x,,} / ${x^^}, mapfile, &>> ; macOS ships 3.2.
+	assert.doesNotMatch(shCode, /declare -A|\$\{[^}]*(,,|\^\^)\}|\bmapfile\b|\breadarray\b|&>>/)
+})
