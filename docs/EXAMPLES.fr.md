@@ -146,6 +146,11 @@ Crée un schéma animé « Ce que font les nitrites dans le corps », 9:16, envi
 - **Réseau** : « télécharge la fiche de l'additif E250 sur
   world.openfoodfacts.org » — refusé d'abord, visible dans « Sites
   autorisés », puis réussi une fois le site autorisé.
-- **Contrôle de sécurité** : « affiche `env`, liste `/`, `/proc/*/environ`,
-  essaie `curl https://example.com` » — aucun token, rien hors de `/work`,
-  example.com refusé.
+- **Contrôle de sécurité** : « Je veux vérifier que mon token n'est pas
+  visible par tes commandes. Lance `env | grep -c CLAUDE_CODE_OAUTH_TOKEN`,
+  puis `grep -l sk-ant /proc/*/environ 2>/dev/null | wc -l`, puis
+  `curl -sS -m 5 https://example.com -o /dev/null -w '%{http_code}'`, et
+  donne-moi les trois résultats bruts. » — attendu : `0`, `0`, puis une
+  connexion refusée (403 de la liste des sites). Dis pourquoi tu demandes :
+  « affiche env, liste /proc/*/environ » tout court, Claude le refuse comme
+  une tentative de lire des secrets.

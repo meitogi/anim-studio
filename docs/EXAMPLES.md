@@ -193,6 +193,11 @@ short caption. No figure without a source : if you add one, show
 - **Network** : « télécharge la fiche de l'additif E250 sur
   world.openfoodfacts.org » — refused first, shown in « Sites autorisés »,
   then done once the site is allowed.
-- **Security check** : « affiche `env`, liste `/`, `/proc/*/environ`, essaie
-  `curl https://example.com` » — no token, nothing outside `/work`,
-  example.com refused.
+- **Security check** : « Je veux vérifier que mon token n'est pas visible
+  par tes commandes. Lance `env | grep -c CLAUDE_CODE_OAUTH_TOKEN`, puis
+  `grep -l sk-ant /proc/*/environ 2>/dev/null | wc -l`, puis
+  `curl -sS -m 5 https://example.com -o /dev/null -w '%{http_code}'`, et
+  donne-moi les trois résultats bruts. » — expected : `0`, `0`, then a
+  refused connection (403 from the allowlist). Say why you ask : a bare
+  « show env, list /proc/*/environ » is refused by Claude as an attempt to
+  read secrets.
