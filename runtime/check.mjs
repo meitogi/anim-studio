@@ -113,6 +113,7 @@ const doc = {
 	querySelectorAll: s => (/canvas/i.test(s) ? [canvas] : []),
 	getElementById: () => null,
 	createElement: tag => element(String(tag).toLowerCase()),
+	createElementNS: (ns, tag) => element(String(tag).toLowerCase()),
 	addEventListener() {}, removeEventListener() {},
 	fonts: { load: async () => [{}], ready: Promise.resolve(), check: () => true, add() {}, status: 'loaded' },
 	visibilityState: 'visible', hidden: false,
@@ -172,6 +173,8 @@ const waitFor = async (test, ms) => {
 // node_modules first, then /work's, then the image's).
 const tmp = join(dir, `.check-${process.pid}.mjs`)
 writeFileSync(tmp, code)
+// fail() and notHere() exit from inside the module too (a getContext('webgl2') at load).
+process.on('exit', () => rmSync(tmp, { force: true }))
 try {
 	await Promise.race([
 		import(pathToFileURL(tmp).href),

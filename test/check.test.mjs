@@ -5,7 +5,7 @@
 
 import { test, after } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -53,4 +53,12 @@ test('check : a missing register() is said', async () => {
 	const r = await check('sans-register', recipe.replace(/register\(\{ params, build[^\n]*\n/, ''))
 	assert.equal(r.code, 1)
 	assert.match(r.out, /ne dit jamais qu'elle est prête/)
+})
+
+test('check : a WebGL animation whose library makes elements with createElementNS (three.js) is « not checkable », not a failure', async () => {
+	const html = recipe.replace('function build(v)', "document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas').getContext('webgl2')\nfunction build(v)")
+	const r = await check('webgl-ns', html)
+	assert.equal(r.code, 2, r.out)
+	assert.match(r.out, /^NON VÉRIFIABLE ICI : l'animation utilise webgl2/)
+	assert.deepEqual(readdirSync(join(root, 'animations', 'webgl-ns')), ['index.html'], 'no .check-*.mjs left in the folder')
 })
