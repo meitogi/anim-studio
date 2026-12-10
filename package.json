@@ -25,6 +25,7 @@
     "node-pty@1.1.0": true
   },
   "devDependencies": {
+    "gsap": "3.15.1",
     "jsdom": "31.0.1"
   }
 }

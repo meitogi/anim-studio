@@ -101,7 +101,10 @@ register({ params, build, duration, fps, width, height, background })
   setting, already checked against its definition) and returns it — a
   GSAP timeline created **paused** (or any object with `seek(t)` /
   `pause()` / `play()`, and `time()`, `paused()`, `kill()`, `duration()`
-  when it has them). The runtime plays it ; do not call `play()` yourself ;
+  when it has them). The runtime plays it ; do not call `play()` yourself.
+  `build` is a plain function, never `async` : an async `build` that returns
+  a GSAP timeline never hands it over (a GSAP timeline is a promise of its
+  own end). Waits (fonts, images) go once, before `register()` ;
 - `duration` : seconds, the export's length — leave it out when a setting
   changes it : the timeline's `duration()` is used ;
 - `fps` : 24, 25, 30 or 60 — 30 unless the video says otherwise ;
@@ -250,6 +253,13 @@ gallery reads it.
   to run Vite ; this checks that an animation builds (the config resolves
   `/anim-runtime.js` like the preview does) :
   `npx vite build animations/<name> --outDir /tmp/<name> --config /opt/anim-studio/runtime/vite.config.mjs --configLoader native`
+- **Before the « Animation prête » line, always run**
+  `node /opt/anim-studio/runtime/check.mjs animations/<name>` : it runs the
+  animation with the real runtime and libraries and says `OK` only when it
+  announces itself ready and can be placed at 0, 25, 50, 75 and 100 % of its
+  length. `ÉCHEC` : fix and run it again ; never write « Animation prête »
+  over an `ÉCHEC`. `NON VÉRIFIABLE ICI` (WebGL) : say so in your message and
+  ask the person to look at it in Aperçu.
 
 ## Credits
 

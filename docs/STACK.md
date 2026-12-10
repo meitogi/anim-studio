@@ -222,7 +222,7 @@ télécharger » downloads it from the browser instead and writes nothing in
 
 ### Runtimes
 
-- **Version** : versioned by their first line — `anim-runtime 4`
+- **Version** : versioned by their first line — `anim-runtime 5`
   ([`runtime/anim-runtime.js`](../runtime/anim-runtime.js)), `pages-runtime 3`
   ([`runtime/pages-runtime.js`](../runtime/pages-runtime.js)). Written for
   anim-studio, no dependency.

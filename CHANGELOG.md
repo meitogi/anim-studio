@@ -50,6 +50,7 @@ Première version : tout ce que fait le studio.
 - Un avertissement s'affiche si tu quittes la page pendant un export.
 
 ### Claude
+- Avant d'annoncer « Animation prête », Claude lance une vérification : l'animation démarre vraiment et se place sans erreur du début à la fin.
 - Pendant que Claude travaille, une ligne en bas du chat montre ce qu'il fait : un verbe qui change, le temps écoulé et l'outil en cours.
 - Claude répond en Markdown, en direct ; ses questions s'affichent en boutons à cliquer ; Stop l'interrompt.
 - On peut déposer ou joindre des fichiers dans le chat (images, CSV, PDF, vidéos).

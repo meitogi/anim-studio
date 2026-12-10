@@ -238,3 +238,20 @@ test('poster : the thumbnail\'s second, kept when declared, clamped to the durat
 	assert.equal(ctx.info.poster, 2)
 	assert.equal((await handleMessage({ type: 'anim:info' }, ctx)).poster, 2)
 })
+
+test('applyValues : a GSAP-like timeline (a thenable that resolves only at its end) is used as it is, not awaited', async () => {
+	// GSAP timelines have then() : `await tl` waits for the end of a paused timeline, i.e. forever.
+	const log = []
+	const tl = { then() {}, duration: () => 2, time: () => 0, paused: () => false, seek: t => log.push(['seek', t]), pause: () => log.push(['pause']), play: () => log.push(['play']), kill() {} }
+	const ctx = { options: { build: () => tl }, params: describeParams(DEFS), timeline: null, playing: true, t: 0 }
+	const done = await Promise.race([applyValues(ctx, {}).then(() => 'built'), new Promise(r => setTimeout(() => r('still waiting after 1 s'), 1000))])
+	assert.equal(done, 'built')
+	assert.equal(ctx.timeline, tl)
+	assert.equal(ctx.info.duration, 2)
+	assert.deepEqual(log, [['pause'], ['seek', 0], ['play']])
+	// An async build still works (it is awaited), as long as it returns a plain value.
+	const plain = { seek() {}, pause() {}, play() {}, duration: () => 3 }
+	ctx.options.build = async () => plain
+	await applyValues(ctx, {})
+	assert.equal(ctx.timeline, plain)
+})

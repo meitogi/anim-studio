@@ -94,9 +94,9 @@ button:disabled { opacity: .45; cursor: not-allowed; filter: none; }
 .msg.system { color: var(--muted); font-size: var(--fs-small); text-align: center; padding: .2rem; }
 .msg.error { color: var(--danger); font-size: var(--fs-ui); }
 .working { display: flex; align-items: center; gap: .5rem; color: var(--muted); font-size: var(--fs-small); padding: .3rem 0; min-width: 0; }
-.working-verb { color: var(--accent); font-weight: 600; }
-.working-time { font-variant-numeric: tabular-nums; }
-.working-detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; min-width: 0; }
+.working-verb { color: var(--accent); font-weight: 600; flex: none; white-space: nowrap; }
+.working-time { font-variant-numeric: tabular-nums; flex: none; white-space: nowrap; }
+.working-detail { flex: 1 1 auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, Consolas, monospace; min-width: 0; }
 .working-detail:not(:empty)::before { content: "· "; }
 .working-mark { width: .8rem; height: .8rem; flex: none; background: var(--accent); clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); animation: working-spin 1.6s ease-in-out infinite; }
 @keyframes working-spin { 0% { transform: rotate(0) scale(.8); } 50% { transform: rotate(90deg) scale(1.1); } 100% { transform: rotate(180deg) scale(.8); } }

@@ -1,4 +1,4 @@
-// anim-runtime 4
+// anim-runtime 5
 // The bridge between an animation and the anim-studio page. The number on the
 // first line is this file's version : anim-studio replaces /work/anim-runtime.js
 // when the copy in its image has a higher one. Do not edit this copy.
@@ -166,7 +166,10 @@ export async function applyValues(ctx, raw) {
 		if (typeof old.paused === 'function') playing = !old.paused()
 		if (typeof old.kill === 'function') old.kill()
 	}
-	const timeline = await ctx.options.build(values)
+	// A GSAP timeline is a thenable that resolves at its end : awaiting it would wait
+	// forever on a paused one. Only a real promise (an async build) is awaited.
+	let timeline = ctx.options.build(values)
+	if (timeline instanceof Promise) timeline = await timeline
 	const { duration } = ctx.options
 	ctx.info = describe({ ...ctx.options, duration: duration > 0 ? duration : typeof timeline.duration === 'function' ? timeline.duration() : undefined })
 	ctx.timeline = timeline
@@ -271,6 +274,8 @@ async function loadSaved() {
 
 let registered = null
 
+const SLOW_BUILD = 'build() n\'a pas rendu la main en 10 s : s\'il est async et renvoie une timeline GSAP, il attend la fin de la timeline. Rends build() synchrone et fais les attentes (polices, images) avant register().'
+
 export function register(options) {
 	if (registered) return
 	const canvas = document.querySelector('canvas')
@@ -310,11 +315,18 @@ export function register(options) {
 		event.source.postMessage(reply, event.origin, transfer)
 	})
 
+	// Only the animation's own numbers leave the frame unsolicited.
+	const announce = msg => window.parent !== window && window.parent.postMessage(msg, '*')
 	const start = async () => {
-		if (built) await ctx.rebuild(await loadSaved())
+		// An async build that returns a GSAP timeline waits for its end : say so instead of
+		// leaving the page « En attente de l'animation » with nothing in the console.
+		const slow = setTimeout(() => announce({ type: 'anim:error', message: SLOW_BUILD }), 10_000)
+		try {
+			if (built) await ctx.rebuild(await loadSaved())
+		} finally {
+			clearTimeout(slow)
+		}
 		const { timeline, info } = ctx
-		// Only the animation's own numbers leave the frame unsolicited.
-		const announce = msg => window.parent !== window && window.parent.postMessage(msg, '*')
 		if (new URLSearchParams(location.search).has('thumb')) {
 			timeline.pause()
 			timeline.seek(info.poster ?? info.duration * 0.4, false)
@@ -330,5 +342,8 @@ export function register(options) {
 			last = t
 		}, 100)
 	}
-	start().catch(e => console.error(`anim-runtime : ${e?.message || e}`))
+	start().catch(e => {
+		console.error(`anim-runtime : ${e?.message || e}`)
+		announce({ type: 'anim:error', message: String(e?.message || e) })
+	})
 }

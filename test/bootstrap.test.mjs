@@ -27,7 +27,7 @@ function fixture() {
 	write(template, 'examples/videos/nitrites/PLAN.md', 'sample plan')
 	write(template, 'toolkit/package.json', '{}')
 	write(template, 'animations/exemple/index.html', '<canvas>')
-	write(runtime, 'anim-runtime.js', '// anim-runtime 4')
+	write(runtime, 'anim-runtime.js', '// anim-runtime 5')
 	write(runtime, 'pages-runtime.js', '// pages-runtime 3')
 	write(toolkit, 'gsap/package.json', '{"version":"3.15.1"}')
 	write(toolkit, '@fontsource/inter/package.json', '{}')
@@ -137,7 +137,7 @@ test('an existing /work : a changed guide, a changed runtime, a package the pers
 	try {
 		oldWork(f)
 		write(f.work, 'CLAUDE.md', 'old guide + my line')
-		write(f.work, 'anim-runtime.js', '// anim-runtime 4\nmine')
+		write(f.work, 'anim-runtime.js', '// anim-runtime 5\nmine')
 		write(f.work, 'node_modules/their-lib/index.js', 'mine')
 		const r = f.run()
 		assert.deepEqual(r.moved.sort(), ['package-lock.json', 'pages-runtime.js'])

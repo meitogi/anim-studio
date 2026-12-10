@@ -152,6 +152,9 @@ those options with AskUserQuestion.
    element is in `params`, read from `values`, and its default is what the
    person asked for.
 4. `npx vite build animations/<name> --outDir /tmp/<name>` passes.
+   Then `node /opt/anim-studio/runtime/check.mjs animations/<name>` says
+   `OK` (the animation really starts and can be placed at five times) ;
+   on `ÉCHEC`, fix and run it again.
 5. `CREDITS.md` lists every asset and source ; « [À VÉRIFIER] » marks are
    listed in your reply.
 6. End your message with `Animation prête : [<titre>](/animations/<name>/)`
