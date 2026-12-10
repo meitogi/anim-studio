@@ -35,6 +35,64 @@ The recipes are in [recipes.md](recipes.md) — open the one you need.
 - Motion blur is rarely worth it ; a short overshoot (`back.out`) reads as
   energy, a long one as a cartoon.
 
+## Quality bar : what makes it look professional
+
+The person compares with what they see on YouTube and TV. « It works » is
+not the bar ; these are.
+
+**3D (three.js)**
+- Renderer : `antialias: true`, `preserveDrawingBuffer: true`,
+  `outputColorSpace = THREE.SRGBColorSpace`,
+  `toneMapping = THREE.ACESFilmicToneMapping` (exposure 0.9–1.2),
+  `setPixelRatio(1)` (the canvas has the video's size).
+- Light : an environment map for reflections (`RoomEnvironment` through
+  `PMREMGenerator`, or a credited Poly Haven HDRI) **plus** a key light
+  casting soft shadows (`PCFSoftShadowMap`, `shadow.mapSize` 2048,
+  `shadow.radius` 4–8) and a coloured rim light behind the subject. Ground
+  the object : a `ShadowMaterial` plane (opacity 0.2–0.35) so it does not
+  float, or contact shadows.
+- Materials : `MeshPhysicalMaterial` (roughness 0.2–0.5, `clearcoat` for
+  glossy, `transmission` for glass / liquid, `sheen` for fabric). Never
+  `MeshBasicMaterial` / flat colours for a hero object.
+- Depth and finish : `postprocessing` `EffectComposer` with SMAA, a subtle
+  bloom (intensity 0.3–0.6, threshold ≥ 0.8), depth of field focused on the
+  subject when there is a background, a light vignette, noise 0.02 against
+  banding. `composer.render()` in the timeline's `onUpdate`.
+- Camera : never fully still — a slow eased orbit, dolly or push-in (5–15°
+  or 5–10 % over the shot, `sine.inOut`) ; FOV 30–40 for objects (less
+  distortion) ; the subject on a third, headroom kept.
+- Background (when not transparent) : a soft gradient or studio backdrop,
+  `fog` for depth ; colour palette from the plan or 1 accent + neutrals.
+- Labels : `troika-three-text`, or project the 3D point to 2D and draw the
+  label on a second canvas layer ; leader lines, never text inside the mesh.
+- `check.mjs` cannot run WebGL : say in your message that the 3D was not
+  checked here and ask the person to look at it in Aperçu.
+
+**2D (canvas, d3, pixi)**
+- Layers : background, middle, foreground ; soft shadows (`shadowBlur`
+  10–30, 20–35 % black) give depth ; rounded corners consistent (one radius).
+- Type : one family, two weights, a size ratio near 1.6 between levels ;
+  numbers in tabular figures (`font-variant-numeric` or a mono for
+  counters) ; align to a grid (8 px at 1080p).
+- Colour : one accent and neutrals ; contrast ≥ 4.5:1 for text over its
+  background ; the person's series colour (memory) when they have one.
+- Motion : overlap and stagger, follow-through, and a little secondary
+  motion during holds (a slow drift, a breathing scale 1 → 1.02) so the
+  frame is never dead ; nothing appears without an entrance.
+- Data : d3 scales and nice ticks, the value written next to the mark, the
+  source line at the bottom (small, 60 % opacity).
+
+**Physics and particles** — every frame must stay a pure function of time
+(the export seeks frame by frame) :
+- simulate once inside `build` with a fixed step (1/120 s) for the whole
+  duration and store the states ; `onUpdate` draws the state at `t`
+  (interpolate between two stored steps). `matter-js` :
+  `Engine.update(engine, 1000 / 120)` in that loop, never `Runner`.
+- random : a seeded generator (mulberry32, or `simplex-noise` built from
+  one), never `Math.random()` while drawing ; the seed in `params`.
+- up to ~5 000 particles in canvas 2D ; beyond, three.js `Points` with a
+  soft sprite and additive blending.
+
 ## Settings (Réglages)
 
 Every animation declares its settings in `params` (CLAUDE.md lists the

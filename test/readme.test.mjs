@@ -47,6 +47,6 @@ test('relative links of the READMEs and docs/*.md resolve', () => {
 test('docs/EXAMPLES.md keeps the French prompts of EXAMPLES.fr.md, verbatim and in order', () => {
   const prompts = file => [...readFileSync(join(ROOT, 'docs', file), 'utf8').matchAll(/^```\n([\s\S]*?)\n```$/gm)].map(m => m[1])
   const fr = prompts('EXAMPLES.fr.md')
-  assert.equal(fr.length, 7)
+  assert.equal(fr.length, 15, 'prompt 0, the six examples, the eight of the showcase')
   assert.deepEqual(prompts('EXAMPLES.md'), fr)
 })
