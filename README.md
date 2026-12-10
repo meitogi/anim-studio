@@ -49,10 +49,15 @@ curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh
 ```
 
 The script checks that Docker answers, creates the folder `anim-studio` in
-your home folder with `work` and `claude` inside, downloads
+your home folder — always there, wherever you run the line from :
+`C:\Users\<you>\anim-studio` on Windows, `~/anim-studio` on macOS and Linux —
+with `work` (your animations, exports, pages, uploads) and `claude` (Claude's
+memory and sessions) inside, downloads
 `compose.yaml` and `seccomp.json` there, pulls the two images, starts them
 and opens the page. The first time takes a few minutes (the images are
-downloaded).
+downloaded). At the end it prints the folder and the command that opens it :
+`explorer "$HOME\anim-studio"` on Windows, `open ~/anim-studio` in the macOS
+Finder (Linux : `xdg-open ~/anim-studio`).
 
 On Linux, the studio writes in `work` and `claude` as uid 1000. If your uid
 is another one (`id -u`), the script says so and gives the `chown` line to
@@ -125,6 +130,7 @@ From any folder, in PowerShell (the same lines are in the page, Aide ›
 | What | Command |
 |---|---|
 | Open the page | `start http://127.0.0.1:24300` |
+| Open the studio's folder (work, claude) | `explorer "$HOME\anim-studio"` |
 | Stop | `docker compose -f "$HOME\anim-studio\compose.yaml" down` |
 | See the logs | `docker compose -f "$HOME\anim-studio\compose.yaml" logs --tail 100` |
 | Claude in a console, if the page no longer works (asks for the token) | `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\anim-studio\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
@@ -134,6 +140,7 @@ On macOS or Linux, in a terminal :
 | What | Command |
 |---|---|
 | Open the page | `open http://127.0.0.1:24300` (Linux : `xdg-open`) |
+| Open the studio's folder (work, claude) | `open ~/anim-studio` (Linux : `xdg-open`) |
 | Stop | `docker compose -f ~/anim-studio/compose.yaml down` |
 | See the logs | `docker compose -f ~/anim-studio/compose.yaml logs --tail 100` |
 | Claude in a console, if the page no longer works (asks for the token) | `printf 'Token : '; read -rs CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN; docker compose -f ~/anim-studio/compose.yaml exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |

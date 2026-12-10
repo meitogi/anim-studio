@@ -30,6 +30,7 @@ test('commands : the published install and update commands, word for word', () =
 	const expected = {
 		install: 'irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex',
 		open: 'start http://127.0.0.1:24300',
+		folder: 'explorer "$HOME\\anim-studio"',
 		stop: 'docker compose -f "$HOME\\anim-studio\\compose.yaml" down',
 		logs: 'docker compose -f "$HOME\\anim-studio\\compose.yaml" logs --tail 100',
 		console: '$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\\anim-studio\\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude',

@@ -142,7 +142,7 @@ test('aide : the header icon opens « Lancer / mettre à jour » ; « H » too ;
 	assert.equal(first.querySelector('code').textContent, 'irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex')
 	assert.equal(first.querySelector('button').textContent, 'Copier')
 	assert.equal(first.querySelector('p').textContent, 'Colle-la dans PowerShell : elle installe le studio ou le met à jour, puis ouvre la page — tes fichiers et la mémoire de Claude restent tels quels.')
-	assert.deepEqual([...p.$('help-launch').querySelectorAll('.launch-commands .launch-label')].map(l => l.textContent), ['Ouvrir la page', 'Arrêter', 'Voir les journaux', 'Claude en console, si la page ne marche plus (demande le token)'], 'then the other commands')
+	assert.deepEqual([...p.$('help-launch').querySelectorAll('.launch-commands .launch-label')].map(l => l.textContent), ['Ouvrir la page', 'Ouvrir le dossier du studio (work, claude)', 'Arrêter', 'Voir les journaux', 'Claude en console, si la page ne marche plus (demande le token)'], 'then the other commands')
 	let badge = 0
 	p.$('token-badge').addEventListener('click', () => badge++)
 	p.dialog.close = () => p.dialog.removeAttribute('open')
@@ -182,7 +182,7 @@ test('aide : on macOS / Linux, « Lancer / mettre à jour » shows install.sh an
 		assert.equal(first.querySelector('code').textContent, 'curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash', platform)
 		assert.match(first.querySelector('p').textContent, /^Colle-la dans un terminal : /)
 		const rows = [...p.$('help-launch').querySelectorAll('.launch-commands li')]
-		assert.deepEqual(rows.map(r => r.querySelector('.launch-label').textContent), ['Ouvrir la page', 'Arrêter', 'Voir les journaux', 'Claude en console, si la page ne marche plus (demande le token)'])
+		assert.deepEqual(rows.map(r => r.querySelector('.launch-label').textContent), ['Ouvrir la page', 'Ouvrir le dossier du studio (work, claude)', 'Arrêter', 'Voir les journaux', 'Claude en console, si la page ne marche plus (demande le token)'])
 		assert.deepEqual(rows.map(r => r.querySelector('code').textContent), UNIX_COMMANDS.slice(1).map(c => c.command))
 		assert.equal(p.$('help-launch').querySelector('.launch-note'), null, 'default port : no note')
 		assert.ok([...p.$('help-launch').querySelectorAll('p.muted')].some(m => m.textContent.includes('dans un terminal')))

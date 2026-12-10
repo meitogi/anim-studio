@@ -1,6 +1,6 @@
 {
   "name": "anim-studio",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Claude Code in an isolated container, driven from a local web page, to create 2D/3D animations that illustrate a video.",
   "author": "meitogi",

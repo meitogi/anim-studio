@@ -80,3 +80,15 @@ test('install.sh : checks docker, compose and each docker step ; no exit (piped 
 	// bash 4+ only : associative arrays, ${x,,} / ${x^^}, mapfile, &>> ; macOS ships 3.2.
 	assert.doesNotMatch(shCode, /declare -A|\$\{[^}]*(,,|\^\^)\}|\bmapfile\b|\breadarray\b|&>>/)
 })
+
+test('install.ps1 and install.sh : at the end, where the studio lives and the command that opens it', async () => {
+	const { UNIX_COMMANDS } = await import('../web/version.js')
+	const folder = COMMANDS.find(c => c.id === 'folder').command
+	assert.equal(folder, 'explorer "$HOME\\anim-studio"')
+	assert.match(code, /Write-Host "Dossier du studio : \$dir/)
+	assert.ok(code.includes("Write-Host '  explorer \"$HOME\\anim-studio\"'") || code.includes('explorer `"$dir`"'), 'install.ps1 prints the explorer line')
+	assert.equal(UNIX_COMMANDS.find(c => c.id === 'folder').command, 'open ~/anim-studio')
+	assert.match(shCode, /echo "Dossier du studio : \$dir/)
+	assert.match(shCode, /open \\"\$dir\\"|open ~\/anim-studio/)
+	assert.deepEqual(UNIX_COMMANDS.map(c => c.id), COMMANDS.map(c => c.id), 'same commands, same order')
+})

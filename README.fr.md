@@ -49,10 +49,15 @@ curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh
 ```
 
 Le script vérifie que Docker répond, crée le dossier `anim-studio` dans ton
-dossier personnel avec `work` et `claude` dedans, y télécharge
+dossier personnel — toujours là, d'où que tu lances la ligne :
+`C:\Users\<toi>\anim-studio` sous Windows, `~/anim-studio` sous macOS et
+Linux — avec `work` (tes animations, exports, pages, fichiers envoyés) et
+`claude` (la mémoire et les sessions de Claude) dedans, y télécharge
 `compose.yaml` et `seccomp.json`, télécharge les deux images, les démarre et
 ouvre la page. La première fois prend quelques minutes (le temps de
-télécharger les images).
+télécharger les images). À la fin, il affiche le dossier et la commande qui
+l'ouvre : `explorer "$HOME\anim-studio"` sous Windows, `open ~/anim-studio`
+dans le Finder de macOS (Linux : `xdg-open ~/anim-studio`).
 
 Sous Linux, le studio écrit dans `work` et `claude` en tant qu'uid 1000. Si
 ton uid est un autre (`id -u`), le script le dit et donne la ligne `chown` à
@@ -127,6 +132,7 @@ page, Aide › « Lancer / mettre à jour », avec un bouton Copier) :
 | Quoi | Commande |
 |---|---|
 | Ouvrir la page | `start http://127.0.0.1:24300` |
+| Ouvrir le dossier du studio (work, claude) | `explorer "$HOME\anim-studio"` |
 | Arrêter | `docker compose -f "$HOME\anim-studio\compose.yaml" down` |
 | Voir les journaux | `docker compose -f "$HOME\anim-studio\compose.yaml" logs --tail 100` |
 | Claude en console, si la page ne marche plus (demande le token) | `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\anim-studio\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |
@@ -136,6 +142,7 @@ Sous macOS ou Linux, dans un terminal :
 | Quoi | Commande |
 |---|---|
 | Ouvrir la page | `open http://127.0.0.1:24300` (Linux : `xdg-open`) |
+| Ouvrir le dossier du studio (work, claude) | `open ~/anim-studio` (Linux : `xdg-open`) |
 | Arrêter | `docker compose -f ~/anim-studio/compose.yaml down` |
 | Voir les journaux | `docker compose -f ~/anim-studio/compose.yaml logs --tail 100` |
 | Claude en console, si la page ne marche plus (demande le token) | `printf 'Token : '; read -rs CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN; docker compose -f ~/anim-studio/compose.yaml exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` |

@@ -59,6 +59,10 @@ install_anim_studio() {
 	while [ "$waited" -lt 60 ]; do
 		if curl -fs -o /dev/null --max-time 2 "$page"; then
 			echo "anim-studio tourne : $page"
+			echo "Dossier du studio : $dir (tes fichiers dans work/, la mémoire de Claude dans claude/)"
+			if [ "$(uname -s)" = Darwin ]; then echo "Pour l'ouvrir dans le Finder :"; echo '  open ~/anim-studio'
+			else echo "Pour l'ouvrir :"; echo '  xdg-open ~/anim-studio'
+			fi
 			if command -v open > /dev/null 2>&1; then open "$page"
 			elif command -v xdg-open > /dev/null 2>&1; then xdg-open "$page" > /dev/null 2>&1
 			fi

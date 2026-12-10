@@ -56,6 +56,9 @@ function Install-AnimStudio {
 		try {
 			Invoke-WebRequest -UseBasicParsing -Uri $page -TimeoutSec 2 | Out-Null
 			Write-Host "anim-studio tourne : $page" -ForegroundColor Green
+			Write-Host "Dossier du studio : $dir (tes fichiers dans work\, la mémoire de Claude dans claude\)"
+			Write-Host 'Pour l''ouvrir dans l''Explorateur :'
+			Write-Host '  explorer "$HOME\anim-studio"'
 			Start-Process $page
 			return
 		} catch {

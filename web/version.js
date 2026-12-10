@@ -22,6 +22,7 @@ const COMPOSE = `docker compose -f "${INSTALL_DIR}\\compose.yaml"`
 export const COMMANDS = [
   { id: 'install', label: 'Installer ou mettre à jour', command: `irm ${INSTALL_URL} | iex` },
   { id: 'open', label: 'Ouvrir la page', command: `start http://127.0.0.1:${PAGE_PORT}` },
+  { id: 'folder', label: 'Ouvrir le dossier du studio (work, claude)', command: `explorer "${INSTALL_DIR}"` },
   { id: 'stop', label: 'Arrêter', command: `${COMPOSE} down` },
   { id: 'logs', label: 'Voir les journaux', command: `${COMPOSE} logs --tail 100` },
   { id: 'console', label: 'Claude en console, si la page ne marche plus (demande le token)', command: `$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; ${COMPOSE} exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` },
@@ -33,6 +34,7 @@ const UNIX_COMPOSE = 'docker compose -f ~/anim-studio/compose.yaml'
 export const UNIX_COMMANDS = [
   { id: 'install', command: `curl -fsSL ${INSTALL_SH_URL} | bash` },
   { id: 'open', command: `open http://127.0.0.1:${PAGE_PORT}` },
+  { id: 'folder', command: 'open ~/anim-studio' },
   { id: 'stop', command: `${UNIX_COMPOSE} down` },
   { id: 'logs', command: `${UNIX_COMPOSE} logs --tail 100` },
   { id: 'console', command: `printf 'Token : '; read -rs CLAUDE_CODE_OAUTH_TOKEN; export CLAUDE_CODE_OAUTH_TOKEN; ${UNIX_COMPOSE} exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude` },

@@ -2,6 +2,10 @@
 
 Release notes are written in French, the language of the studio's users.
 
+## 0.1.2 — 2026-12-10
+
+- L'installation dit où est le studio (toujours `anim-studio` dans ton dossier personnel, avec `work` et `claude`) et donne la commande qui l'ouvre dans l'Explorateur ou le Finder ; la même commande est dans Aide › « Lancer / mettre à jour » et dans le README.
+
 ## 0.1.1 — 2026-12-10
 
 - Le studio s'ouvre maintenant sur `http://127.0.0.1:24300` (la page), 24301 (l'aperçu) et 24302 (Sites autorisés), au lieu de 26300-26302 : ces ports restent libres pour d'autres outils de développement. `ANIM_STUDIO_PORTS` les déplace toujours tous les trois.
