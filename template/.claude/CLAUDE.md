@@ -307,7 +307,9 @@ Recipes (fixed regions, fixed intervals) :
   "[0][1]overlay=x=100:y=80:enable='between(t,12,18)'" -c:a copy out.mp4`
   (decode the WebM with `-c:v libvpx-vp9` before `-i` to keep its alpha).
 - **Hide a logo** : `delogo=x=..:y=..:w=..:h=..:enable='between(t,a,b)'`,
-  or blur it : crop + `boxblur=20` + overlay back at the same place.
+  or blur it : crop + `boxblur=lr='min(20,min(w,h)/2-1)':cr='min(10,min(cw,ch)/2-1)'`
+  + overlay back at the same place (a plain `boxblur=20` fails on a crop
+  narrower than about 80 px).
 - **Replace a passage** : cut with `-ss`/`-to` (or `trim`/`atrim`), then
   `concat` the parts with the animation in between (same size, fps, pixel
   format, and a silent or original audio track).

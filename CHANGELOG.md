@@ -5,6 +5,7 @@ Release notes are written in French, the language of the studio's users.
 ## 0.1.4 — 2026-12-10
 
 - L'image du studio pèse environ 290 Mo de moins (1,73 Go → 1,44 Go une fois installée, environ 90 Mo de moins à télécharger) : ffmpeg vient d'une version 9.1 compacte (BtbN/FFmpeg-Builds) au lieu du paquet Debian, qui entraînait LLVM et Mesa, et les binaires du terminal pour macOS et Windows ne sont plus copiés. Les recettes vidéo de Claude (incrustation, flou, logo masqué, fond vert, montage, export H.264) marchent comme avant.
+- Le guide de Claude floute un logo même dans une petite zone : la recette « recadrer + flou + superposer » échouait sous environ 80 px de large ou de haut.
 
 ## 0.1.3 — 2026-12-10
 
