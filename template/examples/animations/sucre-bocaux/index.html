@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Sucres : cinq bocaux</title></head>
+<body>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import { gsap } from 'gsap'
+import Matter from 'matter-js'
+import Papa from 'papaparse'
+import { register } from '/anim-runtime.js'
+import '@fontsource/montserrat/500.css'
+import '@fontsource/montserrat/600.css'
+import '@fontsource/montserrat/700.css'
+import csvText from './assets/sucre-100g.csv.js'
+
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+const W = 1920, H = 1080
+const HZ = 120
+
+// ---- Données : le CSV, tel quel ----
+const rows = Papa.parse(csvText.trim(), { header: true, skipEmptyLines: true }).data
+const produits = rows.slice(0, 5).map(r => {
+  const txt = String(r.sucres_g_pour_100g).trim()
+  return { nom: r.produit.trim(), g: parseFloat(txt), dec: (txt.split('.')[1] || '').length }
+})
+const N = produits.length
+
+const params = {
+  titre:   { type: 'text', label: 'Titre', value: 'Sucres pour 100 g de produit', group: 'Texte' },
+  source:  { type: 'text', label: 'Ligne de source', value: 'Source : sucre-100g.csv', group: 'Texte' },
+  tailleTitre:  { type: 'range', label: 'Taille du titre (px)', value: 60, min: 48, max: 96, step: 2, group: 'Texte' },
+  tailleNom:    { type: 'range', label: 'Taille des noms (px)', value: 48, min: 40, max: 64, step: 2, group: 'Texte' },
+  tailleCompteur: { type: 'range', label: 'Taille des compteurs (px)', value: 72, min: 48, max: 100, step: 2, group: 'Texte' },
+  tailleSource: { type: 'range', label: 'Taille de la source (px)', value: 30, min: 24, max: 44, step: 2, group: 'Texte' },
+  ecartTitre: { type: 'range', label: 'Espace titre / compteurs (px)', value: 40, min: 10, max: 160, step: 5, group: 'Texte' },
+
+  gParMorceau: { type: 'number', label: 'Grammes de sucres par morceau (g)', value: 5, min: 1, max: 10, step: 0.5, group: 'Données' },
+
+  fondHaut:  { type: 'color', label: 'Fond (centre, lumière)', value: '#fbf3df', group: 'Couleurs' },
+  fondBord:  { type: 'color', label: 'Fond (bords)', value: '#eddcb9', group: 'Couleurs' },
+  table:     { type: 'color', label: 'Plan de table', value: '#e4cfa4', group: 'Couleurs' },
+  texte:     { type: 'color', label: 'Couleur du texte', value: '#4a3523', group: 'Couleurs' },
+  accent:    { type: 'color', label: 'Couleur des compteurs', value: '#b5521b', group: 'Couleurs' },
+  verre:     { type: 'color', label: 'Couleur du verre', value: '#a9d3d6', group: 'Couleurs' },
+  sucre:     { type: 'color', label: 'Couleur des morceaux', value: '#fffaf0', group: 'Couleurs' },
+
+  duree:   { type: 'number', label: "Durée totale (s)", value: 15, min: 8, max: 30, step: 1, group: 'Rythme' },
+  entree:  { type: 'range', label: "Temps d'entrée des bocaux (s)", value: 1.2, min: 0.4, max: 3, step: 0.1, group: 'Rythme' },
+  fin:     { type: 'range', label: 'Temps de pause final (s)', value: 1.8, min: 0.5, max: 4, step: 0.1, group: 'Rythme' },
+  intervalle: { type: 'range', label: 'Délai entre deux morceaux (s)', value: 0.35, min: 0.15, max: 0.8, step: 0.05, group: 'Rythme' },
+
+  gravite: { type: 'range', label: 'Gravité (px/s²)', value: 2600, min: 1200, max: 5000, step: 100, group: 'Physique' },
+  rebond:  { type: 'range', label: 'Rebond des morceaux', value: 0.3, min: 0, max: 0.7, step: 0.05, group: 'Physique' },
+  frottement: { type: 'range', label: 'Frottement', value: 0.5, min: 0.1, max: 1, step: 0.05, group: 'Physique' },
+  graine:  { type: 'number', label: 'Graine du hasard', value: 7, min: 1, max: 999, step: 1, group: 'Physique' },
+
+  tailleCube: { type: 'range', label: 'Taille des morceaux (px)', value: 92, min: 50, max: 110, step: 2, group: 'Éléments' },
+  largeurBocal: { type: 'range', label: 'Largeur des bocaux (px)', value: 272, min: 220, max: 330, step: 4, group: 'Éléments' },
+  hauteurBocal: { type: 'range', label: 'Hauteur des bocaux (px)', value: 330, min: 200, max: 400, step: 10, group: 'Éléments' },
+  afficherTitre: { type: 'boolean', label: 'Afficher le titre', value: true, group: 'Éléments' },
+  afficherSource: { type: 'boolean', label: 'Afficher la ligne de source', value: true, group: 'Éléments' },
+  ombres: { type: 'boolean', label: 'Ombres douces', value: true, group: 'Éléments' },
+  reflets: { type: 'boolean', label: 'Reflets sur le verre', value: true, group: 'Éléments' },
+}
+
+await Promise.all([
+  document.fonts.load('500 30px Montserrat'),
+  document.fonts.load('600 48px Montserrat'),
+  document.fonts.load('700 60px Montserrat'),
+])
+
+function mulberry32(a) {
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a)
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 }
+}
+const rr = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r) }
+const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})` }
+
+function build(v) {
+  const D = v.duree
+  const pitch = (W - 192) / N
+  const wall = 14
+  const floorY = 770                       // dessus du fond intérieur
+  const jarTop = floorY - v.hauteurBocal
+  const inner = v.largeurBocal - 2 * wall
+  const cx = i => 96 + pitch * (i + 0.5)
+
+  // ---- planning : un bocal après l'autre ----
+  const cubes = []                          // { jar, spawn }
+  const slot = (D - v.entree - v.fin) / N
+  const jarInfo = produits.map((p, i) => {
+    const n = Math.floor(p.g / v.gParMorceau + 0.5 + 1e-9)   // au plus proche, .5 vers le haut
+    const start = v.entree + i * slot
+    const gap = n > 1 ? Math.min(v.intervalle, (slot - 0.3) / (n - 1)) : 0
+    for (let k = 0; k < n; k++) cubes.push({ jar: i, spawn: start + 0.2 + k * gap })
+    return { n, start, firstLand: start + 0.2 + 0.6, lastLand: start + 0.2 + (n - 1) * gap + 0.8 }
+  })
+
+  // ---- physique : simulée une fois, enregistrée à 120 Hz ----
+  const rand = mulberry32(v.graine)
+  const engine = Matter.Engine.create({ gravity: { x: 0, y: v.gravite / 1000000 * 1000 / 1 } })
+  // gravity.y * 0.001 * dt² px/step² avec dt = 1000/120 ms  ->  px/s² = y * 0.001 * (1000/HZ)² * HZ²
+  engine.gravity.scale = 0.001
+  engine.gravity.y = v.gravite / 1000
+  const { Bodies, Composite, Body } = Matter
+  const statics = []
+  for (let i = 0; i < N; i++) {
+    const x = cx(i), opt = { isStatic: true, friction: v.frottement, restitution: 0.1 }
+    statics.push(Bodies.rectangle(x, floorY + 40, inner + 160, 80, opt))
+    const hh = floorY + 500, yc = (floorY + 80 - 500) / 2
+    statics.push(Bodies.rectangle(x - inner / 2 - 40, yc, 80, hh + 80, opt))
+    statics.push(Bodies.rectangle(x + inner / 2 + 40, yc, 80, hh + 80, opt))
+  }
+  Composite.add(engine.world, statics)
+  const order = cubes.map((c, k) => k).sort((a, b) => cubes[a].spawn - cubes[b].spawn)
+  const bodies = new Array(cubes.length)
+  for (const k of order) {
+    const c = cubes[k], room = (inner - v.tailleCube) / 2 - 8
+    c.x0 = cx(c.jar) + (rand() * 2 - 1) * room
+    c.a0 = (rand() - 0.5) * 1.0
+    c.w0 = (rand() - 0.5) * 0.06
+  }
+  const steps = Math.ceil(D * HZ) + 1
+  const nc = cubes.length
+  const rec = new Float32Array(steps * Math.max(nc, 1) * 3)
+  let nextSpawn = 0
+  for (let s = 0; s < steps; s++) {
+    const t = s / HZ
+    while (nextSpawn < order.length && cubes[order[nextSpawn]].spawn <= t) {
+      const k = order[nextSpawn++], c = cubes[k]
+      const b = Bodies.rectangle(c.x0, -v.tailleCube, v.tailleCube, v.tailleCube, {
+        restitution: v.rebond, friction: v.frottement, frictionStatic: 0.9, density: 0.002,
+        chamfer: { radius: 6 }, angle: c.a0, slop: 0.02,
+      })
+      Body.setAngularVelocity(b, c.w0)
+      Body.setVelocity(b, { x: 0, y: 4 })
+      bodies[k] = b
+      Composite.add(engine.world, b)
+    }
+    Matter.Engine.update(engine, 1000 / HZ)
+    for (let k = 0; k < nc; k++) {
+      const b = bodies[k], o = (s * nc + k) * 3
+      if (b) { rec[o] = b.position.x; rec[o + 1] = b.position.y; rec[o + 2] = b.angle }
+      else { rec[o] = cubes[k].x0; rec[o + 1] = -200; rec[o + 2] = 0 }
+    }
+  }
+  Composite.clear(engine.world, false); Matter.Engine.clear(engine)
+
+  // ---- état animé par GSAP ----
+  const st = { t: 0, enter: produits.map(() => 0), val: produits.map(() => 0), pop: produits.map(() => 0) }
+
+  function cubePose(k, t) {
+    const f = Math.min(Math.max(t * HZ, 0), steps - 1), i0 = Math.floor(f), i1 = Math.min(i0 + 1, steps - 1), a = f - i0
+    const o0 = (i0 * nc + k) * 3, o1 = (i1 * nc + k) * 3
+    return [rec[o0] + (rec[o1] - rec[o0]) * a, rec[o0 + 1] + (rec[o1 + 1] - rec[o0 + 1]) * a, rec[o0 + 2] + (rec[o1 + 2] - rec[o0 + 2]) * a]
+  }
+
+  function drawCube(x, y, ang) {
+    const s = v.tailleCube
+    g.save(); g.translate(x, y); g.rotate(ang)
+    if (v.ombres) { g.shadowColor = 'rgba(90,55,20,0.32)'; g.shadowBlur = 14; g.shadowOffsetY = 4 }
+    const gr = g.createLinearGradient(-s / 2, -s / 2, s / 2, s / 2)
+    gr.addColorStop(0, v.sucre); gr.addColorStop(1, '#e8d9bb')
+    g.fillStyle = gr; rr(-s / 2, -s / 2, s, s, 8); g.fill()
+    g.shadowColor = 'transparent'
+    g.strokeStyle = 'rgba(150,115,60,0.4)'; g.lineWidth = 2; g.stroke()
+    g.fillStyle = 'rgba(255,255,255,0.55)'; rr(-s / 2 + 6, -s / 2 + 6, s * 0.55, s * 0.18, 5); g.fill()
+    g.restore()
+  }
+
+  function jarPath(x, top, bottom, w) {
+    const r = 34
+    g.beginPath()
+    g.moveTo(x - w / 2, top); g.lineTo(x - w / 2, bottom - r)
+    g.quadraticCurveTo(x - w / 2, bottom, x - w / 2 + r, bottom)
+    g.lineTo(x + w / 2 - r, bottom)
+    g.quadraticCurveTo(x + w / 2, bottom, x + w / 2, bottom - r)
+    g.lineTo(x + w / 2, top)
+  }
+
+  function wrap(text, maxW) {
+    const words = text.split(' '), lines = []; let cur = ''
+    for (const w of words) {
+      const test = cur ? cur + ' ' + w : w
+      if (cur && g.measureText(test).width > maxW) { lines.push(cur); cur = w } else cur = test
+    }
+    lines.push(cur); return lines
+  }
+
+  function halo(text, x, y) {
+    g.lineJoin = 'round'; g.strokeStyle = hexA(v.fondHaut, 0.95); g.lineWidth = 12
+    g.strokeText(text, x, y); g.fillText(text, x, y)
+  }
+
+  function draw() {
+    const t = st.t
+    g.clearRect(0, 0, W, H)
+    // fond crème, lumière chaude venant d'en haut à gauche
+    const bg = g.createRadialGradient(W * 0.3, H * 0.12, 80, W * 0.5, H * 0.5, W * 0.8)
+    bg.addColorStop(0, v.fondHaut); bg.addColorStop(1, v.fondBord)
+    g.fillStyle = bg; g.fillRect(0, 0, W, H)
+    const tb = g.createLinearGradient(0, 710, 0, H)
+    tb.addColorStop(0, v.table); tb.addColorStop(1, hexA(v.table, 0.6))
+    g.fillStyle = tb; g.fillRect(0, 710, W, H - 710)
+    g.fillStyle = 'rgba(255,248,230,0.7)'; g.fillRect(0, 710, W, 3)
+
+    for (let i = 0; i < N; i++) {
+      const e = st.enter[i], x = cx(i), dy = (1 - e) * 50
+      g.save(); g.globalAlpha = e; g.translate(0, dy)
+      // ombre portée au sol (douce, décalée à droite : lumière en haut à gauche)
+      if (v.ombres) {
+        g.save(); g.translate(x + 40, floorY + 22); g.scale(1, 0.16)
+        const sh = g.createRadialGradient(0, 0, 10, 0, 0, v.largeurBocal * 0.75)
+        sh.addColorStop(0, 'rgba(80,50,20,0.38)'); sh.addColorStop(1, 'rgba(80,50,20,0)')
+        g.fillStyle = sh; g.beginPath(); g.arc(0, 0, v.largeurBocal * 0.75, 0, 7); g.fill(); g.restore()
+      }
+      const bottom = floorY + wall
+      // fond du verre
+      g.fillStyle = hexA(v.verre, 0.16)
+      g.beginPath(); jarPath(x, jarTop, bottom, v.largeurBocal); g.closePath(); g.fill()
+      // morceaux de ce bocal
+      g.restore()
+      g.save(); g.translate(0, dy)
+      for (let k = 0; k < nc; k++) {
+        if (cubes[k].jar !== i || t < cubes[k].spawn) continue
+        const [px, py, a] = cubePose(k, t)
+        drawCube(px, py, a)
+      }
+      g.restore()
+      // avant du verre
+      g.save(); g.globalAlpha = e; g.translate(0, dy)
+      g.fillStyle = hexA(v.verre, 0.12)
+      g.beginPath(); jarPath(x, jarTop, bottom, v.largeurBocal); g.closePath(); g.fill()
+      g.lineCap = 'round'; g.lineJoin = 'round'
+      g.strokeStyle = hexA(v.verre, 0.95); g.lineWidth = 8
+      jarPath(x, jarTop, bottom, v.largeurBocal); g.stroke()
+      g.strokeStyle = 'rgba(255,255,255,0.45)'; g.lineWidth = 2
+      jarPath(x, jarTop + 2, bottom - 10, v.largeurBocal - 22); g.stroke()
+      // bord supérieur
+      g.strokeStyle = hexA(v.verre, 0.95); g.lineWidth = 8
+      rr(x - v.largeurBocal / 2 - 8, jarTop - 14, v.largeurBocal + 16, 16, 8); g.stroke()
+      g.fillStyle = hexA(v.verre, 0.35); g.fill()
+      if (v.reflets) {
+        g.fillStyle = 'rgba(255,255,255,0.5)'
+        rr(x - v.largeurBocal / 2 + 20, jarTop + 24, 14, v.hauteurBocal - 90, 7); g.fill()
+        g.fillStyle = 'rgba(255,255,255,0.25)'
+        rr(x + v.largeurBocal / 2 - 34, jarTop + 60, 8, v.hauteurBocal - 150, 4); g.fill()
+      }
+      g.restore()
+    }
+
+    // textes au-dessus des morceaux
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+    if (v.afficherTitre) {
+      g.globalAlpha = Math.min(1, st.enter[0] * 1.2)
+      g.font = `700 ${v.tailleTitre}px Montserrat`; g.fillStyle = v.texte
+      halo(v.titre, W / 2, jarTop - 80 - v.tailleCompteur - v.ecartTitre); g.globalAlpha = 1
+    }
+    for (let i = 0; i < N; i++) {
+      const e = st.enter[i], x = cx(i), p = produits[i]
+      g.globalAlpha = e
+      // compteur
+      const sc = 1 + 0.12 * st.pop[i]
+      g.save(); g.translate(x, jarTop - 80); g.scale(sc, sc)
+      g.font = `700 ${v.tailleCompteur}px Montserrat`; g.fillStyle = v.accent
+      const val = st.val[i] >= 0.9999 ? p.g : p.g * st.val[i]
+      halo(`${val.toFixed(p.dec).replace('.', ',')} g`, 0, 0)
+      g.restore()
+      // nom
+      g.font = `600 ${v.tailleNom}px Montserrat`; g.fillStyle = v.texte
+      wrap(p.nom, pitch - 24).slice(0, 2).forEach((l, j) => g.fillText(l, x, 860 + (1 - e) * 20 + j * (v.tailleNom * 1.15)))
+      g.globalAlpha = 1
+    }
+    if (v.afficherSource) {
+      g.textAlign = 'left'; g.font = `500 ${v.tailleSource}px Montserrat`
+      g.fillStyle = hexA(v.texte, 0.65); g.fillText(v.source, 96, 1026)
+    }
+  }
+
+  const tl = gsap.timeline({ paused: true, onUpdate: draw })
+  tl.to(st, { t: D, duration: D, ease: 'none' }, 0)
+  produits.forEach((p, i) => {
+    tl.to(st.enter, { [i]: 1, duration: 0.7, ease: 'power3.out' }, 0.1 + i * Math.min(0.12, (v.entree - 0.7) / N || 0.05))
+    const J = jarInfo[i]
+    if (J.n > 0) {
+      tl.to(st.val, { [i]: 1, duration: Math.max(0.3, J.lastLand - J.firstLand), ease: 'power1.out' }, J.firstLand)
+      tl.to(st.pop, { [i]: 1, duration: 0.2, ease: 'back.out(1.7)' }, J.lastLand)
+      tl.to(st.pop, { [i]: 0, duration: 0.3, ease: 'power2.inOut' }, J.lastLand + 0.2)
+    }
+  })
+  draw()
+  return tl
+}
+
+register({ params, build, fps: 30, width: W, height: H, background: '#fbf3df', poster: 12 })
+</script>
+</body>
+</html>

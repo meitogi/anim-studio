@@ -180,6 +180,10 @@ short caption. No figure without a source : if you add one, show
 
 Eight ambitious prompts to see the range of what the studio can do : realistic 3D, product, human body, map, data, physics, particles, type. Each describes the look as you would to a motion designer : light, materials, camera, rhythm. The more the prompt says what it wants to see, the richer the result. Count several minutes of Claude's work per prompt.
 
+These examples are already in your studio : the project « Exemples » in the rail keeps the nine conversations that made them (readable without a token), and the Galerie their animations. Delete them whenever you like : they do not come back.
+
+V9 shows another way of working : several directions, a mix, then the final version, in one conversation.
+
 ### V1. The molecule, in studio light — 3D, 16:9, MP4
 
 ```
@@ -259,6 +263,28 @@ Crée un schéma animé de 15 s en 9:16, style planche d'anatomie moderne (trait
 *In short* : A modern anatomy-plate style (thin light lines on night blue) : a beating heart and an artery in cross-section ; a salt shaker, salt grains enter the blood, the artery tightens slightly and a stronger pressure wave crosses it on each beat ; labels with leader lines ; « Trop de sel : le cœur force davantage » ; no figure.
 
 - **Look at** : beats in sync with the wave, the fine line work, labels that overlap nothing.
+
+### V9. Three directions, a mix, the final version — a video opening, 16:9, MP4
+
+Three messages in the same session, sent one after the other, each after looking at the previous result in the Galerie.
+
+```
+Je prépare l'ouverture d'une vidéo YouTube sur les aliments ultra-transformés, titre « Ultra-transformé : ce qu'on mange vraiment ». Avant de choisir, propose-moi trois pistes vraiment différentes, chacune comme une animation séparée de 5 s en 16:9, avec ce même titre, toutes au niveau d'un générique pro :
+- piste typographique : titre en police grasse condensée sur fond sombre, lettres qui arrivent par blocs avec un rythme sec, un mot souligné qui change de couleur, léger grain de film ;
+- piste 3D : un paquet de biscuits générique (sans marque) en rendu studio — matière plastique brillante avec reflets, lumière principale et lumière de contour colorée, ombre douce au sol —, la caméra tourne lentement autour puis recule pour laisser la place au titre ;
+- piste illustrée 2D : style flat moderne aux couleurs chaudes, une assiette vue de dessus dont les aliments se transforment en logos d'additifs génériques, puis le titre s'inscrit au centre.
+Donne à chacune un nom court et dis-moi en une ligne son idée, pour que je puisse les comparer dans la Galerie.
+```
+
+```
+Les trois sont réussies. Fais une 4e piste qui les mélange, 6 s, 16:9 : le paquet 3D de « Packshot » à gauche, en héros, avec sa lumière ; le titre à droite dans la police condensée de « Choc typo », qui arrive par blocs sur le même rythme sec, « TRANSFORMÉ » en jaune souligné ; et les pastilles d'additifs de « Assiette » qui jaillissent du paquet et viennent se poser autour du titre. Fond sombre de « Choc typo » avec son grain. Nomme-la « Mélange ».
+```
+
+```
+C'est celle-là. Fais-en la version finale, dans une nouvelle animation « Ouverture — version finale » (garde les quatre pistes telles quelles) : 8 s ; le titre plus grand, à hauteur du paquet ; les pastilles ne se chevauchent jamais, ni en vol ni posées ; une lente poussée de caméra sur le paquet pendant toute la durée ; la dernière image tient 1,5 s pour la coupe au montage. Dans les Réglages : le titre, le sous-titre, la couleur d'accent et la durée.
+```
+
+- **Look at** : three really different directions in the Galerie, a mix that takes what is named from each, and the final version beside the four directions kept, with settings.
 
 ## More ideas
 

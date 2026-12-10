@@ -137,6 +137,14 @@ designer : lumière, matières, caméra, rythme. Plus le prompt dit ce qu'il
 veut voir, plus le résultat est riche. Compte plusieurs minutes de travail
 de Claude par prompt.
 
+Ces exemples sont déjà dans ton studio : le projet « Exemples » du rail
+garde les neuf conversations qui les ont faits (lisibles sans token), et la
+Galerie leurs animations. Supprime-les quand tu veux : ils ne reviennent
+pas.
+
+V9 montre une autre façon de travailler : plusieurs pistes, un mélange,
+puis la version finale, dans la même conversation.
+
 ### V1. La molécule, en rendu de studio — 3D, 16:9, MP4
 
 ```
@@ -213,6 +221,31 @@ Crée un schéma animé de 15 s en 9:16, style planche d'anatomie moderne (trait
 
 - **À regarder** : les battements synchronisés avec l'onde, la finesse du
   trait, des étiquettes qui ne chevauchent rien.
+
+### V9. Trois pistes, un mélange, la version finale — une ouverture de vidéo, 16:9, MP4
+
+Trois messages dans la même session, envoyés l'un après l'autre, chacun
+après avoir regardé le résultat du précédent dans la Galerie.
+
+```
+Je prépare l'ouverture d'une vidéo YouTube sur les aliments ultra-transformés, titre « Ultra-transformé : ce qu'on mange vraiment ». Avant de choisir, propose-moi trois pistes vraiment différentes, chacune comme une animation séparée de 5 s en 16:9, avec ce même titre, toutes au niveau d'un générique pro :
+- piste typographique : titre en police grasse condensée sur fond sombre, lettres qui arrivent par blocs avec un rythme sec, un mot souligné qui change de couleur, léger grain de film ;
+- piste 3D : un paquet de biscuits générique (sans marque) en rendu studio — matière plastique brillante avec reflets, lumière principale et lumière de contour colorée, ombre douce au sol —, la caméra tourne lentement autour puis recule pour laisser la place au titre ;
+- piste illustrée 2D : style flat moderne aux couleurs chaudes, une assiette vue de dessus dont les aliments se transforment en logos d'additifs génériques, puis le titre s'inscrit au centre.
+Donne à chacune un nom court et dis-moi en une ligne son idée, pour que je puisse les comparer dans la Galerie.
+```
+
+```
+Les trois sont réussies. Fais une 4e piste qui les mélange, 6 s, 16:9 : le paquet 3D de « Packshot » à gauche, en héros, avec sa lumière ; le titre à droite dans la police condensée de « Choc typo », qui arrive par blocs sur le même rythme sec, « TRANSFORMÉ » en jaune souligné ; et les pastilles d'additifs de « Assiette » qui jaillissent du paquet et viennent se poser autour du titre. Fond sombre de « Choc typo » avec son grain. Nomme-la « Mélange ».
+```
+
+```
+C'est celle-là. Fais-en la version finale, dans une nouvelle animation « Ouverture — version finale » (garde les quatre pistes telles quelles) : 8 s ; le titre plus grand, à hauteur du paquet ; les pastilles ne se chevauchent jamais, ni en vol ni posées ; une lente poussée de caméra sur le paquet pendant toute la durée ; la dernière image tient 1,5 s pour la coupe au montage. Dans les Réglages : le titre, le sous-titre, la couleur d'accent et la durée.
+```
+
+- **À regarder** : trois pistes vraiment différentes dans la Galerie, un
+  mélange qui reprend ce qui est nommé de chacune, et la version finale à
+  côté des quatre pistes gardées, réglable.
 
 ## D'autres idées
 

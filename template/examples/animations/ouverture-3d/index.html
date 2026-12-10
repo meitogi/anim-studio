@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Ouverture · Packshot</title></head>
+<body>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import { gsap } from 'gsap'
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { register } from '/anim-runtime.js'
+import '@fontsource/montserrat/600.css'
+import '@fontsource/montserrat/800.css'
+import '@fontsource/bebas-neue/400.css'
+
+const W = 1920, H = 1080
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+
+const params = {
+  titre1: { type: 'text', label: 'Titre (ligne 1)', value: 'Ultra-transformé :', group: 'Texte' },
+  titre2: { type: 'text', label: 'Titre (ligne 2)', value: "ce qu'on mange", group: 'Texte' },
+  titre3: { type: 'text', label: 'Mot en couleur (ligne 2, fin)', value: 'vraiment', group: 'Texte' },
+  tailleTitre: { type: 'range', label: 'Taille du titre (px)', value: 92, min: 56, max: 120, step: 2, group: 'Texte' },
+  etiquette1: { type: 'text', label: 'Nom sur le paquet', value: 'BISCUITS', group: 'Texte' },
+  etiquette2: { type: 'text', label: 'Sous-titre du paquet', value: 'au chocolat', group: 'Texte' },
+
+  couleurFond:    { type: 'color', label: 'Fond (haut)', value: '#14262e', group: 'Couleurs' },
+  couleurFond2:   { type: 'color', label: 'Fond (bas)', value: '#05080b', group: 'Couleurs' },
+  couleurTexte:   { type: 'color', label: 'Titre', value: '#f6f1e8', group: 'Couleurs' },
+  couleurContour: { type: 'color', label: 'Lumière de contour', value: '#ff7a3d', group: 'Couleurs' },
+  couleurPaquet:  { type: 'color', label: 'Paquet', value: '#c8372d', group: 'Couleurs' },
+  couleurCreme:   { type: 'color', label: 'Motifs du paquet', value: '#f5e4c3', group: 'Couleurs' },
+  couleurSol:     { type: 'color', label: 'Halo au sol', value: '#2a5864', group: 'Couleurs' },
+
+  duree:        { type: 'range', label: 'Durée totale (s)', value: 5, min: 3, max: 10, step: 0.5, group: 'Rythme' },
+  azDepart:     { type: 'range', label: 'Angle de départ de la caméra (°)', value: 125, min: 0, max: 270, step: 5, group: 'Rythme' },
+  azFin:        { type: 'range', label: "Angle d'arrivée de la caméra (°)", value: -8, min: -40, max: 40, step: 1, group: 'Rythme' },
+  courbeOrbite: { type: 'select', label: 'Courbe du tour', value: 'sine.out', group: 'Rythme',
+                  options: [{ value: 'sine.out', label: 'Douce, qui ralentit' }, { value: 'sine.inOut', label: 'Douce, aux deux bouts' }, { value: 'power2.out', label: 'Marquée' }, { value: 'none', label: 'Régulière' }] },
+  debutRecul:   { type: 'range', label: 'Début du recul (s)', value: 1.5, min: 0.5, max: 4, step: 0.1, group: 'Rythme' },
+  dureeRecul:   { type: 'range', label: 'Durée du recul (s)', value: 1.4, min: 0.6, max: 3, step: 0.1, group: 'Rythme' },
+  debutTitre:   { type: 'range', label: 'Arrivée du titre (s)', value: 2.1, min: 1, max: 4, step: 0.1, group: 'Rythme' },
+  rayonDepart:  { type: 'range', label: 'Distance de la caméra au départ', value: 8.2, min: 6, max: 14, step: 0.1, group: 'Caméra' },
+  rayonFin:     { type: 'range', label: 'Distance de la caméra après le recul', value: 10, min: 7, max: 16, step: 0.1, group: 'Caméra' },
+  decalage:     { type: 'range', label: 'Paquet poussé vers la gauche (% de la largeur)', value: 23, min: 0, max: 35, step: 1, group: 'Caméra' },
+
+  grain:    { type: 'range', label: 'Grain léger (%)', value: 5, min: 0, max: 20, step: 1, group: 'Finition' },
+  vignette: { type: 'range', label: 'Vignettage (%)', value: 50, min: 0, max: 90, step: 5, group: 'Finition' },
+  biscuits: { type: 'boolean', label: 'Biscuits posés au sol', value: true, group: 'Éléments' },
+  halo:     { type: 'boolean', label: 'Halo de couleur derrière le paquet', value: true, group: 'Éléments' },
+}
+
+await document.fonts.load('800 80px Montserrat')
+await document.fonts.load('600 80px Montserrat')
+await document.fonts.load('400 80px "Bebas Neue"')
+
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+
+// ---------- 3D : créé une fois ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(1)
+renderer.setSize(W, H, false)
+renderer.setClearColor(0x000000, 0)
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.0
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+
+const scene = new THREE.Scene()
+const pmrem = new THREE.PMREMGenerator(renderer)
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+scene.environmentIntensity = 0.6
+
+const camera = new THREE.PerspectiveCamera(32, W / H, 2, 60)
+
+// les lumières suivent à moitié la caméra : l'éclairage reste beau tout le tour
+const lightRig = new THREE.Group()
+const key = new THREE.DirectionalLight(0xfff1de, 3.2)
+key.position.set(4, 8, 6)
+key.castShadow = true
+key.shadow.mapSize.set(2048, 2048)
+key.shadow.radius = 7
+key.shadow.bias = -0.0005
+Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 25 })
+const rimA = new THREE.DirectionalLight(0xffffff, 4.2); rimA.position.set(-5, 4, -6)
+const rimB = new THREE.DirectionalLight(0xffffff, 2.6); rimB.position.set(6, 3, -5)
+const fill = new THREE.DirectionalLight(0xdfe9ff, 0.45); fill.position.set(-6, 2, 5)
+lightRig.add(key, rimA, rimB, fill)
+scene.add(lightRig)
+
+// sol : ombre douce + halo
+const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.45 }))
+shadowPlane.position.y = 0.002
+shadowPlane.receiveShadow = true
+scene.add(shadowPlane)
+const haloCanvas = document.createElement('canvas'); haloCanvas.width = haloCanvas.height = 256
+{
+  const c = haloCanvas.getContext('2d')
+  const gr = c.createRadialGradient(128, 128, 4, 128, 128, 128)
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.5, '#777'); gr.addColorStop(1, '#000')
+  c.fillStyle = gr; c.fillRect(0, 0, 256, 256)
+}
+const haloMat = new THREE.MeshBasicMaterial({ color: 0x2a5864, transparent: true, opacity: 0.6, alphaMap: new THREE.CanvasTexture(haloCanvas), depthWrite: false, toneMapped: false })
+const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(14, 14).rotateX(-Math.PI / 2), haloMat)
+floorGlow.position.y = 0.001
+scene.add(floorGlow)
+
+// ---------- le paquet (procédural, sans marque) ----------
+const PACK_L = 3.4, PACK_W = 0.98, PACK_T = 0.62
+
+function paintPack(v) {
+  const cw = 2048, ch = 1536
+  const rnd = mulberry32(11)
+  const map = document.createElement('canvas'); map.width = cw; map.height = ch
+  const bump = document.createElement('canvas'); bump.width = cw; bump.height = ch
+  const x = map.getContext('2d'), b = bump.getContext('2d')
+  x.fillStyle = v.couleurPaquet; x.fillRect(0, 0, cw, ch)
+  b.fillStyle = '#808080'; b.fillRect(0, 0, cw, ch)
+
+  // face avant (centre : 512 px)
+  const cx = 512
+  x.save()
+  x.fillStyle = 'rgba(0,0,0,0.12)'
+  for (let k = -6; k <= 6; k++) { x.beginPath(); x.moveTo(cx + k * 130 - 30, 0); x.lineTo(cx + k * 130 + 30, 0); x.lineTo(cx + k * 130 + 230, ch); x.lineTo(cx + k * 130 + 170, ch); x.fill() }
+  x.restore()
+  x.fillStyle = v.couleurCreme
+  x.font = '400 200px "Bebas Neue"'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'
+  x.fillText(v.etiquette1, cx, ch * 0.27)
+  x.fillStyle = '#ffd23f'; x.font = '800 74px Montserrat'
+  x.fillText(v.etiquette2, cx, ch * 0.27 + 92)
+  // biscuit illustré
+  const by = ch * 0.58
+  x.fillStyle = v.couleurCreme; x.beginPath(); x.arc(cx, by, 262, 0, Math.PI * 2); x.fill()
+  x.fillStyle = '#b9772f'; x.beginPath(); x.arc(cx, by, 228, 0, Math.PI * 2); x.fill()
+  x.fillStyle = '#d29345'; x.beginPath(); x.arc(cx - 10, by - 10, 205, 0, Math.PI * 2); x.fill()
+  x.fillStyle = '#4a2a1a'
+  for (let i = 0; i < 11; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 175; x.beginPath(); x.ellipse(cx + Math.cos(a) * r, by + Math.sin(a) * r, 22 + rnd() * 12, 16 + rnd() * 8, rnd() * 3, 0, 6.28); x.fill() }
+  // vague en bas
+  x.fillStyle = v.couleurCreme; x.beginPath(); x.moveTo(cx - 520, ch * 0.88)
+  for (let i = 0; i <= 40; i++) x.lineTo(cx - 520 + i * 26, ch * 0.88 + Math.sin(i * 0.7) * 22)
+  x.lineTo(cx + 520, ch); x.lineTo(cx - 520, ch); x.fill()
+
+  // dos (centre : 1536 px), blocs gris génériques
+  const bx = 1536
+  x.fillStyle = v.couleurCreme; x.fillRect(bx - 380, ch * 0.2, 760, ch * 0.5)
+  x.fillStyle = 'rgba(40,30,30,0.55)'
+  for (let i = 0; i < 12; i++) x.fillRect(bx - 330, ch * 0.24 + i * 52, 660 - (i % 3) * 120, 22)
+  x.fillStyle = '#fff'; x.fillRect(bx - 150, ch * 0.76, 300, 200)
+  x.fillStyle = '#111'
+  for (let i = 0; i < 40; i++) x.fillRect(bx - 130 + i * 6.5, ch * 0.76 + 14, 2 + (i * 7 % 4), 170)
+  // couture centrale du dos
+  x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(bx - 22, 0, 44, ch)
+  b.fillStyle = '#c8c8c8'; b.fillRect(bx - 22, 0, 44, ch)
+
+  // soudures : stries serrées en haut et en bas
+  const fin = ch * 0.05
+  for (const y0 of [0, ch - fin]) {
+    x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(0, y0, cw, fin)
+    for (let y = y0; y < y0 + fin; y += 9) { b.fillStyle = '#e6e6e6'; b.fillRect(0, y, cw, 4); b.fillStyle = '#4a4a4a'; b.fillRect(0, y + 4, cw, 3) }
+  }
+  // petits plis qui partent des soudures
+  b.lineWidth = 3
+  for (let i = 0; i < 160; i++) {
+    const top = rnd() > 0.5, px = rnd() * cw, len = 50 + rnd() * 120
+    const y0 = top ? fin : ch - fin, dir = top ? 1 : -1
+    b.strokeStyle = rnd() > 0.5 ? 'rgba(235,235,235,0.35)' : 'rgba(40,40,40,0.35)'
+    b.beginPath(); b.moveTo(px, y0); b.lineTo(px + (rnd() - 0.5) * 50, y0 + dir * len); b.stroke()
+  }
+  const mt = new THREE.CanvasTexture(map); mt.colorSpace = THREE.SRGBColorSpace; mt.anisotropy = 8
+  const bt = new THREE.CanvasTexture(bump)
+  return { mt, bt }
+}
+
+function packGeometry() {
+  const geo = new THREE.PlaneGeometry(1, 1, 160, 200)
+  const pos = geo.attributes.position, uv = geo.attributes.uv
+  for (let i = 0; i < pos.count; i++) {
+    const ux = uv.getX(i), uy = uv.getY(i)
+    const th = Math.PI / 2 - (ux - 0.25) * Math.PI * 2
+    const u = uy * 2 - 1, au = Math.abs(u)
+    const body = 1 - smooth(0.80, 0.94, au)
+    const T = 0.012 + PACK_T * (1 - 0.22 * u * u) * body
+    const Wd = PACK_W * (1 - 0.06 * u * u)
+    const c = Math.cos(th), sn = Math.sin(th)
+    const x = Wd * c
+    const zone = smooth(0.55, 0.80, au) * (1 - smooth(0.90, 0.97, au))
+    const z = T * Math.sign(sn) * Math.pow(Math.abs(sn), 0.88) + Math.sign(sn) * 0.032 * Math.sin(x * 15) * zone
+    pos.setXYZ(i, x, (u + 1) / 2 * PACK_L, z)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
+// biscuit au sol
+function cookieTexture(rnd) {
+  const c = document.createElement('canvas'); c.width = c.height = 512
+  const x = c.getContext('2d')
+  x.fillStyle = '#b87a38'; x.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 1800; i++) { x.fillStyle = `rgba(${90 + rnd() * 70},${50 + rnd() * 40},20,${0.12 + rnd() * 0.15})`; x.beginPath(); x.arc(rnd() * 512, rnd() * 512, 2 + rnd() * 6, 0, 6.28); x.fill() }
+  x.fillStyle = '#3b2216'
+  for (let i = 0; i < 16; i++) { x.beginPath(); x.ellipse(70 + rnd() * 372, 70 + rnd() * 372, 24 + rnd() * 14, 18 + rnd() * 10, rnd() * 3, 0, 6.28); x.fill() }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+function cookieGeometry() {
+  const pts = [[0, 0.11], [0.46, 0.11], [0.54, 0.08], [0.56, 0.04], [0.5, 0.0], [0, 0]].map(([r, y]) => new THREE.Vector2(r, y))
+  const geo = new THREE.LatheGeometry(pts, 48)
+  const p = geo.attributes.position, uv = geo.attributes.uv
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.15 + 0.5, p.getZ(i) / 1.15 + 0.5)
+  return geo
+}
+
+let subject = null
+function disposeSubject() {
+  if (!subject) return
+  scene.remove(subject.group)
+  subject.group.traverse(o => { if (o.geometry) o.geometry.dispose() })
+  subject.mats.forEach(m => { ['map', 'bumpMap'].forEach(k => m[k] && m[k].dispose()); m.dispose() })
+  subject = null
+}
+function makeSubject(v) {
+  disposeSubject()
+  const group = new THREE.Group(), mats = []
+  const { mt, bt } = paintPack(v)
+  const packMat = new THREE.MeshPhysicalMaterial({ map: mt, bumpMap: bt, bumpScale: 1.6, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.3 })
+  mats.push(packMat)
+  const pack = new THREE.Mesh(packGeometry(), packMat)
+  pack.castShadow = true; pack.receiveShadow = true
+  pack.rotation.y = 0
+  group.add(pack)
+  if (v.biscuits) {
+    const rnd = mulberry32(5)
+    const cm = new THREE.MeshPhysicalMaterial({ map: cookieTexture(rnd), roughness: 0.75, metalness: 0, bumpScale: 1 })
+    mats.push(cm)
+    const geo = cookieGeometry()
+    const spots = [[1.55, 0.25, 0.3], [1.9, -0.55, -0.7], [-1.6, 0.7, 1.2], [0.55, 1.25, -0.4]]
+    spots.forEach(([px, pz, ry], i) => {
+      const m = new THREE.Mesh(geo, cm)
+      m.position.set(px, 0.0, pz + (i === 3 ? 0.4 : 0)); m.rotation.y = ry; m.scale.setScalar(i === 3 ? 0.85 : 1)
+      if (i === 3) { m.rotation.z = 0.12; m.position.y = 0.08 }
+      m.castShadow = true; m.receiveShadow = true
+      group.add(m)
+    })
+  }
+  scene.add(group)
+  subject = { group, mats }
+}
+
+function build(v) {
+  makeSubject(v)
+  const rim = new THREE.Color(v.couleurContour)
+  rimA.color.copy(rim); rimB.color.copy(rim)
+  haloMat.color.set(v.couleurSol)
+  floorGlow.visible = v.halo
+  const s = { az: v.azDepart, r: v.rayonDepart, cy: 1.9, shift: 0, black: 1, bar: 0, l1: 0, l2: 0 }
+  const tl = gsap.timeline({ paused: true, onUpdate: draw })
+  tl.fromTo(s, { az: v.azDepart }, { az: v.azFin, duration: v.duree, ease: v.courbeOrbite }, 0)
+  tl.fromTo(s, { r: v.rayonDepart }, { r: v.rayonFin, duration: v.dureeRecul, ease: 'power2.inOut' }, v.debutRecul)
+  tl.fromTo(s, { cy: 1.9 }, { cy: 2.7, duration: v.dureeRecul, ease: 'power2.inOut' }, v.debutRecul)
+  tl.fromTo(s, { shift: 0 }, { shift: 1, duration: v.dureeRecul, ease: 'power2.inOut' }, v.debutRecul)
+  tl.fromTo(s, { black: 1 }, { black: 0, duration: 0.6, ease: 'power1.out' }, 0)
+  tl.to(s, { bar: 1, duration: 0.5, ease: 'power3.out' }, v.debutTitre - 0.1)
+  tl.to(s, { l1: 1, duration: 0.7, ease: 'expo.out' }, v.debutTitre)
+  tl.to(s, { l2: 1, duration: 0.7, ease: 'expo.out' }, v.debutTitre + 0.2)
+  tl.to({}, { duration: v.duree }, 0)
+
+  // titre : mise en page une fois par build
+  function fit(txt, weight, size, maxW) {
+    g.font = `${weight} ${size}px Montserrat`
+    const w = g.measureText(txt).width
+    return w > maxW ? size * maxW / w : size
+  }
+  const left = W * 0.47, maxW = W - 96 - left
+  const s1 = fit(v.titre1, 800, v.tailleTitre, maxW)
+  const s2 = Math.min(s1 * 0.64, fit(v.titre2 + ' ' + v.titre3, 600, s1 * 0.64, maxW))
+
+  function maskedLine(txt, weight, size, y, p, color, x, extra) {
+    g.font = `${weight} ${size}px Montserrat`
+    const w = g.measureText(txt).width
+    g.save()
+    g.beginPath(); g.rect(x - 8, y - size * 1.0, w + (extra || 0) + 16, size * 1.35); g.clip()
+    g.globalAlpha = Math.min(1, p * 2.5)
+    g.translate(0, (1 - p) * size * 1.1)
+    g.fillStyle = color
+    g.fillText(txt, x, y)
+    g.restore()
+    return w
+  }
+
+  function draw() {
+    const t = tl.time()
+    // 3D
+    const az = THREE.MathUtils.degToRad(s.az)
+    camera.position.set(Math.sin(az) * s.r, s.cy, Math.cos(az) * s.r)
+    camera.lookAt(0, 1.55, 0)
+    if (s.shift > 0.0001) camera.setViewOffset(W, H, s.shift * v.decalage / 100 * W, 0, W, H); else camera.clearViewOffset()
+    lightRig.rotation.y = az * 0.55
+    renderer.render(scene, camera)
+
+    // fond studio
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1
+    const bg = g.createLinearGradient(0, 0, 0, H)
+    bg.addColorStop(0, v.couleurFond); bg.addColorStop(1, v.couleurFond2)
+    g.fillStyle = bg; g.fillRect(0, 0, W, H)
+    const px = W * (0.5 - v.decalage / 100 * s.shift)
+    if (v.halo) {
+      const hg = g.createRadialGradient(px, H * 0.46, 10, px, H * 0.46, H * 0.75)
+      hg.addColorStop(0, v.couleurContour + '38'); hg.addColorStop(1, v.couleurContour + '00')
+      g.fillStyle = hg; g.fillRect(0, 0, W, H)
+    }
+    g.drawImage(renderer.domElement, 0, 0, W, H)
+
+    // titre
+    if (s.l1 > 0.001) {
+      g.textBaseline = 'alphabetic'; g.textAlign = 'left'
+      const y1 = H * 0.5 - s1 * 0.05, y2 = y1 + s2 * 1.5
+      g.globalAlpha = 1
+      g.fillStyle = v.couleurContour
+      g.fillRect(left, y1 - s1 * 1.05, 96 * s.bar, 8)
+      maskedLine(v.titre1, 800, s1, y1, s.l1, v.couleurTexte, left)
+      g.font = `600 ${s2}px Montserrat`
+      const wa = g.measureText(v.titre2 + ' ').width
+      maskedLine(v.titre2 + ' ', 600, s2, y2, s.l2, v.couleurTexte, left, 0)
+      maskedLine(v.titre3, 800, s2, y2, s.l2, v.couleurContour, left + wa)
+    }
+
+    // finitions
+    if (v.vignette > 0) {
+      const vg = g.createRadialGradient(W / 2, H / 2, H * 0.4, W / 2, H / 2, W * 0.7)
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, `rgba(0,0,0,${v.vignette / 100})`)
+      g.fillStyle = vg; g.fillRect(0, 0, W, H)
+    }
+    if (v.grain > 0) {
+      g.globalAlpha = v.grain / 100
+      g.drawImage(grainTiles[Math.floor(t * 24) % grainTiles.length], 0, 0, W, H)
+      g.globalAlpha = 1
+    }
+    if (s.black > 0.001) { g.globalAlpha = s.black; g.fillStyle = v.couleurFond2; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
+  }
+  draw()
+  return tl
+}
+
+// grain : plaques de bruit calculées une fois (1/4 de la taille, étirées)
+const grainTiles = []
+{
+  const rnd = mulberry32(99)
+  for (let k = 0; k < 4; k++) {
+    const c = document.createElement('canvas'); c.width = 480; c.height = 270
+    const x = c.getContext('2d'), img = x.createImageData(480, 270)
+    for (let i = 0; i < 480 * 270; i++) { const l = rnd() > 0.5 ? 255 : 0; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = l; img.data[i * 4 + 3] = Math.pow(rnd(), 3) * 255 }
+    x.putImageData(img, 0, 0); grainTiles.push(c)
+  }
+}
+
+register({ params, build, fps: 30, width: W, height: H, background: '#05080b', poster: 3.4 })
+</script>
+</body>
+</html>

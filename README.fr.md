@@ -13,6 +13,9 @@ abonnement Claude et ton propre token.
 ![Le studio : le chat à gauche, une animation qui joue dans l'Aperçu à droite](docs/images/studio.png)
 
 Des prompts à essayer en premier : [docs/EXAMPLES.fr.md](docs/EXAMPLES.fr.md).
+Un studio neuf contient déjà neuf animations d'exemple et les conversations
+qui les ont faites, dans le projet « Exemples » (lisibles sans token,
+supprimables).
 
 ## Ce qu'il faut
 

@@ -8,7 +8,7 @@
 
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { cpSync, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, openSync, readSync, closeSync } from 'node:fs'
+import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, openSync, readSync, closeSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pipeline } from 'node:stream/promises'
@@ -22,14 +22,6 @@ const EXPORT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.(mp4|webm)$/
 const EXPORT_TYPES = { mp4: 'video/mp4', webm: 'video/webm' }
 const EXPORT_LIMIT = 8 * 1024 ** 3
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v)$/i
-
-// ── /work bootstrap ─────────────────────────────────────────────────────
-
-/** Copies the sample animation when absent (`root` holds template/). */
-export function bootstrapGallery(work, root) {
-	const sample = join(work, 'animations', 'exemple')
-	if (!existsSync(sample)) cpSync(join(root, 'template', 'animations', 'exemple'), sample, { recursive: true })
-}
 
 // ── preview origin ──────────────────────────────────────────────────────
 

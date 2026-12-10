@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Rafale d'ingrédients</title></head>
+<body style="margin:0;background:#000">
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import { gsap } from 'gsap'
+import { register } from '/anim-runtime.js'
+import '@fontsource/bebas-neue/400.css'
+
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+const DUR = 8
+
+const mots = [
+  ['sirop de glucose-fructose', 0], ['amidon modifié', 0], ['E250', 1], ['E452', 1],
+  ['arômes', 0], ['huile de palme', 0], ['dextrose', 0], ['E621', 1],
+]
+const params = {}
+mots.forEach(([t, c], i) => {
+  params['mot' + i] = { type: 'text', label: `Mot ${i + 1}`, value: t, group: 'Texte' }
+  params['col' + i] = { type: 'select', label: `Colonne du mot ${i + 1}`, value: String(c), group: 'Texte',
+    options: [{ value: '0', label: 'Ingrédients' }, { value: '1', label: 'Additifs' }] }
+})
+Object.assign(params, {
+  titreG: { type: 'text', label: 'Titre colonne gauche', value: 'Ingrédients', group: 'Texte' },
+  titreD: { type: 'text', label: 'Titre colonne droite', value: 'Additifs', group: 'Texte' },
+  fond: { type: 'color', label: 'Fond', value: '#000000', group: 'Couleurs' },
+  blanc: { type: 'color', label: 'Couleur des ingrédients', value: '#ffffff', group: 'Couleurs' },
+  orange: { type: 'color', label: 'Couleur des additifs', value: '#ff8a1f', group: 'Couleurs' },
+  trait: { type: 'color', label: 'Couleur du trait', value: '#6b6b6b', group: 'Couleurs' },
+  pas: { type: 'range', label: 'Délai entre deux mots (s)', value: 0.38, min: 0.15, max: 0.7, step: 0.01, group: 'Rythme' },
+  debut: { type: 'range', label: 'Début de la rafale (s)', value: 0.2, min: 0, max: 1.5, step: 0.05, group: 'Rythme' },
+  rangement: { type: 'range', label: 'Début du rangement (s)', value: 4.0, min: 3, max: 5.5, step: 0.05, group: 'Rythme' },
+  dureeRange: { type: 'range', label: 'Durée du rangement par mot (s)', value: 0.7, min: 0.3, max: 1.5, step: 0.05, group: 'Rythme' },
+  courbe: { type: 'select', label: "Courbe du rangement", value: 'power3.inOut', group: 'Rythme',
+    options: [{ value: 'power3.inOut', label: 'Douce' }, { value: 'expo.inOut', label: 'Vive' }, { value: 'back.inOut(1.4)', label: 'Rebond' }] },
+  tremble: { type: 'range', label: 'Tremblement (px)', value: 5, min: 0, max: 20, step: 0.5, group: 'Rythme' },
+  tailleMin: { type: 'range', label: 'Taille min en rafale (px)', value: 110, min: 60, max: 200, step: 5, group: 'Texte' },
+  tailleMax: { type: 'range', label: 'Taille max en rafale (px)', value: 230, min: 120, max: 320, step: 5, group: 'Texte' },
+  angle: { type: 'range', label: 'Angle maximal (°)', value: 24, min: 0, max: 60, step: 1, group: 'Texte' },
+  tailleCol: { type: 'range', label: 'Taille du texte des colonnes (px)', value: 84, min: 56, max: 110, step: 2, group: 'Texte' },
+  tailleTitre: { type: 'range', label: 'Taille des titres (px)', value: 120, min: 80, max: 160, step: 2, group: 'Texte' },
+  graine: { type: 'number', label: 'Graine du hasard', value: 7, min: 1, max: 999, step: 1, group: 'Rythme' },
+  afficheTrait: { type: 'boolean', label: 'Afficher le trait central', value: true, group: 'Éléments' },
+})
+
+await document.fonts.load('400 100px "Bebas Neue"')
+const FONT = '"Bebas Neue"'
+
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+const hash = n => { const x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x) }
+const lerp = (a, b, k) => a + (b - a) * k
+function mix(c1, c2, k) {
+  const p = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
+  const a = p(c1), b = p(c2)
+  return `rgb(${a.map((v, i) => Math.round(lerp(v, b[i], k))).join(',')})`
+}
+
+function build(v) {
+  const W = 1920, H = 1080
+  const r = rng(v.graine)
+  const counts = [0, 0]
+  const SX0 = 96 + v.tremble + 12, SX1 = W - 96 - v.tremble - 12
+  const SY0 = 54 + v.tremble + 12, SY1 = H - 54 - v.tremble - 12
+  const GAP = 28
+  const items = mots.map((_, i) => {
+    const text = String(v['mot' + i]).toUpperCase()
+    const col = Number(v['col' + i])
+    const row = counts[col]++
+    const tx = col === 0 ? W * 0.26 : W * 0.74
+    const ty = 360 + row * 125
+    return { text, col, tx, ty, i, e: 0, p: 0, size: 0, bx: W / 2, by: H / 2, ba: 0 }
+  })
+  // placement : les plus longs d'abord, sans chevauchement, tout dans la zone sûre
+  const placed = []
+  const maxW = SX1 - SX0
+  g.font = `400 100px ${FONT}`
+  const order = items.map(it => [it, g.measureText(it.text).width]).sort((a, b) => b[1] - a[1])
+  // on réduit toutes les tailles ensemble (rapports conservés) jusqu'à ce que tout tienne sans chevauchement
+  let echelle = 1, tout = false
+  for (let essai = 0; essai < 40 && !tout; essai++, echelle *= 0.94) {
+    const rr = rng(v.graine + essai * 101)
+    placed.length = 0
+    tout = true
+    for (const [it, w100] of order) {
+      const tire = lerp(v.tailleMin, v.tailleMax, rr())
+      const size = Math.min(tire * echelle, (maxW * 0.62) / (w100 / 100))
+      let found = null
+      for (let k = 0; k < 600 && !found; k++) {
+        const a = (rr() * 2 - 1) * v.angle * Math.PI / 180
+        const w = w100 * size / 100, h = size * 0.85
+        const bw = w * Math.abs(Math.cos(a)) + h * Math.abs(Math.sin(a)) + GAP
+        const bh = w * Math.abs(Math.sin(a)) + h * Math.abs(Math.cos(a)) + GAP
+        if (bw > SX1 - SX0 || bh > SY1 - SY0) continue
+        const x = SX0 + bw / 2 + rr() * (SX1 - SX0 - bw)
+        const y = SY0 + bh / 2 + rr() * (SY1 - SY0 - bh)
+        if (placed.every(q => Math.abs(q.x - x) >= (q.bw + bw) / 2 || Math.abs(q.y - y) >= (q.bh + bh) / 2))
+          found = { size, a, x, y, bw, bh }
+      }
+      if (!found) { tout = false; break }
+      Object.assign(it, { size: found.size, ba: found.a, bx: found.x, by: found.y })
+      placed.push(found)
+    }
+  }
+
+  const s = { t: 0, shake: 1, head: 0, line: 0 }
+  function draw() {
+    g.clearRect(0, 0, W, H)
+    g.fillStyle = v.fond; g.fillRect(0, 0, W, H)
+    g.textAlign = 'center'; g.textBaseline = 'middle'
+    const f = Math.floor(s.t * 30)
+    // trait
+    if (v.afficheTrait && s.line > 0) {
+      g.strokeStyle = v.trait; g.lineWidth = 4; g.lineCap = 'round'
+      const y0 = 150, y1 = y0 + (H - 300) * s.line
+      g.beginPath(); g.moveTo(W / 2, y0); g.lineTo(W / 2, y1); g.stroke()
+    }
+    // titres
+    if (s.head > 0) {
+      g.font = `400 ${v.tailleTitre}px ${FONT}`
+      ;[[v.titreG, W * 0.26, v.blanc], [v.titreD, W * 0.74, v.orange]].forEach(([t, x, c]) => {
+        g.globalAlpha = s.head; g.fillStyle = c
+        g.fillText(String(t).toUpperCase(), x, 200 + (1 - s.head) * 30)
+      })
+      g.globalAlpha = 1
+    }
+    for (const it of items) {
+      if (it.e <= 0) continue
+      const p = it.p
+      const amp = v.tremble * s.shake * (1 - p)
+      const jx = (hash(f * 3 + it.i * 17) - 0.5) * 2 * amp
+      const jy = (hash(f * 5 + it.i * 31 + 9) - 0.5) * 2 * amp
+      const ja = (hash(f * 7 + it.i * 13 + 3) - 0.5) * 0.02 * s.shake * (1 - p)
+      const x = lerp(it.bx, it.tx, p) + jx
+      const y = lerp(it.by, it.ty, p) + jy
+      const a = lerp(it.ba, 0, p) + ja
+      const size = lerp(it.size, v.tailleCol, p) * lerp(1.15, 1, it.e)
+      g.save()
+      g.translate(x, y); g.rotate(a)
+      g.globalAlpha = Math.min(1, it.e * 2)
+      g.font = `400 ${size}px ${FONT}`
+      g.fillStyle = mix(v.blanc, it.col ? v.orange : v.blanc, p)
+      g.fillText(it.text, 0, 0)
+      g.restore()
+    }
+    g.globalAlpha = 1
+  }
+
+  const tl = gsap.timeline({ paused: true, onUpdate: draw })
+  tl.to(s, { t: DUR, duration: DUR, ease: 'none' }, 0)
+  items.forEach((it, i) => {
+    tl.to(it, { e: 1, duration: 0.12, ease: 'power4.out' }, v.debut + i * v.pas)
+    tl.to(it, { p: 1, duration: v.dureeRange, ease: v.courbe }, v.rangement + i * 0.07)
+  })
+  tl.to(s, { shake: 0, duration: 0.4, ease: 'power2.out' }, v.rangement)
+  tl.to(s, { line: 1, duration: 0.7, ease: 'power3.out' }, v.rangement + 0.4)
+  tl.to(s, { head: 1, duration: 0.4, ease: 'power3.out' }, v.rangement + 0.7)
+  draw()
+  return tl
+}
+
+register({ params, build, fps: 30, width: 1920, height: 1080, background: '#000000', poster: 7 })
+</script>
+</body>
+</html>

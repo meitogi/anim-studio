@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Microplastiques dans l'eau en bouteille</title></head>
+<body>
+<canvas width="1080" height="1920"></canvas>
+<script type="module">
+import { gsap } from 'gsap'
+import { register } from '/anim-runtime.js'
+import '@fontsource/montserrat/600.css'
+import '@fontsource/montserrat/500.css'
+
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+const W = 1080, H = 1920, CX = 540, TOP = 250, BOT = 1560
+
+const params = {
+  titre1:  { type: 'text', label: 'Texte 1', value: "Des microplastiques dans l'eau en bouteille", group: 'Texte' },
+  titre2:  { type: 'text', label: 'Texte 2 (après la mention)', value: 'particules par litre', group: 'Texte' },
+  mention: { type: 'text', label: 'Mention de vérification', value: '[À VÉRIFIER]', group: 'Texte' },
+  tailleTexte: { type: 'range', label: 'Taille du texte (px)', value: 84, min: 56, max: 110, step: 2, group: 'Texte' },
+  fond:    { type: 'color', label: 'Fond', value: '#030b1c', group: 'Couleurs' },
+  eau:     { type: 'color', label: "Teinte de l'eau", value: '#1d5d9b', group: 'Couleurs' },
+  contour: { type: 'color', label: 'Contour de la bouteille', value: '#a8d8ff', group: 'Couleurs' },
+  partic:  { type: 'color', label: 'Particules', value: '#ffffff', group: 'Couleurs' },
+  accent:  { type: 'color', label: 'Loupe et accent', value: '#ffd166', group: 'Couleurs' },
+  texteC:  { type: 'color', label: 'Texte', value: '#f2f8ff', group: 'Couleurs' },
+  nombre:  { type: 'range', label: 'Nombre de particules', value: 3500, min: 300, max: 5000, step: 100, group: 'Particules' },
+  taille:  { type: 'range', label: 'Taille des particules (px)', value: 2.6, min: 1, max: 5, step: 0.2, group: 'Particules' },
+  courant: { type: 'range', label: 'Force du courant', value: 1, min: 0.3, max: 2, step: 0.1, group: 'Particules' },
+  scint:   { type: 'range', label: 'Scintillement', value: 0.5, min: 0, max: 1, step: 0.05, group: 'Particules' },
+  graine:  { type: 'number', label: 'Graine aléatoire', value: 7, min: 1, max: 999, step: 1, group: 'Particules' },
+  vitesse: { type: 'range', label: 'Vitesse du mouvement', value: 0.8, min: 0.3, max: 2, step: 0.1, group: 'Rythme' },
+  debutLoupe: { type: 'range', label: 'Arrivée de la loupe (s)', value: 3, min: 1, max: 6, step: 0.5, group: 'Rythme' },
+  rayon:   { type: 'range', label: 'Rayon de la loupe (px)', value: 270, min: 150, max: 340, step: 10, group: 'Loupe' },
+  zoom:    { type: 'range', label: 'Grossissement', value: 4, min: 2, max: 6, step: 0.5, group: 'Loupe' },
+  poignee: { type: 'boolean', label: 'Poignée de la loupe', value: true, group: 'Éléments' },
+  reflets: { type: 'boolean', label: 'Reflets de la bouteille', value: true, group: 'Éléments' },
+}
+
+await document.fonts.load('600 62px Montserrat')
+await document.fonts.load('500 62px Montserrat')
+
+const sm = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
+const lerp = (a, b, t) => a + (b - a) * t
+function rng(seed) { let a = seed * 2654435761 >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+
+// half-width of the bottle at height y
+function hw(y) {
+  if (y < TOP) return 0
+  if (y < TOP + 50) return 54
+  if (y < TOP + 110) return lerp(54, 60, sm((y - TOP - 50) / 60))
+  if (y < TOP + 290) return lerp(60, 230, sm((y - TOP - 110) / 180))
+  if (y < BOT - 60) return 230
+  const k = (y - (BOT - 60)) / 60
+  return 230 * Math.sqrt(Math.max(0, 1 - k * k * 0.9)) * 0.98 + 0
+}
+function outline(scaleInset = 0) {
+  const p = g; p.beginPath()
+  const n = 120
+  const ys = []
+  for (let i = 0; i <= n; i++) ys.push(TOP + 50 + (BOT - TOP - 50) * i / n)
+  p.moveTo(CX - hw(ys[0]) + scaleInset, ys[0])
+  ys.forEach(y => p.lineTo(CX - hw(y) + scaleInset, y))
+  for (let i = n; i >= 0; i--) p.lineTo(CX + hw(ys[i]) - scaleInset, ys[i])
+  p.closePath()
+
+}
+
+function build(v) {
+  const r = rng(v.graine)
+  const N = Math.round(v.nombre)
+  const P = []
+  for (let i = 0; i < N; i++) {
+    let wy, hx, hy
+    if (i === 0) { wy = 760; hx = CX - 80; hy = 800 }
+    else {
+      wy = TOP + 330 + r() * (BOT - TOP - 420)
+      hy = TOP + 200 + r() * (BOT - TOP - 300)
+      hx = CX + (r() * 2 - 1) * Math.max(10, hw(hy) - 40)
+    }
+    const side = i === 0 ? -1 : (r() < 0.5 ? -1 : 1)
+    P.push({
+      wx: CX + side * (hw(wy) - 6), wy, hx, hy,
+      tb: i === 0 ? 0.5 : r() * 6,
+      ph: [r() * 6.28, r() * 6.28, r() * 6.28, r() * 6.28],
+      sz: i === 0 ? 4.2 : (0.5 + r() * r() * 3.2),
+      tw: 0.8 + r() * 2.2, tp: r() * 6.28,
+      al: 0.6 + r() * 0.4,
+    })
+  }
+  const body = () => outline(0), inner = () => outline(14)
+  const pos = new Float32Array(N * 3) // x, y, alpha
+
+  function compute(t) {
+    const ft = t * v.vitesse, A = 38 * v.courant
+    for (let i = 0; i < N; i++) {
+      const q = P[i]
+      const u = sm((t - q.tb) / 4)
+      let x = lerp(q.wx, q.hx, u), y = lerp(q.wy, q.hy, u)
+      // current : a slow swirl around the middle of the bottle + wobble
+      const a = 0.5 * Math.sin(0.35 * ft + q.hy * 0.004) * u
+      const dx0 = x - CX, dy0 = y - 905
+      x = CX + dx0 * Math.cos(a) - dy0 * Math.sin(a)
+      y = 905 + dx0 * Math.sin(a) + dy0 * Math.cos(a)
+      x += A * u * (Math.sin(0.7 * ft + q.ph[0] + y * 0.006) + 0.5 * Math.sin(1.3 * ft + q.ph[1]))
+      y += A * 1.4 * u * (Math.cos(0.5 * ft + q.ph[2] + x * 0.008) + 0.4 * Math.sin(1.1 * ft + q.ph[3]))
+      if (i === 0) y = Math.min(1000, Math.max(560, y)); else y = Math.min(BOT - 30, Math.max(TOP + 140, y))
+      const lim = hw(y) - 12
+      x = Math.min(CX + lim, Math.max(CX - lim, x))
+      pos[i * 3] = x; pos[i * 3 + 1] = y
+      const tw = 1 - v.scint * (0.5 - 0.5 * Math.sin(t * q.tw * 2.2 + q.tp))
+      pos[i * 3 + 2] = q.al * tw * 1
+    }
+  }
+
+  function world(t, k, ox, oy, lens) {
+    // draws bottle + particles ; (ox,oy) lens centre when magnified
+    const dmax = lens ? v.rayon / k + 8 : 1e9
+    // water
+    g.save()
+    g.fillStyle = v.eau; g.globalAlpha = 0.16; body(); g.fill()
+    g.globalAlpha = 1
+    g.lineJoin = 'round'
+    g.strokeStyle = v.contour; g.lineWidth = 3 / (lens ? 1 : 1); g.globalAlpha = 0.75
+    body(); g.stroke()
+    g.globalAlpha = 0.25; g.lineWidth = 2; inner(); g.stroke()
+    g.restore()
+    g.fillStyle = v.partic; g.globalCompositeOperation = "lighter"
+    for (let i = 1; i < N; i++) {
+      const x = pos[i * 3], y = pos[i * 3 + 1], al = pos[i * 3 + 2]
+      if (al <= 0.01) continue
+      if (lens && (Math.abs(x - ox) > dmax || Math.abs(y - oy) > dmax)) continue
+      g.globalAlpha = al
+      const s = P[i].sz * v.taille * 0.6 + 0.4
+      if (lens) { g.beginPath(); g.arc(x, y, s * 0.9, 0, 6.283); g.fill() }
+      else if (s < 1.6) g.fillRect(x - s / 2, y - s / 2, s, s)
+      else { g.beginPath(); g.arc(x, y, s / 2, 0, 6.283); g.fill(); if (s > 3) { g.globalAlpha = al * 0.18; g.beginPath(); g.arc(x, y, s * 1.4, 0, 6.283); g.fill() } }
+    }
+    g.globalAlpha = 1; g.globalCompositeOperation = "source-over"
+  }
+
+  function hero(t, x, y, k) {
+    const al = pos[2]
+    if (al <= 0.01) return
+    const s = P[0].sz * v.taille * (k > 1 ? 1.3 : 1)
+    g.save(); g.translate(x, y); g.rotate(t * 0.4)
+    g.fillStyle = v.accent; g.globalAlpha = al
+    g.beginPath()
+    const m = 9
+    for (let j = 0; j < m; j++) {
+      const a = j / m * 6.283, rr = s * (0.75 + 0.35 * Math.sin(j * 2.7 + 1))
+      j ? g.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : g.moveTo(Math.cos(a) * rr, Math.sin(a) * rr)
+    }
+    g.closePath(); g.fill()
+    g.restore(); g.globalAlpha = 1
+  }
+
+  function text(str, y, a, size, weight, col, mark) {
+    if (a <= 0.01) return
+    g.save(); g.globalAlpha = a; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+    g.font = `${weight} ${size}px Montserrat`
+    g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 14
+    g.fillStyle = col
+    g.fillText(str, CX, y + (1 - a) * 14)
+    g.restore()
+  }
+  function wrap(str, maxW, size, weight) {
+    g.font = `${weight} ${size}px Montserrat`
+    const words = str.split(' '), lines = []; let cur = ''
+    for (const w of words) { const tt = cur ? cur + ' ' + w : w; if (g.measureText(tt).width > maxW && cur) { lines.push(cur); cur = w } else cur = tt }
+    if (cur) lines.push(cur); return lines
+  }
+
+  function draw(t) {
+    g.clearRect(0, 0, W, H)
+    g.fillStyle = v.fond; g.fillRect(0, 0, W, H)
+    const grd = g.createRadialGradient(CX, 1000, 50, CX, 1000, 900)
+    grd.addColorStop(0, 'rgba(40,110,190,0.28)'); grd.addColorStop(1, 'rgba(0,0,0,0)')
+    g.fillStyle = grd; g.fillRect(0, 0, W, H)
+
+    compute(t)
+    const bob = Math.sin(t * 0.5) * 4
+    g.save(); g.translate(0, bob)
+    world(t, 1, 0, 0, false)
+    hero(t, pos[0], pos[1], 1)
+    // cap
+    g.fillStyle = v.contour; g.globalAlpha = 0.35
+    g.beginPath(); g.roundRect(CX - 50, TOP - 44, 100, 48, 8); g.fill(); g.globalAlpha = 1
+    if (v.reflets) {
+      g.strokeStyle = '#fff'; g.lineCap = 'round'; g.lineWidth = 6; g.globalAlpha = 0.22
+      g.beginPath(); g.moveTo(CX - 180, TOP + 420); g.lineTo(CX - 180, BOT - 200); g.stroke()
+      g.lineWidth = 3; g.globalAlpha = 0.15
+      g.beginPath(); g.moveTo(CX - 150, TOP + 470); g.lineTo(CX - 150, TOP + 760); g.stroke()
+      g.globalAlpha = 1
+    }
+
+    // magnifier
+    const L = sm((t - v.debutLoupe) / 1)
+    if (L > 0.01) {
+      const px = pos[0], py = pos[1], R = v.rayon * (0.6 + 0.4 * L), k = lerp(1, v.zoom, L)
+      g.save()
+      g.globalAlpha = L
+      g.beginPath(); g.arc(px, py, R, 0, 6.283); g.clip()
+      g.fillStyle = v.fond; g.globalAlpha = L * 0.9; g.fillRect(px - R, py - R, 2 * R, 2 * R)
+      g.fillStyle = v.eau; g.globalAlpha = L * 0.3; g.fillRect(px - R, py - R, 2 * R, 2 * R)
+      g.globalAlpha = L
+      g.translate(px, py); g.scale(k, k); g.translate(-px, -py)
+      const saveR = v.rayon; v.rayon = R
+      world(t, k, px, py, true)
+      v.rayon = saveR
+      hero(t, px, py, k)
+      g.restore()
+      g.save(); g.globalAlpha = L
+      g.strokeStyle = v.accent; g.lineWidth = 7
+      g.beginPath(); g.arc(px, py, R, 0, 6.283); g.stroke()
+      g.strokeStyle = '#fff'; g.globalAlpha = L * 0.3; g.lineWidth = 5
+      g.beginPath(); g.arc(px, py, R - 16, 3.5, 4.4); g.stroke()
+      if (v.poignee) {
+        g.globalAlpha = L; g.strokeStyle = v.accent; g.lineWidth = 22; g.lineCap = 'round'
+        const d = Math.SQRT1_2
+        g.beginPath(); g.moveTo(px + R * d + 4, py + R * d + 4); g.lineTo(px + (R + 120) * d, py + (R + 120) * d); g.stroke()
+      }
+      g.restore()
+    }
+    g.restore()
+
+    // texts (title safe : top 230 px free)
+    const band = g.createLinearGradient(0, 1180, 0, 1580)
+    band.addColorStop(0, "rgba(3,11,28,0)"); band.addColorStop(0.3, "rgba(3,11,28,0.6)"); band.addColorStop(1, "rgba(3,11,28,0.7)")
+    g.fillStyle = band; g.fillRect(0, 1180, W, 400)
+    const a1 = sm((t - 0.6) / 1) * (1 - sm((t - 5.8) / 0.8))
+    const lines = wrap(v.titre1, 940, v.tailleTexte, 600)
+    lines.forEach((ln, i) => text(ln, 1330 + i * (v.tailleTexte * 1.22), a1, v.tailleTexte, 600, v.texteC))
+    const a2 = sm((t - 6.4) / 1)
+    text(v.mention, 1360, a2, v.tailleTexte * 1.15, 600, v.accent)
+    text(v.titre2, 1360 + v.tailleTexte * 1.3, a2, v.tailleTexte * 0.95, 500, v.texteC)
+  }
+
+  const s = { t: 0 }
+  const tl = gsap.timeline({ paused: true, onUpdate: () => draw(s.t) })
+  tl.to(s, { t: 12, duration: 12, ease: 'none' })
+  draw(0)
+  return tl
+}
+
+register({ params, build, fps: 30, width: W, height: H, background: '#030b1c', poster: 7.5 })
+</script>
+</body>
+</html>

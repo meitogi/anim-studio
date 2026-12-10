@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Ouverture · Assiette</title></head>
+<body>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import { gsap } from 'gsap'
+import { register } from '/anim-runtime.js'
+import '@fontsource/montserrat/600.css'
+import '@fontsource/montserrat/800.css'
+
+const W = 1920, H = 1080
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+
+const badgeDefaults = [
+  ['E1··', '#c4472d'], ['E2··', '#f2b01e'], ['E3··', '#7a2e3b'], ['E4··', '#d9782b'], ['E6··', '#3b1f2b'],
+]
+const params = {
+  titre1: { type: 'text', label: 'Titre (ligne 1)', value: 'Ultra-transformé :', group: 'Texte' },
+  titre2: { type: 'text', label: 'Titre (ligne 2)', value: "ce qu'on mange", group: 'Texte' },
+  titre3: { type: 'text', label: 'Mot souligné (ligne 2, fin)', value: 'vraiment', group: 'Texte' },
+  tailleTitre: { type: 'range', label: 'Taille du titre (px)', value: 124, min: 70, max: 160, step: 2, group: 'Texte' },
+  tailleBadge: { type: 'range', label: 'Taille du texte des pastilles (px)', value: 40, min: 36, max: 56, step: 1, group: 'Texte' },
+
+  couleurFond:    { type: 'color', label: 'Fond', value: '#f7e2c0', group: 'Couleurs' },
+  couleurFormes:  { type: 'color', label: 'Grandes formes du fond', value: '#f2cd98', group: 'Couleurs' },
+  couleurIntro:   { type: 'color', label: "Couleur de l'ouverture", value: '#3b1f2b', group: 'Couleurs' },
+  couleurAssiette:{ type: 'color', label: 'Assiette', value: '#fffaf0', group: 'Couleurs' },
+  couleurOmbre:   { type: 'color', label: 'Ombre portée', value: '#e3b883', group: 'Couleurs' },
+  couleurTexte:   { type: 'color', label: 'Titre', value: '#3b1f2b', group: 'Couleurs' },
+  couleurAccent:  { type: 'color', label: 'Mot souligné', value: '#e0482b', group: 'Couleurs' },
+  couleurOeuf:    { type: 'color', label: 'Jaune d’œuf', value: '#ffb81c', group: 'Couleurs' },
+  couleurTomate:  { type: 'color', label: 'Tomate', value: '#e23b2a', group: 'Couleurs' },
+  couleurPain:    { type: 'color', label: 'Pain grillé', value: '#d9953d', group: 'Couleurs' },
+  couleurCarotte: { type: 'color', label: 'Carotte', value: '#f08a24', group: 'Couleurs' },
+  couleurJambon:  { type: 'color', label: 'Jambon', value: '#ee8f86', group: 'Couleurs' },
+
+  duree:      { type: 'range', label: 'Durée totale (s)', value: 5, min: 3, max: 10, step: 0.5, group: 'Rythme' },
+  debutAliments:{ type: 'range', label: 'Arrivée des aliments (s)', value: 0.35, min: 0.1, max: 2, step: 0.05, group: 'Rythme' },
+  debutLogos: { type: 'range', label: 'Début de la transformation (s)', value: 0.95, min: 0.5, max: 3, step: 0.05, group: 'Rythme' },
+  pasLogos:   { type: 'range', label: 'Délai entre deux transformations (s)', value: 0.12, min: 0.04, max: 0.4, step: 0.01, group: 'Rythme' },
+  debutEnvol: { type: 'range', label: 'Envol des pastilles (s)', value: 1.6, min: 1, max: 4, step: 0.05, group: 'Rythme' },
+  debutTitre: { type: 'range', label: 'Arrivée du titre (s)', value: 2.0, min: 1.2, max: 4, step: 0.05, group: 'Rythme' },
+  courbe:     { type: 'select', label: "Courbe des arrivées", value: 'back.out(1.6)', group: 'Rythme',
+                options: [{ value: 'back.out(1.6)', label: 'Rebond' }, { value: 'power3.out', label: 'Douce' }, { value: 'expo.out', label: 'Vive' }] },
+
+  tailleAssiette: { type: 'range', label: "Taille de l'assiette (px)", value: 330, min: 220, max: 420, step: 5, group: 'Éléments' },
+  formes:  { type: 'boolean', label: 'Grandes formes douces au fond', value: true, group: 'Éléments' },
+  ondes:   { type: 'boolean', label: 'Onde à chaque transformation', value: true, group: 'Éléments' },
+  souligne:{ type: 'boolean', label: 'Soulignement du mot', value: true, group: 'Éléments' },
+}
+badgeDefaults.forEach(([txt, col], i) => {
+  params[`texteBadge${i + 1}`] = { type: 'text', label: `Pastille ${i + 1} : code`, value: txt, group: 'Pastilles' }
+  params[`couleurBadge${i + 1}`] = { type: 'color', label: `Pastille ${i + 1} : couleur`, value: col, group: 'Pastilles' }
+})
+
+await document.fonts.load('800 80px Montserrat')
+await document.fonts.load('600 80px Montserrat')
+
+// ---------- outils ----------
+const hex = (c) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
+const mixHex = (a, b, k) => { const A = hex(a), B = hex(b); return `rgb(${A.map((x, i) => Math.round(x + (B[i] - x) * k)).join(',')})` }
+const lum = (c) => { const [r, gg, b] = hex(c); return (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255 }
+const lerp = (a, b, k) => a + (b - a) * k
+
+function disc(x, y, r, fill) { g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fillStyle = fill; g.fill() }
+
+// aliments vus de dessus, centrés en (0,0)
+const FOODS = [
+  (r, v) => { // œuf
+    g.beginPath()
+    for (let i = 0; i <= 64; i++) { const a = i / 64 * Math.PI * 2, k = r * (1 + 0.1 * Math.sin(3 * a + 0.5) + 0.07 * Math.sin(5 * a + 1.3)); i ? g.lineTo(Math.cos(a) * k, Math.sin(a) * k) : g.moveTo(Math.cos(a) * k, Math.sin(a) * k) }
+    g.closePath(); g.fillStyle = '#ffffff'; g.fill()
+    disc(r * 0.1, -r * 0.04, r * 0.42, v.couleurOeuf); disc(-r * 0.04, -r * 0.16, r * 0.1, 'rgba(255,255,255,0.7)')
+  },
+  (r, v) => { // tomate
+    disc(0, 0, r, v.couleurTomate); disc(0, 0, r * 0.86, mixHex(v.couleurTomate, '#ffffff', 0.22))
+    for (let k = 0; k < 6; k++) {
+      const a0 = k * Math.PI / 3 + 0.12, a1 = a0 + Math.PI / 3 - 0.24
+      g.beginPath(); g.arc(0, 0, r * 0.74, a0, a1); g.arc(0, 0, r * 0.26, a1, a0, true); g.closePath(); g.fillStyle = mixHex(v.couleurTomate, '#ffffff', 0.45); g.fill()
+      const am = (a0 + a1) / 2; disc(Math.cos(am) * r * 0.5, Math.sin(am) * r * 0.5, r * 0.065, '#ffe9b0')
+    }
+  },
+  (r, v) => { // pain grillé
+    const s = r * 1.7
+    g.beginPath(); g.roundRect(-s / 2, -s / 2, s, s, s * 0.22); g.fillStyle = v.couleurPain; g.fill()
+    g.beginPath(); g.roundRect(-s * 0.41, -s * 0.41, s * 0.82, s * 0.82, s * 0.16); g.fillStyle = mixHex(v.couleurPain, '#ffffff', 0.55); g.fill()
+    for (const [x, y] of [[-0.18, -0.15], [0.16, 0.1], [-0.05, 0.22], [0.2, -0.22]]) disc(x * s, y * s, s * 0.03, mixHex(v.couleurPain, '#ffffff', 0.25))
+  },
+  (r, v) => { // rondelle de carotte
+    disc(0, 0, r, v.couleurCarotte)
+    g.beginPath(); g.arc(0, 0, r * 0.62, 0, Math.PI * 2); g.strokeStyle = mixHex(v.couleurCarotte, '#ffffff', 0.4); g.lineWidth = r * 0.1; g.stroke()
+    disc(0, 0, r * 0.2, mixHex(v.couleurCarotte, '#ffffff', 0.6))
+  },
+  (r, v) => { // tranche de jambon
+    disc(0, 0, r, mixHex(v.couleurJambon, '#7a2e3b', 0.25)); disc(0, 0, r * 0.88, v.couleurJambon)
+    g.lineCap = 'round'; g.lineWidth = r * 0.09; g.strokeStyle = mixHex(v.couleurJambon, '#ffffff', 0.4)
+    for (const [a, b] of [[-0.5, -0.1], [-0.2, 0.25], [0.2, -0.3]]) { g.beginPath(); g.moveTo(a * r, b * r); g.quadraticCurveTo((a + 0.3) * r, (b + 0.2) * r, (a + 0.5) * r, (b - 0.05) * r); g.stroke() }
+  },
+]
+
+function badgePath(shape, R) {
+  g.beginPath()
+  const poly = (n, off) => { for (let i = 0; i < n; i++) { const a = off + i / n * Math.PI * 2; i ? g.lineTo(Math.cos(a) * R, Math.sin(a) * R) : g.moveTo(Math.cos(a) * R, Math.sin(a) * R) } g.closePath() }
+  if (shape === 0) g.arc(0, 0, R, 0, Math.PI * 2)
+  else if (shape === 1) poly(6, -Math.PI / 2)
+  else if (shape === 2) g.roundRect(-R * 0.9, -R * 0.9, R * 1.8, R * 1.8, R * 0.4)
+  else if (shape === 3) { g.moveTo(-R * 0.85, -R * 0.8); g.lineTo(R * 0.85, -R * 0.8); g.lineTo(R * 0.85, R * 0.1); g.quadraticCurveTo(R * 0.85, R * 0.7, 0, R * 0.98); g.quadraticCurveTo(-R * 0.85, R * 0.7, -R * 0.85, R * 0.1); g.closePath() }
+  else poly(8, Math.PI / 8)
+}
+
+const PLATE_C = [W / 2, H / 2 + 10]
+const FOOD_ANGLES = [-90, -18, 54, 126, 198].map(a => a * Math.PI / 180)
+const FINAL = [[-720, -300], [120, -390], [740, -250], [-540, 360], [520, 340]]   // autour du titre, relatif au centre
+const BADGE_R = 84
+
+function build(v) {
+  const s = { wipe: 0, plate: 0, plateOut: 0, l1: 0, l2: 0, ul: 0 }
+  const items = FOOD_ANGLES.map(() => ({ pop: 0, fx: 1, bx: 0, pulse: 0, fly: 0 }))
+  const tl = gsap.timeline({ paused: true, onUpdate: draw })
+
+  tl.to(s, { wipe: 1, duration: 0.5, ease: 'power3.inOut' }, 0)
+  tl.to(s, { plate: 1, duration: 0.6, ease: 'back.out(1.4)' }, 0.2)
+  items.forEach((it, i) => {
+    tl.to(it, { pop: 1, duration: 0.5, ease: v.courbe }, v.debutAliments + 0.15 + i * 0.1)
+    const f = v.debutLogos + i * v.pasLogos
+    tl.to(it, { fx: 0, duration: 0.2, ease: 'power2.in' }, f)
+    tl.to(it, { bx: 1, duration: 0.45, ease: 'back.out(2.2)' }, f + 0.2)
+    tl.fromTo(it, { pulse: 0 }, { pulse: 1, duration: 0.55, ease: 'power2.out' }, f + 0.2)
+    tl.to(it, { fly: 1, duration: 0.85, ease: 'power3.inOut' }, v.debutEnvol + i * 0.06)
+  })
+  tl.to(s, { plateOut: 1, duration: 0.5, ease: 'back.in(1.5)' }, v.debutEnvol + 0.1)
+  tl.to(s, { l1: 1, duration: 0.7, ease: 'power3.out' }, v.debutTitre)
+  tl.to(s, { l2: 1, duration: 0.7, ease: 'power3.out' }, v.debutTitre + 0.2)
+  tl.to(s, { ul: 1, duration: 0.5, ease: 'power2.out' }, v.debutTitre + 0.75)
+  tl.to({}, { duration: v.duree }, 0)
+
+  // titre : mise en page une fois par build
+  const maxW = 1300
+  g.font = `800 ${v.tailleTitre}px Montserrat`
+  const s1 = Math.min(v.tailleTitre, v.tailleTitre * maxW / g.measureText(v.titre1).width)
+  const s2 = s1 * 0.64
+  g.font = `600 ${s2}px Montserrat`
+  const w2a = g.measureText(v.titre2 + ' ').width
+  g.font = `800 ${s2}px Montserrat`
+  const w2b = g.measureText(v.titre3).width
+  g.font = `800 ${s1}px Montserrat`
+  const w1 = g.measureText(v.titre1).width
+
+  function wipeLine(txt, weight, size, x, y, p, color) {
+    g.font = `${weight} ${size}px Montserrat`
+    const w = g.measureText(txt).width
+    g.save()
+    g.beginPath(); g.rect(x - 10, y - size * 1.05, (w + 20) * p, size * 1.4); g.clip()
+    g.translate(0, (1 - p) * size * 0.25)
+    g.fillStyle = color; g.fillText(txt, x, y)
+    g.restore()
+  }
+
+  function draw() {
+    const t = tl.time()
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
+    g.textBaseline = 'alphabetic'; g.textAlign = 'left'
+    g.clearRect(0, 0, W, H)
+    g.fillStyle = v.couleurIntro; g.fillRect(0, 0, W, H)
+
+    // ouverture : le fond crème s'élargit depuis le centre
+    g.save()
+    g.beginPath(); g.arc(W / 2, H / 2, Math.max(0.001, s.wipe * 1250), 0, Math.PI * 2); g.clip()
+    g.fillStyle = v.couleurFond; g.fillRect(0, 0, W, H)
+    if (v.formes) {
+      const blobs = [[260, 220, 300, 0], [1650, 880, 380, 1.7], [1500, 120, 190, 3.1], [180, 900, 230, 4.4]]
+      for (const [x, y, r, ph] of blobs) disc(x + Math.sin(t * 0.5 + ph) * 28, y + Math.cos(t * 0.4 + ph) * 22, r, v.couleurFormes)
+    }
+
+    // assiette
+    const R = v.tailleAssiette
+    const ps = Math.max(0, s.plate * (1 - s.plateOut))
+    const pcx = PLATE_C[0], pcy = PLATE_C[1] + (1 - s.plate) * -60
+    if (ps > 0.001) {
+      g.save(); g.translate(pcx, pcy); g.scale(ps, ps); g.rotate(s.plateOut * 0.6)
+      disc(18, 24, R, v.couleurOmbre)
+      disc(0, 0, R, v.couleurAssiette)
+      g.beginPath(); g.arc(0, 0, R * 0.78, 0, Math.PI * 2); g.strokeStyle = mixHex(v.couleurAssiette, v.couleurOmbre, 0.4); g.lineWidth = 7; g.stroke()
+      g.restore()
+    }
+
+    // aliments -> pastilles
+    items.forEach((it, i) => {
+      const a = FOOD_ANGLES[i]
+      const x0 = pcx + Math.cos(a) * R * 0.56, y0 = pcy + Math.sin(a) * R * 0.56
+      const x1 = W / 2 + FINAL[i][0], y1 = H / 2 + FINAL[i][1]
+      const x = lerp(x0, x1, it.fly), y = lerp(y0, y1, it.fly) + (it.fly > 0 ? Math.sin(t * 1.7 + i * 1.3) * 9 * it.fly : 0)
+      const sway = Math.sin(t * 2 + i) * 0.04 * (1 - it.fly)
+      if (v.ondes && it.pulse > 0 && it.pulse < 1) {
+        g.save(); g.translate(x, y); g.globalAlpha = (1 - it.pulse) * 0.7
+        g.beginPath(); g.arc(0, 0, BADGE_R * (1 + it.pulse * 1.1), 0, Math.PI * 2)
+        g.strokeStyle = v[`couleurBadge${i + 1}`]; g.lineWidth = 8 * (1 - it.pulse) + 1; g.stroke(); g.restore()
+      }
+      // aliment (se retourne comme une pièce)
+      if (it.fx > 0.001 && it.pop > 0.001) {
+        g.save(); g.translate(x, y); g.rotate(sway)
+        const sc = it.pop * (1 + (1 - it.fx) * 0.12)
+        g.scale(it.fx * sc, sc)
+        FOODS[i](R * 0.27, v)
+        g.restore()
+      }
+      // pastille
+      if (it.bx > 0.001) {
+        const fill = v[`couleurBadge${i + 1}`]
+        g.save(); g.translate(x, y); g.rotate(sway + it.fly * (i % 2 ? 0.14 : -0.14))
+        const sc = lerp(1, 0.9, it.fly)
+        g.scale(it.bx * sc, sc)
+        badgePath(i % 5, BADGE_R); g.fillStyle = 'rgba(59,31,43,0.14)'; g.save(); g.translate(8, 10); g.fill(); g.restore()
+        badgePath(i % 5, BADGE_R); g.fillStyle = fill; g.fill()
+        g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,0.35)'; badgePath(i % 5, BADGE_R * 0.8); g.stroke()
+        g.font = `800 ${v.tailleBadge}px Montserrat`; g.textAlign = 'center'
+        g.fillStyle = lum(fill) > 0.55 ? '#3b1f2b' : '#ffffff'
+        g.fillText(v[`texteBadge${i + 1}`], 0, v.tailleBadge * 0.36)
+        g.restore()
+      }
+    })
+
+    // titre, centré
+    g.textAlign = 'left'
+    if (s.l1 > 0.001) {
+      const y1 = H / 2 - s1 * 0.12, y2 = y1 + s2 * 1.55
+      wipeLine(v.titre1, 800, s1, (W - w1) / 2, y1, s.l1, v.couleurTexte)
+      const w2 = w2a + w2b, x2 = (W - w2) / 2
+      wipeLine(v.titre2 + ' ', 600, s2, x2, y2, s.l2, v.couleurTexte)
+      wipeLine(v.titre3, 800, s2, x2 + w2a, y2, s.l2, v.couleurAccent)
+      if (v.souligne && s.ul > 0.001) {
+        const ux = x2 + w2a, uy = y2 + s2 * 0.2, len = w2b
+        g.save(); g.beginPath(); g.moveTo(ux, uy); g.quadraticCurveTo(ux + len * 0.5, uy + s2 * 0.16, ux + len, uy - s2 * 0.02)
+        g.strokeStyle = v.couleurAccent; g.lineWidth = Math.max(8, s2 * 0.09); g.lineCap = 'round'
+        g.setLineDash([len * 1.1 * s.ul, len * 2]); g.stroke(); g.restore()
+      }
+    }
+    g.restore()
+  }
+  draw()
+  return tl
+}
+
+register({ params, build, fps: 30, width: W, height: H, background: '#f7e2c0', poster: 3.8 })
+</script>
+</body>
+</html>

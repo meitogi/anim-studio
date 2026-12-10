@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Vaisseau sanguin : afflux de sucre</title></head>
+<body>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import * as THREE from 'three'
+import { gsap } from 'gsap'
+import { register } from '/anim-runtime.js'
+import '@fontsource/montserrat/600.css'
+import '@fontsource/montserrat/700.css'
+
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+const W = 1920, H = 1080
+
+const params = {
+  legende:   { type: 'text', label: 'Légende finale', value: 'Un soda : un afflux rapide de sucre dans le sang', group: 'Texte' },
+  libGlyc:   { type: 'text', label: 'Libellé de la jauge', value: 'Glycémie', group: 'Texte' },
+  tailleLeg: { type: 'range', label: 'Taille de la légende (px)', value: 60, min: 48, max: 90, step: 2, group: 'Texte' },
+  cTunnel:   { type: 'color', label: 'Couleur du vaisseau', value: '#6b0d16', group: 'Couleurs' },
+  cBrouillard:{ type: 'color', label: 'Couleur du brouillard', value: '#2a050a', group: 'Couleurs' },
+  cGlobule:  { type: 'color', label: 'Couleur des globules', value: '#c2141f', group: 'Couleurs' },
+  cGlucose:  { type: 'color', label: 'Couleur du glucose', value: '#ffc247', group: 'Couleurs' },
+  cTexte:    { type: 'color', label: 'Couleur du texte', value: '#ffffff', group: 'Couleurs' },
+  vitesse:   { type: 'range', label: 'Vitesse de la caméra (u/s)', value: 3, min: 1, max: 8, step: 0.25, group: 'Rythme' },
+  brouillard:{ type: 'range', label: 'Densité du brouillard', value: 0.04, min: 0.01, max: 0.12, step: 0.005, group: 'Rythme' },
+  tCanette:  { type: 'range', label: 'Apparition de la canette (s)', value: 3, min: 0.5, max: 8, step: 0.1, group: 'Rythme' },
+  tGlucose0: { type: 'range', label: 'Début des molécules (s)', value: 3.5, min: 1, max: 8, step: 0.1, group: 'Rythme' },
+  tPic:      { type: 'range', label: 'Pic de sucre (s)', value: 9, min: 6, max: 12, step: 0.1, group: 'Rythme' },
+  tFin:      { type: 'range', label: 'Fin des molécules (s)', value: 14, min: 11, max: 15, step: 0.1, group: 'Rythme' },
+  tLegende:  { type: 'range', label: 'Apparition de la légende (s)', value: 11.2, min: 8, max: 12, step: 0.1, group: 'Rythme' },
+  eclat:     { type: 'range', label: 'Éclat des globules', value: 0.03, min: 0, max: 0.4, step: 0.01, group: 'Couleurs' },
+  relief:    { type: 'range', label: 'Relief de la paroi', value: 1, min: 0, max: 3, step: 0.1, group: 'Éléments' },
+  nbGlobules:{ type: 'range', label: 'Nombre de globules rouges', value: 80, min: 10, max: 200, step: 5, group: 'Données' },
+  nbGlucose: { type: 'range', label: 'Molécules de glucose (maximum)', value: 320, min: 20, max: 600, step: 10, group: 'Données' },
+  graine:    { type: 'number', label: 'Graine du hasard', value: 7, min: 1, max: 999, step: 1, group: 'Données' },
+  canette:   { type: 'boolean', label: 'Afficher la canette', value: true, group: 'Éléments' },
+  jauge:     { type: 'boolean', label: 'Afficher la jauge', value: true, group: 'Éléments' },
+}
+
+await document.fonts.load('700 60px Montserrat')
+await document.fonts.load('600 36px Montserrat')
+
+// ---- WebGL (hors écran, recopié dans le canvas 2D) ----
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(1)
+renderer.setSize(W, H, false)
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.05
+
+const scene = new THREE.Scene()
+const camera = new THREE.PerspectiveCamera(62, W / H, 0.05, 120)
+scene.add(camera)
+const lamp = new THREE.PointLight('#ff8a7a', 26, 0, 1.4)
+camera.add(lamp)
+scene.add(new THREE.HemisphereLight('#ff6a5a', '#3a0508', 0.9))
+
+const R = 3
+function wallTexture() {
+  const S = 1024, c = document.createElement('canvas'); c.width = c.height = S
+  const x = c.getContext('2d'), r = rng(42)
+  x.fillStyle = '#9a9a9a'; x.fillRect(0, 0, S, S)
+  const wrap = f => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) { x.save(); x.translate(dx, dy); f(); x.restore() } }
+  for (let i = 0; i < 160; i++) {
+    const px = r() * S, py = r() * S, rad = 30 + r() * 90, l = 110 + r() * 80
+    wrap(() => { const gr = x.createRadialGradient(px, py, 0, px, py, rad); gr.addColorStop(0, 'rgba(' + l + ',' + l + ',' + l + ',0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = gr; x.fillRect(px - rad, py - rad, rad * 2, rad * 2) })
+  }
+  x.lineCap = 'round'
+  const vein = (px, py, ang, len, w, depth) => {
+    const pts = [[px, py]]
+    for (let i = 0; i < len; i++) { ang += (r() - 0.5) * 0.35; px += Math.cos(ang) * 9; py += Math.sin(ang) * 9; pts.push([px, py])
+      if (depth < 3 && r() < 0.05) vein(px, py, ang + (r() < 0.5 ? -1 : 1) * (0.5 + r() * 0.6), len * 0.5 | 0, w * 0.65, depth + 1) }
+    wrap(() => { x.beginPath(); pts.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.lineWidth = w; x.strokeStyle = 'rgba(255,255,255,0.85)'; x.stroke() })
+  }
+  for (let i = 0; i < 14; i++) vein(r() * S, r() * S, r() * 6.28, 50 + r() * 40, 5 + r() * 3, 0)
+  const t = new THREE.CanvasTexture(c)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8
+  t.repeat.set(2, 24)
+  return t
+}
+const tunnelGeo = new THREE.CylinderGeometry(R, R, 170, 96, 220, true)
+tunnelGeo.rotateX(Math.PI / 2)
+{
+  const p = tunnelGeo.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(y, x)
+    const k = 1 + 0.07 * Math.sin(z * 0.4 + a * 2) * Math.cos(a * 3 - z * 0.15) + 0.03 * Math.sin(z * 1.3 + a * 5) - 0.06 * Math.pow(Math.max(0, Math.sin(z * Math.PI / 2.5)), 4)
+    p.setXYZ(i, x * k, y * k, z)
+  }
+  tunnelGeo.computeVertexNormals()
+}
+const wallTex = wallTexture()
+const tunnelMat = new THREE.MeshPhysicalMaterial({ map: wallTex, bumpMap: wallTex, bumpScale: 3, emissiveMap: wallTex, side: THREE.BackSide, roughness: 0.55, clearcoat: 0.6, clearcoatRoughness: 0.4, transparent: true, opacity: 0.88, emissive: '#4a0a10' })
+const tunnel = new THREE.Mesh(tunnelGeo, tunnelMat)
+tunnel.position.z = -75
+scene.add(tunnel)
+
+// globule rouge : profil biconcave
+const prof = []
+const N = 24
+const yy = r => 0.5 * Math.sqrt(Math.max(0, 1 - r * r)) * (0.2072 + 2.0026 * r * r - 1.1228 * r ** 4)
+for (let i = 0; i <= N; i++) { const r = i / N; prof.push(new THREE.Vector2(Math.max(r, 0.0001), -yy(r))) }
+for (let i = N; i >= 0; i--) { const r = i / N; prof.push(new THREE.Vector2(Math.max(r, 0.0001), yy(r))) }
+const cellGeo = new THREE.LatheGeometry(prof, 36)
+const hexGeo = new THREE.CylinderGeometry(1, 1, 0.28, 6)
+
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+const mod = (a, n) => ((a % n) + n) % n
+const smooth = x => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x) }
+
+let cleanup = null
+
+function build(v) {
+  if (cleanup) cleanup()
+  const rand = rng(Math.round(v.graine))
+  const fogC = new THREE.Color(v.cBrouillard)
+  scene.fog = new THREE.FogExp2(fogC, v.brouillard)
+  renderer.setClearColor(fogC, 1)
+  tunnelMat.color.set(v.cTunnel).multiplyScalar(1.6)
+  tunnelMat.bumpScale = 3 * v.relief
+
+  const RANGE = 48
+  const cellMat = new THREE.MeshPhysicalMaterial({ color: v.cGlobule, roughness: 0.4, clearcoat: 0.8, clearcoatRoughness: 0.25, side: THREE.DoubleSide, emissive: new THREE.Color(v.cGlobule).multiplyScalar(v.eclat) })
+  const hexMat = new THREE.MeshStandardMaterial({ color: v.cGlucose, emissive: v.cGlucose, emissiveIntensity: 2.4, roughness: 0.3 })
+  const cells = new THREE.InstancedMesh(cellGeo, cellMat, v.nbGlobules)
+  const hexes = new THREE.InstancedMesh(hexGeo, hexMat, v.nbGlucose)
+  cells.frustumCulled = false; hexes.frustumCulled = false
+  scene.add(cells, hexes)
+
+  const mk = (n, rmax, cmin, cmax, smin, smax) => Array.from({ length: n }, () => {
+    const a = rand() * Math.PI * 2, r = rmax * Math.sqrt(rand())
+    return { x: Math.cos(a) * r, y: Math.sin(a) * r, d0: rand() * RANGE, c: cmin + rand() * (cmax - cmin), s: smin + rand() * (smax - smin),
+      w: 0.3 + rand() * 0.6, ph: rand() * 6.28, rx: rand() * 6.28, ry: rand() * 6.28, ox: 0.4 + rand(), oy: 0.4 + rand(), u: rand() }
+  })
+  const C = mk(v.nbGlobules, 2.3, 1.3, 2.4, 0.3, 0.46)
+  const G = mk(v.nbGlucose, 2.4, 1.6, 2.8, 0.08, 0.13)
+
+  const s = { dens: 0, level: 0.18, can: 0, cap: 0 }
+  const dummy = new THREE.Object3D()
+  const tl = gsap.timeline({ paused: true, onUpdate: draw })
+  const camZ = t => -v.vitesse * t
+
+  function place(list, mesh, t, fn) {
+    const cz = camZ(t)
+    const zone = smooth((t - 11.7) / 0.6)
+    const v3 = new THREE.Vector3()
+    list.forEach((o, i) => {
+      const d = mod(o.d0 - o.c * t + 3, RANGE) - 3
+      const far = smooth((RANGE - d) / 8)
+      const near = smooth((d - 1.5) / 4)
+      dummy.position.set(o.x + Math.sin(t * o.w + o.ph) * 0.25, o.y + Math.cos(t * o.w * 0.8 + o.ph) * 0.25, cz - d)
+      dummy.rotation.set(o.rx + t * o.ox, o.ry + t * o.oy, 0)
+      let clear = 1
+      if (zone > 0) { v3.copy(dummy.position).project(camera)
+        const inZone = smooth((0.8 - Math.abs(v3.x)) / 0.2) * smooth((-0.05 - v3.y) / 0.25)
+        clear = 1 - zone * inZone }
+      const k = o.s * far * near * clear * fn(o)
+      dummy.scale.setScalar(Math.max(k, 1e-4))
+      dummy.updateMatrix()
+      mesh.setMatrixAt(i, dummy.matrix)
+    })
+    mesh.instanceMatrix.needsUpdate = true
+  }
+
+  function draw() {
+    const t = tl.time()
+    camera.position.set(Math.sin(t * 0.6) * 0.18, Math.cos(t * 0.45) * 0.14, camZ(t))
+    camera.rotation.set(Math.sin(t * 0.37) * 0.03, Math.sin(t * 0.5) * 0.045, Math.sin(t * 0.3) * 0.02)
+    camera.updateMatrixWorld()
+    place(C, cells, t, () => 1)
+    place(G, hexes, t, o => smooth((s.dens - o.u) * 6))
+    renderer.render(scene, camera)
+
+    g.clearRect(0, 0, W, H)
+    g.drawImage(renderer.domElement, 0, 0, W, H)
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, H * 0.95)
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(10,0,2,0.55)')
+    g.fillStyle = vg; g.fillRect(0, 0, W, H)
+
+    if (v.canette && s.can > 0.001) drawCan(160, 120, s.can, t)
+    if (v.jauge) drawGauge()
+    if (s.cap > 0.001) drawCaption()
+  }
+
+  function drawCan(x, y, a, t) {
+    const sc = 0.4 + 0.6 * a, bw = 90, bh = 140
+    g.save()
+    g.globalAlpha = Math.min(1, a)
+    g.translate(x + bw / 2 + 6, y + bh / 2 + 14 + Math.sin(t * 1.5) * 3)
+    g.scale(sc, sc)
+    g.shadowColor = 'rgba(0,0,0,0.5)'; g.shadowBlur = 18
+    g.fillStyle = '#d8dde2'
+    g.beginPath(); g.roundRect(-bw / 2, -bh / 2, bw, bh, 12); g.fill()
+    g.shadowBlur = 0
+    g.fillStyle = '#c0281f'; g.fillRect(-bw / 2, -bh / 2 + 28, bw, bh - 56)
+    g.fillStyle = 'rgba(255,255,255,0.9)'
+    g.beginPath(); g.moveTo(-bw / 2, 0); g.bezierCurveTo(-20, -22, 20, 22, bw / 2, 0); g.lineTo(bw / 2, 14); g.bezierCurveTo(20, 36, -20, -8, -bw / 2, 14); g.fill()
+    g.fillStyle = '#9aa1a8'
+    g.beginPath(); g.ellipse(0, -bh / 2, bw / 2 - 6, 8, 0, 0, 7); g.fill()
+    g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(-bw / 2 + 10, -bh / 2 + 14, 8, bh - 28)
+    g.restore()
+  }
+
+  function drawGauge() {
+    const w = 360, h = 14, x = W - 160 - w, y = 150
+    g.save(); g.globalAlpha = 0.8
+    g.fillStyle = v.cTexte; g.font = '600 36px Montserrat'; g.textAlign = 'left'; g.textBaseline = 'alphabetic'
+    g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 8
+    g.fillText(v.libGlyc, x, y - 22)
+    g.shadowBlur = 0
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.beginPath(); g.roundRect(x, y, w, h, h / 2); g.fill()
+    const fw = Math.max(h, w * s.level)
+    const gr = g.createLinearGradient(x, 0, x + w, 0); gr.addColorStop(0, '#ffe08a'); gr.addColorStop(1, v.cGlucose)
+    g.fillStyle = gr; g.beginPath(); g.roundRect(x, y, fw, h, h / 2); g.fill()
+    g.restore()
+  }
+
+  function drawCaption() {
+    g.save()
+    g.font = `700 ${v.tailleLeg}px Montserrat`
+    const words = v.legende.split(' '), lines = []; let cur = ''
+    for (const wd of words) { const tst = cur ? cur + ' ' + wd : wd; if (g.measureText(tst).width > 1500 && cur) { lines.push(cur); cur = wd } else cur = tst }
+    lines.push(cur)
+    const lh = v.tailleLeg * 1.25, y0 = H - 54 - 30 - (lines.length - 1) * lh
+    g.globalAlpha = s.cap
+    const bg = g.createLinearGradient(0, y0 - 140, 0, H); bg.addColorStop(0, 'rgba(10,0,2,0)'); bg.addColorStop(1, 'rgba(10,0,2,0.75)')
+    g.fillStyle = bg; g.fillRect(0, y0 - 140, W, H - y0 + 140)
+    g.fillStyle = v.cTexte; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+    g.shadowColor = 'rgba(0,0,0,0.7)'; g.shadowBlur = 14
+    lines.forEach((l, i) => g.fillText(l, W / 2, y0 + i * lh + (1 - s.cap) * 16))
+    g.restore()
+  }
+
+  tl.to({}, { duration: 15 }, 0)
+  tl.to(s, { can: 1, duration: 0.6, ease: 'back.out(1.7)' }, v.tCanette)
+  tl.to(s, { dens: 1, duration: Math.max(0.5, v.tPic - v.tGlucose0), ease: 'sine.inOut' }, v.tGlucose0)
+  tl.to(s, { dens: 0, duration: Math.max(0.5, v.tFin - v.tPic), ease: 'sine.inOut' }, v.tPic)
+  tl.to(s, { level: 0.85, duration: Math.max(0.5, v.tPic - v.tGlucose0 - 0.3), ease: 'sine.inOut' }, v.tGlucose0 + 0.8)
+  tl.to(s, { level: 0.22, duration: Math.max(0.5, v.tFin - v.tPic), ease: 'sine.inOut' }, v.tPic + 0.8)
+  tl.to(s, { cap: 1, duration: 0.7, ease: 'power2.out' }, v.tLegende)
+
+  cleanup = () => { scene.remove(cells, hexes); cells.dispose(); hexes.dispose(); cellMat.dispose(); hexMat.dispose() }
+  draw()
+  return tl
+}
+
+register({ params, build, fps: 30, width: W, height: H, background: '#2a050a', poster: 9 })
+</script>
+</body>
+</html>

@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Packshot jambon — même prix, moins de jambon</title></head>
+<body>
+<canvas width="1080" height="1920"></canvas>
+<script type="module">
+import { gsap } from 'gsap'
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { register } from '/anim-runtime.js'
+import '@fontsource/montserrat/700.css'
+import '@fontsource/montserrat/800.css'
+
+const W = 1080, H = 1920
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+
+const ease = (label1, label2) => [
+  { value: 'sine.inOut', label: label1 }, { value: 'power2.inOut', label: label2 },
+  { value: 'power3.inOut', label: 'Marquée' }, { value: 'none', label: 'Linéaire' }]
+
+const params = {
+  titre:      { type: 'text', label: 'Titre', value: 'Même prix, moins de jambon', group: 'Texte' },
+  nomProduit: { type: 'text', label: 'Nom sur la barquette', value: 'JAMBON SUPÉRIEUR', group: 'Texte' },
+  unite:      { type: 'text', label: 'Unité du poids', value: 'g', group: 'Texte' },
+  prix:       { type: 'text', label: 'Prix affiché', value: '4,20 €', group: 'Texte' },
+  tailleTitre:{ type: 'range', label: 'Taille du titre (px)', value: 84, min: 56, max: 110, step: 2, group: 'Texte' },
+
+  poidsDebut: { type: 'number', label: 'Poids de départ', value: 500, min: 50, max: 2000, step: 10, group: 'Données' },
+  poidsFin:   { type: 'number', label: "Poids d'arrivée", value: 430, min: 50, max: 2000, step: 10, group: 'Données' },
+  reduction:  { type: 'range', label: 'Rétrécissement de la barquette (%)', value: 15, min: 0, max: 40, step: 1, group: 'Données' },
+  tranches:   { type: 'range', label: 'Nombre de tranches', value: 8, min: 4, max: 12, step: 1, group: 'Données' },
+
+  couleurFond:  { type: 'color', label: 'Fond (haut)', value: '#eef0ec', group: 'Couleurs' },
+  couleurFond2: { type: 'color', label: 'Fond (bas)', value: '#d9ddd5', group: 'Couleurs' },
+  couleurSol:   { type: 'color', label: 'Sol', value: '#f4f5f1', group: 'Couleurs' },
+  couleurTexte: { type: 'color', label: 'Texte', value: '#26302a', group: 'Couleurs' },
+  couleurSauge: { type: 'color', label: 'Pastille du poids', value: '#9CAF88', group: 'Couleurs' },
+  couleurPrix:  { type: 'color', label: 'Prix (au repos)', value: '#26302a', group: 'Couleurs' },
+  couleurOrange:{ type: 'color', label: 'Prix (allumé)', value: '#ff7a1a', group: 'Couleurs' },
+  couleurJambon:{ type: 'color', label: 'Tranches de jambon', value: '#e8929a', group: 'Couleurs' },
+  couleurBarquette:{ type: 'color', label: 'Barquette', value: '#3a3f42', group: 'Couleurs' },
+
+  duree:       { type: 'range', label: 'Durée totale (s)', value: 10, min: 6, max: 20, step: 0.5, group: 'Rythme' },
+  debutRetrecit:{ type: 'range', label: 'Début du rétrécissement (s)', value: 5, min: 2, max: 14, step: 0.1, group: 'Rythme' },
+  dureeRetrecit:{ type: 'range', label: 'Durée du rétrécissement (s)', value: 2, min: 0.5, max: 5, step: 0.1, group: 'Rythme' },
+  debutPrix:   { type: 'range', label: "Moment où le prix s'allume (s)", value: 8.2, min: 3, max: 18, step: 0.1, group: 'Rythme' },
+  dureePrix:   { type: 'range', label: "Durée de l'allumage (s)", value: 0.6, min: 0.2, max: 2, step: 0.1, group: 'Rythme' },
+  angleDepart: { type: 'range', label: 'Angle de départ (°)', value: -50, min: -180, max: 0, step: 5, group: 'Rythme' },
+  angleFin:    { type: 'range', label: 'Angle après la rotation (°)', value: 15, min: -60, max: 90, step: 5, group: 'Rythme' },
+  dureeRotation:{ type: 'range', label: 'Durée de la rotation (s)', value: 4.5, min: 1, max: 8, step: 0.1, group: 'Rythme' },
+  courbeRot:   { type: 'select', label: 'Courbe de la rotation', value: 'sine.inOut', group: 'Rythme', options: ease('Douce', 'Franche') },
+  courbeRetrecit:{ type: 'select', label: 'Courbe du rétrécissement', value: 'power2.inOut', group: 'Rythme', options: ease('Douce', 'Franche') },
+
+  reflet:   { type: 'boolean', label: 'Reflet sur le sol', value: true, group: 'Éléments' },
+  etiquette:{ type: 'boolean', label: 'Étiquette sur le film', value: true, group: 'Éléments' },
+  pastille: { type: 'boolean', label: 'Pastille du poids', value: true, group: 'Éléments' },
+  poussee:  { type: 'range', label: 'Avance de la caméra (%)', value: 6, min: 0, max: 20, step: 1, group: 'Éléments' },
+}
+
+await document.fonts.load('800 84px Montserrat')
+await document.fonts.load('700 84px Montserrat')
+
+// ---- 3D (créé une fois) ----
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(1)
+renderer.setSize(W, H, false)
+renderer.setClearColor(0x000000, 0)
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.05
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+
+const scene = new THREE.Scene()
+const pmrem = new THREE.PMREMGenerator(renderer)
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+scene.environmentIntensity = 0.7
+
+const camera = new THREE.PerspectiveCamera(30, W / H, 0.1, 100)
+
+const key = new THREE.DirectionalLight(0xfff4e6, 2.4)
+key.position.set(3.5, 7, 4.5)
+key.castShadow = true
+key.shadow.mapSize.set(2048, 2048)
+key.shadow.radius = 7
+key.shadow.bias = -0.0004
+Object.assign(key.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 1, far: 20 })
+const rim = new THREE.DirectionalLight(0xcfe3c0, 1.6)
+rim.position.set(-4, 3, -5)
+const fill = new THREE.DirectionalLight(0xffffff, 0.5)
+fill.position.set(-5, 2, 4)
+scene.add(key, rim, fill)
+
+const floorTexCanvas = document.createElement('canvas')
+floorTexCanvas.width = floorTexCanvas.height = 256
+{
+  const c = floorTexCanvas.getContext('2d')
+  const gr = c.createRadialGradient(128, 128, 10, 128, 128, 128)
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.55, '#bbb'); gr.addColorStop(1, '#000')
+  c.fillStyle = gr; c.fillRect(0, 0, 256, 256)
+}
+const floorAlpha = new THREE.CanvasTexture(floorTexCanvas)
+const floorMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.86, alphaMap: floorAlpha, depthWrite: false, toneMapped: false })
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), floorMat)
+floor.renderOrder = 1
+const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(16, 16).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.28 }))
+shadowPlane.position.y = 0.002
+shadowPlane.receiveShadow = true
+shadowPlane.renderOrder = 2
+scene.add(floor, shadowPlane)
+
+const mirror = new THREE.Group()
+mirror.scale.y = -1
+scene.add(mirror)
+
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+
+function roundedRect(w, d, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -d / 2
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r)
+  s.lineTo(x + w, y + d - r); s.quadraticCurveTo(x + w, y + d, x + w - r, y + d)
+  s.lineTo(x + r, y + d); s.quadraticCurveTo(x, y + d, x, y + d - r)
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y)
+  return s
+}
+
+let disposables = []
+let rigA = null, rigB = null
+
+function makePack(v) {
+  const rig = new THREE.Group()
+  const trackG = [], trackM = []
+  const geo = (x) => { trackG.push(x); return x }
+  const mat = (x) => { trackM.push(x); return x }
+  const TW = 2.6, TD = 1.9, TH = 0.34
+
+  const trayMat = mat(new THREE.MeshPhysicalMaterial({ color: v.couleurBarquette, roughness: 0.45, clearcoat: 0.4, clearcoatRoughness: 0.35 }))
+  const walls = roundedRect(TW, TD, 0.2)
+  walls.holes.push(roundedRect(TW - 0.12, TD - 0.12, 0.14))
+  const wallGeo = geo(new THREE.ExtrudeGeometry(walls, { depth: TH, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 16 }).rotateX(-Math.PI / 2))
+  const bottomGeo = geo(new THREE.ExtrudeGeometry(roundedRect(TW - 0.1, TD - 0.1, 0.16), { depth: 0.05, bevelEnabled: false, curveSegments: 16 }).rotateX(-Math.PI / 2))
+  const flangeShape = roundedRect(TW + 0.14, TD + 0.14, 0.24)
+  flangeShape.holes.push(roundedRect(TW - 0.08, TD - 0.08, 0.16))
+  const flangeGeo = geo(new THREE.ExtrudeGeometry(flangeShape, { depth: 0.03, bevelEnabled: false, curveSegments: 16 }).rotateX(-Math.PI / 2))
+  const wallM = new THREE.Mesh(wallGeo, trayMat), botM = new THREE.Mesh(bottomGeo, trayMat), flM = new THREE.Mesh(flangeGeo, trayMat)
+  flM.position.y = TH - 0.03
+  rig.add(wallM, botM, flM)
+
+  // tranches (positions tirées une fois, graine fixe)
+  const rnd = mulberry32(42)
+  const n = Math.round(v.tranches), perRow = Math.ceil(n / 2)
+  const sliceGeo = geo(new THREE.ExtrudeGeometry((() => {
+    const s = new THREE.Shape(); s.absellipse(0, 0, 0.62, 0.46, 0, Math.PI * 2, false, 0); return s
+  })(), { depth: 0.022, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.01, bevelSegments: 2, curveSegments: 32 }).rotateX(-Math.PI / 2))
+  const base = new THREE.Color(v.couleurJambon)
+  for (let i = 0; i < n; i++) {
+    const row = i % 2, k = Math.floor(i / 2)
+    const m = mat(new THREE.MeshPhysicalMaterial({
+      color: base.clone().offsetHSL((rnd() - 0.5) * 0.015, 0, (rnd() - 0.5) * 0.06),
+      roughness: 0.42, clearcoat: 0.35, clearcoatRoughness: 0.4, sheen: 0.4, sheenColor: new THREE.Color('#ffd5d8') }))
+    const s = new THREE.Mesh(sliceGeo, m)
+    const span = 1.55
+    s.position.set(perRow > 1 ? -span / 2 + (k / (perRow - 1)) * span + (row ? 0.25 : 0) - 0.12 : 0,
+      0.055 + k * 0.014 + row * 0.007, row ? 0.42 : -0.42)
+    s.position.z += (rnd() - 0.5) * 0.08
+    s.rotation.set((rnd() - 0.5) * 0.06, (rnd() - 0.5) * 0.25, (rnd() - 0.5) * 0.06)
+    s.scale.set(0.9 + rnd() * 0.12, 1, 0.92 + rnd() * 0.1)
+    rig.add(s)
+  }
+
+  // film transparent bombé
+  const fw = TW + 0.1, fd = TD + 0.1
+  const fg = geo(new THREE.PlaneGeometry(fw, fd, 56, 40).rotateX(-Math.PI / 2))
+  const p = fg.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i)
+    const u = x / (fw / 2), w = z / (fd / 2)
+    const env = Math.max(0, 1 - u * u) * Math.max(0, 1 - w * w)
+    const wr = 0.012 * Math.sin(x * 9 + z * 5) * Math.sin(z * 7 - x * 3) * Math.min(1, env * 3)
+    p.setY(i, TH + 0.01 + 0.17 * Math.pow(env, 0.6) + wr)
+  }
+  fg.computeVertexNormals()
+  const filmMat = mat(new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.16, clearcoat: 1, clearcoatRoughness: 0.03, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 }))
+  const film = new THREE.Mesh(fg, filmMat)
+  film.renderOrder = 3
+  rig.add(film)
+
+  if (v.etiquette) {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 160
+    const t = c.getContext('2d')
+    t.fillStyle = 'rgba(250,250,246,0.94)'; t.beginPath(); t.roundRect(0, 0, 512, 160, 22); t.fill()
+    t.fillStyle = v.couleurSauge; t.fillRect(0, 0, 512, 22)
+    t.fillStyle = '#26302a'; t.textAlign = 'center'; t.textBaseline = 'middle'
+    t.font = '800 46px Montserrat'; t.fillText(v.nomProduit, 256, 94, 470)
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8
+    trackM.push(tex)
+    const lm = mat(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, transparent: true }))
+    const lg = geo(new THREE.PlaneGeometry(1.1, 0.34).rotateX(-Math.PI / 2))
+    const lab = new THREE.Mesh(lg, lm)
+    lab.position.set(0, TH + 0.01 + 0.17 + 0.012, 0)
+    lab.rotation.y = Math.PI
+    lab.renderOrder = 4
+    rig.add(lab)
+  }
+
+  rig.traverse(o => { if (o.isMesh) { o.castShadow = o !== film && o.renderOrder !== 4; o.receiveShadow = true } })
+  return { rig, trackG, trackM }
+}
+
+function lerpHex(a, b, t) { return '#' + new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString() }
+// la couleur d'un THREE.Color est linéaire : on mélange en sRGB à la main
+function mixHex(a, b, t) {
+  const pa = [1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16)), pb = [1, 3, 5].map(i => parseInt(b.slice(i, i + 2), 16))
+  return '#' + pa.map((x, i) => Math.round(x + (pb[i] - x) * t).toString(16).padStart(2, '0')).join('')
+}
+
+function wrap(text, maxW) {
+  const words = text.split(/\s+/), lines = []; let cur = ''
+  for (const w of words) {
+    const test = cur ? cur + ' ' + w : w
+    if (cur && g.measureText(test).width > maxW) { lines.push(cur); cur = w } else cur = test
+  }
+  if (cur) lines.push(cur)
+  return lines
+}
+
+function build(v) {
+  disposables.forEach(d => d.dispose && d.dispose()); disposables = []
+  if (rigA) { scene.remove(rigA); mirror.remove(rigB) }
+  const made = makePack(v)
+  disposables.push(...made.trackG, ...made.trackM)
+  rigA = made.rig; rigB = rigA.clone()
+  rigB.traverse(o => { o.castShadow = false })
+  scene.add(rigA); mirror.add(rigB)
+  mirror.visible = v.reflet
+  floorMat.color.set(v.couleurSol)
+
+  const s = { intro: 0, rot: v.angleDepart, shrink: 0, w: v.poidsDebut, lit: 0, cam: 0 }
+  const deg = Math.PI / 180
+
+  function draw() {
+    const sc = (0.94 + 0.06 * s.intro) * (1 - (v.reduction / 100) * s.shrink)
+    for (const r of [rigA, rigB]) {
+      r.rotation.y = s.rot * deg
+      r.scale.setScalar(sc)
+      r.position.y = (1 - s.intro) * 0.5
+    }
+    const push = 1 - (v.poussee / 100) * s.cam
+    camera.position.set(0.0, 5.6 * push, 11.6 * push)
+    camera.lookAt(0, -0.3, 0)
+    renderer.render(scene, camera)
+
+    g.clearRect(0, 0, W, H)
+    const bg = g.createLinearGradient(0, 0, 0, H)
+    bg.addColorStop(0, v.couleurFond); bg.addColorStop(1, v.couleurFond2)
+    g.fillStyle = bg; g.fillRect(0, 0, W, H)
+    g.globalAlpha = s.intro
+    g.drawImage(renderer.domElement, 0, 0, W, H)
+    g.globalAlpha = 1
+
+    // titre
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+    g.font = `800 ${v.tailleTitre}px Montserrat`
+    const lines = wrap(v.titre, W - 200).slice(0, 2)
+    const lh = v.tailleTitre * 1.18
+    const ta = Math.min(1, s.intro * 1.2)
+    g.globalAlpha = ta
+    g.fillStyle = v.couleurTexte
+    lines.forEach((l, i) => g.fillText(l, W / 2, 330 + i * lh + (1 - ta) * 24))
+    g.fillStyle = v.couleurSauge
+    g.beginPath(); g.roundRect(W / 2 - 70, 330 + (lines.length - 1) * lh + 36, 140, 10, 5); g.fill()
+    g.globalAlpha = 1
+
+    // poids
+    const wt = `${Math.round(s.w)} ${v.unite}`
+    if (v.pastille) {
+      g.font = '800 120px Montserrat'
+      const tw = Math.max(g.measureText(wt).width, g.measureText(`${v.poidsDebut} ${v.unite}`).width)
+      g.globalAlpha = s.intro
+      g.fillStyle = v.couleurSauge
+      g.beginPath(); g.roundRect(W / 2 - tw / 2 - 50, 1170, tw + 100, 170, 36); g.fill()
+      g.fillStyle = '#1f2a1b'; g.textBaseline = 'middle'
+      g.fillText(wt, W / 2, 1258)
+      g.globalAlpha = 1
+    }
+    // prix
+    const col = mixHex(v.couleurPrix, v.couleurOrange, s.lit)
+    g.font = '800 150px Montserrat'; g.textBaseline = 'middle'
+    g.save()
+    if (s.lit > 0) { g.shadowColor = v.couleurOrange; g.shadowBlur = 50 * s.lit }
+    g.globalAlpha = s.intro
+    g.fillStyle = col
+    g.fillText(v.prix, W / 2, 1460)
+    g.restore()
+    g.textBaseline = 'alphabetic'
+  }
+
+  const tl = gsap.timeline({ paused: true, onUpdate: draw })
+  tl.to(s, { intro: 1, duration: 1, ease: 'power3.out' }, 0)
+  tl.to(s, { rot: v.angleFin, duration: v.dureeRotation, ease: v.courbeRot }, 0)
+  tl.to(s, { rot: v.angleFin + 6, duration: Math.max(0.1, v.duree - v.dureeRotation), ease: 'none' }, v.dureeRotation)
+  tl.to(s, { cam: 1, duration: v.duree, ease: 'sine.inOut' }, 0)
+  tl.to(s, { shrink: 1, duration: v.dureeRetrecit, ease: v.courbeRetrecit }, v.debutRetrecit)
+  tl.to(s, { w: v.poidsFin, duration: v.dureeRetrecit, ease: v.courbeRetrecit }, v.debutRetrecit)
+  tl.to(s, { lit: 1, duration: v.dureePrix, ease: 'power2.out' }, v.debutPrix)
+  tl.to({}, { duration: 0.001 }, v.duree)
+  draw()
+  return tl
+}
+
+register({ params, build, fps: 30, width: W, height: H, background: '#eef0ec', poster: 9.2 })
+</script>
+</body>
+</html>

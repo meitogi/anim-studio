@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Ion nitrite NO₂⁻ — 3D</title>
+<style>html,body{margin:0;background:transparent}</style></head>
+<body>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import * as THREE from 'three'
+import { gsap } from 'gsap'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js'
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js'
+import { register } from '/anim-runtime.js'
+import '@fontsource/montserrat/600.css'
+import '@fontsource/montserrat/700.css'
+
+const W = 1920, H = 1080
+const ease = (g, d) => ({ type: 'select', label: g, value: d, group: 'Rythme',
+  options: [{ value: 'sine.inOut', label: 'Douce' }, { value: 'power2.inOut', label: 'Marquée' }, { value: 'expo.inOut', label: 'Vive' }] })
+
+const params = {
+  titre:      { type: 'text', label: 'Titre final', value: 'Nitrite (E250)', group: 'Texte' },
+  symN:       { type: 'text', label: 'Étiquette de l’azote', value: 'N', group: 'Texte' },
+  nomN:       { type: 'text', label: 'Légende de l’azote', value: 'azote', group: 'Texte' },
+  symO:       { type: 'text', label: 'Étiquette de l’oxygène', value: 'O', group: 'Texte' },
+  nomO:       { type: 'text', label: 'Légende de l’oxygène', value: 'oxygène', group: 'Texte' },
+  tailleTitre:{ type: 'range', label: 'Taille du titre (px)', value: 104, min: 64, max: 150, step: 2, group: 'Texte' },
+  tailleEtiq: { type: 'range', label: 'Taille des étiquettes (px)', value: 64, min: 48, max: 100, step: 2, group: 'Texte' },
+
+  couleurN:   { type: 'color', label: 'Couleur de l’azote', value: '#2f6bff', group: 'Couleurs' },
+  couleurO:   { type: 'color', label: 'Couleur de l’oxygène', value: '#e5313b', group: 'Couleurs' },
+  fondHaut:   { type: 'color', label: 'Fond : haut', value: '#10215a', group: 'Couleurs' },
+  fondBas:    { type: 'color', label: 'Fond : bas', value: '#040815', group: 'Couleurs' },
+  contour:    { type: 'color', label: 'Lumière de contour', value: '#5f8bff', group: 'Couleurs' },
+  couleurTexte:{ type: 'color', label: 'Couleur du texte', value: '#ffffff', group: 'Couleurs' },
+  couleurSerie:{ type: 'color', label: 'Couleur d’accent (titre)', value: '#9CAF88', group: 'Couleurs' },
+
+  angle:      { type: 'range', label: 'Angle O–N–O (°)', value: 115, min: 90, max: 140, step: 1, group: 'Molécule' },
+  longueur:   { type: 'range', label: 'Longueur des liaisons', value: 1.5, min: 1.1, max: 2, step: 0.05, group: 'Molécule' },
+  rayonN:     { type: 'range', label: 'Taille de l’azote', value: 0.42, min: 0.25, max: 0.7, step: 0.01, group: 'Molécule' },
+  rayonO:     { type: 'range', label: 'Taille des oxygènes', value: 0.40, min: 0.25, max: 0.7, step: 0.01, group: 'Molécule' },
+  rayonLiaison:{ type: 'range', label: 'Épaisseur des bâtonnets', value: 0.09, min: 0.04, max: 0.2, step: 0.01, group: 'Molécule' },
+  transmission:{ type: 'range', label: 'Transparence du verre', value: 0.65, min: 0, max: 1, step: 0.05, group: 'Matière' },
+  rugosite:   { type: 'range', label: 'Rugosité du verre', value: 0.08, min: 0, max: 0.5, step: 0.01, group: 'Matière' },
+  reflets:    { type: 'range', label: 'Intensité des reflets', value: 1.1, min: 0, max: 2.5, step: 0.05, group: 'Lumière' },
+  lumiere:    { type: 'range', label: 'Lumière principale', value: 3.2, min: 0, max: 8, step: 0.1, group: 'Lumière' },
+  intContour: { type: 'range', label: 'Lumière de contour', value: 5, min: 0, max: 12, step: 0.5, group: 'Lumière' },
+  ombre:      { type: 'range', label: 'Opacité des ombres', value: 0.4, min: 0, max: 0.8, step: 0.05, group: 'Lumière' },
+  bloom:      { type: 'range', label: 'Intensité du bloom', value: 0.35, min: 0, max: 1.2, step: 0.05, group: 'Image' },
+  flou:       { type: 'range', label: 'Profondeur de champ', value: 1, min: 0, max: 3, step: 0.1, group: 'Image' },
+  exposition: { type: 'range', label: 'Exposition', value: 1.05, min: 0.6, max: 1.6, step: 0.05, group: 'Image' },
+
+  angleDepart:{ type: 'range', label: 'Angle de départ de la caméra (°)', value: -50, min: -90, max: 90, step: 5, group: 'Caméra' },
+  tour:       { type: 'range', label: 'Rotation totale (°)', value: 110, min: 0, max: 360, step: 5, group: 'Caméra' },
+  distance:   { type: 'range', label: 'Distance de la caméra', value: 8.5, min: 5, max: 14, step: 0.5, group: 'Caméra' },
+  distanceZoom:{ type: 'range', label: 'Distance au zoom sur l’azote', value: 4, min: 2.5, max: 8, step: 0.25, group: 'Caméra' },
+  debutZoom:  { type: 'range', label: 'Début du rapprochement (s)', value: 7, min: 3, max: 10, step: 0.25, group: 'Rythme' },
+  dureeZoom:  { type: 'range', label: 'Durée du rapprochement (s)', value: 3, min: 1, max: 5, step: 0.25, group: 'Rythme' },
+  debutEtiq:  { type: 'range', label: 'Apparition des étiquettes (s)', value: 2.6, min: 1, max: 6, step: 0.1, group: 'Rythme' },
+  debutTitre: { type: 'range', label: 'Apparition du titre (s)', value: 9.6, min: 6, max: 11, step: 0.1, group: 'Rythme' },
+  courbeCam:  ease('Courbe de la caméra', 'sine.inOut'),
+
+  afficherEtiq:{ type: 'boolean', label: 'Afficher les étiquettes', value: true, group: 'Éléments' },
+  afficherTitre:{ type: 'boolean', label: 'Afficher le titre', value: true, group: 'Éléments' },
+  afficherBat:{ type: 'boolean', label: 'Afficher les bâtonnets', value: true, group: 'Éléments' },
+  vignette:   { type: 'boolean', label: 'Vignettage', value: true, group: 'Image' },
+}
+
+await Promise.all([document.fonts.load('700 64px Montserrat'), document.fonts.load('600 40px Montserrat')])
+
+// ---- rendu : WebGL hors écran, recopié sur le canvas 2D visible (étiquettes + titre dessinés par-dessus)
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(1); renderer.setSize(W, H, false)
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+
+const scene = new THREE.Scene()
+const pmrem = new THREE.PMREMGenerator(renderer)
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+const camera = new THREE.PerspectiveCamera(32, W / H, 0.1, 100)
+
+const key = new THREE.DirectionalLight(0xfff1e0, 3)
+key.position.set(-5, 7, 6); key.castShadow = true
+key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 8; key.shadow.bias = -0.0003
+Object.assign(key.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 25 })
+const rim = new THREE.DirectionalLight(0x5f8bff, 5)
+rim.position.set(5, 3, -7)
+const fill = new THREE.HemisphereLight(0x8aa4ff, 0x0a1030, 0.35)
+scene.add(key, rim, fill, camera)
+
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.ShadowMaterial({ opacity: 0.4 }))
+floor.rotation.x = -Math.PI / 2; floor.position.y = -1.35; floor.receiveShadow = true
+scene.add(floor)
+
+const target = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4 })
+const composer = new EffectComposer(renderer, target)
+composer.setPixelRatio(1); composer.setSize(W, H)
+composer.addPass(new RenderPass(scene, camera))
+const bokeh = new BokehPass(scene, camera, { focus: 8.5, aperture: 0.0002, maxblur: 0.01 })
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(W, H), 0.35, 0.6, 0.85)
+composer.addPass(bokeh); composer.addPass(bloomPass); composer.addPass(new OutputPass())
+
+let molecule = null, bgTex = null
+function disposeMolecule() {
+  if (molecule) { molecule.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.() }); scene.remove(molecule); molecule = null }
+  bgTex?.dispose()
+}
+
+function glass(color, v, tint = 1) {
+  return new THREE.MeshPhysicalMaterial({
+    color, metalness: 0, roughness: v.rugosite, transmission: v.transmission, thickness: 0.9, ior: 1.5,
+    attenuationColor: new THREE.Color(color), attenuationDistance: 1.6,
+    clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 1, envMapIntensity: v.reflets, transparent: false,
+  })
+}
+
+function build(v) {
+  disposeMolecule()
+  // fond dégradé bleu nuit
+  const c = document.createElement('canvas'); c.width = 4; c.height = 512
+  const cg = c.getContext('2d'); const gr = cg.createLinearGradient(0, 0, 0, 512)
+  gr.addColorStop(0, v.fondHaut); gr.addColorStop(1, v.fondBas); cg.fillStyle = gr; cg.fillRect(0, 0, 4, 512)
+  bgTex = new THREE.CanvasTexture(c); bgTex.colorSpace = THREE.SRGBColorSpace; scene.background = bgTex
+  scene.environmentIntensity = v.reflets * 0.8
+  renderer.toneMappingExposure = v.exposition
+  key.intensity = v.lumiere; rim.intensity = v.intContour; rim.color.set(v.contour)
+  floor.material.opacity = v.ombre; floor.visible = v.ombre > 0
+  bloomPass.strength = v.bloom; bloomPass.enabled = v.bloom > 0
+  bokeh.enabled = v.flou > 0
+  bokeh.uniforms.aperture.value = 0.00022 * v.flou
+  bokeh.uniforms.maxblur.value = 0.012 * v.flou
+
+  // géométrie : N en haut, deux O en dessous, coudée à `angle` °
+  const L = v.longueur, half = THREE.MathUtils.degToRad(v.angle / 2)
+  const dx = L * Math.sin(half), dy = L * Math.cos(half)
+  const cy = dy / 2                                   // centre le motif sur l'origine
+  const pos = { N: new THREE.Vector3(0, cy, 0), O1: new THREE.Vector3(-dx, cy - dy, 0), O2: new THREE.Vector3(dx, cy - dy, 0) }
+  molecule = new THREE.Group()
+  const matN = glass(v.couleurN, v), matO = glass(v.couleurO, v)
+  const atoms = {}
+  for (const [k, r, m] of [['N', v.rayonN, matN], ['O1', v.rayonO, matO], ['O2', v.rayonO, matO]]) {
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 96, 64), m)
+    mesh.position.copy(pos[k]); mesh.castShadow = true; mesh.scale.setScalar(0.0001)
+    molecule.add(mesh); atoms[k] = { mesh, r }
+  }
+  const bonds = []
+  if (v.afficherBat) for (const k of ['O1', 'O2']) {
+    const pivot = new THREE.Group(); pivot.position.copy(pos.N)
+    const dir = pos[k].clone().sub(pos.N).normalize()
+    pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
+    const half1 = new THREE.Mesh(new THREE.CylinderGeometry(v.rayonLiaison, v.rayonLiaison, L / 2, 32), matN)
+    const half2 = new THREE.Mesh(new THREE.CylinderGeometry(v.rayonLiaison, v.rayonLiaison, L / 2, 32), matO)
+    half1.position.y = L / 4; half2.position.y = 3 * L / 4
+    half1.castShadow = half2.castShadow = true
+    pivot.add(half1, half2); pivot.scale.y = 0.0001; molecule.add(pivot); bonds.push(pivot)
+  }
+  scene.add(molecule)
+
+  const s = { angle: v.angleDepart, elev: 14, r: v.distance, ty: 0, n: 0, o1: 0, o2: 0, b: 0,
+              lN: 0, lO: 0, titre: 0, zoom: 0 }
+  const labelFont = `700 ${v.tailleEtiq}px Montserrat`
+  const capFont = `600 ${Math.round(v.tailleEtiq * 0.6)}px Montserrat`
+
+  const tmp = new THREE.Vector3()
+  const project = (p) => { tmp.copy(p).project(camera); return { x: (tmp.x + 1) / 2 * W, y: (1 - tmp.y) / 2 * H } }
+  const radiusPx = (p, r) => {
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0)
+    const a = project(p), b = project(p.clone().addScaledVector(right, r))
+    return Math.hypot(b.x - a.x, b.y - a.y)
+  }
+
+  function label(k, sym, cap, dirv, amt, textAmt) {
+    if (amt <= 0.001) return
+    const p = pos[k], a = project(p), rp = radiusPx(p, atoms[k].r * atoms[k].mesh.scale.x)
+    const n = Math.hypot(dirv.x, dirv.y), d = { x: dirv.x / n, y: dirv.y / n }
+    const start = { x: a.x + d.x * (rp + 12), y: a.y + d.y * (rp + 12) }
+    const len = 140 * amt
+    const end = { x: start.x + d.x * len, y: start.y + d.y * len }
+    g.save()
+    g.lineCap = 'round'; g.strokeStyle = v.couleurTexte; g.fillStyle = v.couleurTexte
+    g.shadowColor = 'rgba(0,0,0,.6)'; g.shadowBlur = 12
+    g.globalAlpha = 0.85 * Math.min(1, amt * 2)
+    g.lineWidth = 3
+    g.beginPath(); g.moveTo(start.x, start.y); g.lineTo(end.x, end.y); g.stroke()
+    g.beginPath(); g.arc(start.x, start.y, 5, 0, 7); g.fill()
+    g.globalAlpha = textAmt
+    const left = d.x < -0.2, centre = Math.abs(d.x) <= 0.2
+    g.textAlign = centre ? 'center' : left ? 'right' : 'left'
+    const tx = end.x + (centre ? 0 : (left ? -16 : 16))
+    g.font = labelFont; g.textBaseline = d.y < -0.5 ? 'bottom' : 'middle'
+    const ty = end.y + (d.y < -0.5 ? -8 : 0) + (1 - textAmt) * 10
+    g.fillText(sym, tx, ty)
+    g.font = capFont; g.globalAlpha = textAmt * 0.8
+    const capY = d.y < -0.5 ? ty - v.tailleEtiq * 0.95 : ty + v.tailleEtiq * 0.78
+    g.fillText(cap, tx, capY)
+    g.restore()
+  }
+
+  function draw() {
+    // caméra
+    const a = THREE.MathUtils.degToRad(s.angle), e = THREE.MathUtils.degToRad(s.elev)
+    const t0 = new THREE.Vector3(0, s.ty, 0)
+    camera.position.set(t0.x + s.r * Math.sin(a) * Math.cos(e), t0.y + s.r * Math.sin(e), t0.z + s.r * Math.cos(a) * Math.cos(e))
+    camera.lookAt(t0); camera.updateMatrixWorld()
+    bokeh.uniforms.focus.value = s.r
+    atoms.N.mesh.scale.setScalar(Math.max(s.n, 0.0001))
+    atoms.O1.mesh.scale.setScalar(Math.max(s.o1, 0.0001))
+    atoms.O2.mesh.scale.setScalar(Math.max(s.o2, 0.0001))
+    bonds.forEach(b => { b.scale.y = Math.max(s.b, 0.0001) })
+    composer.render()
+
+    g.clearRect(0, 0, W, H)
+    g.drawImage(renderer.domElement, 0, 0, W, H)
+    if (v.vignette) {
+      const vg = g.createRadialGradient(W / 2, H / 2, H * 0.5, W / 2, H / 2, H * 1.05)
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,8,0.45)')
+      g.fillStyle = vg; g.fillRect(0, 0, W, H)
+    }
+    if (v.afficherEtiq) {
+      const nAmt = s.lN, oAmt = s.lO * (1 - s.zoom)
+      label('N', v.symN, v.nomN, { x: 0.35, y: -1 }, nAmt, Math.max(0, (nAmt - 0.5) * 2))
+      for (const k of ['O1', 'O2']) {
+        const dxs = project(pos[k]).x - project(pos.N).x
+        label(k, v.symO, v.nomO, { x: (dxs < 0 ? -1 : 1) * 0.8, y: 0.6 }, oAmt, Math.max(0, (oAmt - 0.5) * 2))
+      }
+    }
+    if (v.afficherTitre && s.titre > 0.001) {
+      const x = 96, y = H - 96 - 20, tt = s.titre
+      g.save()
+      g.font = `700 ${v.tailleTitre}px Montserrat`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'
+      const w = g.measureText(v.titre).width
+      g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 24
+      g.fillStyle = v.couleurSerie; g.globalAlpha = tt
+      g.fillRect(x, y - v.tailleTitre * 0.82, 10, v.tailleTitre * 0.82 * tt)
+      g.beginPath(); g.rect(x + 34, y - v.tailleTitre * 1.2, w + 8, v.tailleTitre * 1.5); g.clip()
+      g.fillStyle = v.couleurTexte
+      g.fillText(v.titre, x + 34, y + (1 - tt) * v.tailleTitre * 0.5)
+      g.restore()
+    }
+  }
+
+  const tl = gsap.timeline({ paused: true, onUpdate: draw })
+  // apparition des atomes et des liaisons
+  tl.to(s, { n: 1, duration: 0.7, ease: 'back.out(1.7)' }, 0.2)
+    .to(s, { b: 1, duration: 0.6, ease: 'power2.out' }, 0.7)
+    .to(s, { o1: 1, duration: 0.7, ease: 'back.out(1.7)' }, 1.1)
+    .to(s, { o2: 1, duration: 0.7, ease: 'back.out(1.7)' }, 1.25)
+  // caméra : tour lent puis rapprochement sur l'azote
+  tl.to(s, { angle: v.angleDepart + v.tour, elev: 8, duration: 12, ease: 'sine.inOut' }, 0)
+    .to(s, { r: v.distanceZoom, ty: pos.N.y, zoom: 1, duration: v.dureeZoom, ease: v.courbeCam }, v.debutZoom)
+  // étiquettes
+  tl.to(s, { lN: 1, duration: 0.9, ease: 'power3.out' }, v.debutEtiq)
+    .to(s, { lO: 1, duration: 0.9, ease: 'power3.out' }, v.debutEtiq + 0.45)
+  // titre
+  tl.to(s, { titre: 1, duration: 0.8, ease: 'power3.out' }, v.debutTitre)
+  tl.to({}, { duration: 0.001 }, 11.999)
+  draw()
+  return tl
+}
+
+register({ params, build, fps: 30, width: W, height: H, background: '#040815', poster: 10.5 })
+</script>
+</body>
+</html>

@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>Ouverture — version finale</title></head>
+<body>
+<canvas width="1920" height="1080"></canvas>
+<script type="module">
+import { gsap } from 'gsap'
+import * as THREE from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { register } from '/anim-runtime.js'
+import '@fontsource/bebas-neue/400.css'
+import '@fontsource/montserrat/800.css'
+import { W, H, computeLayout, planFlights } from './layout.js'
+
+const canvas = document.querySelector('canvas')
+const g = canvas.getContext('2d')
+
+// Les quatre réglages utiles ; le reste (rythme, lumière, pastilles…) est fixé dans le code.
+const params = {
+  titre:    { type: 'text', label: 'Titre', value: 'Ultra-transformé :', group: 'Texte' },
+  sousTitre:{ type: 'text', label: 'Sous-titre', value: "ce qu'on mange vraiment", group: 'Texte' },
+  accent:   { type: 'color', label: "Couleur d'accent (mot souligné)", value: '#ffd23f', group: 'Couleurs' },
+  duree:    { type: 'range', label: 'Durée totale (s, dernière image tenue 1,5 s)', value: 8, min: 6, max: 12, step: 0.5, group: 'Rythme' },
+}
+
+// ---------- constantes de la version finale ----------
+const FOND = '#0b0b0e', TEXTE = '#f4f1ea', LIGNE2 = '#b4b1a8', RIM = '#ff7a3d'
+const PAQUET = '#c8372d', CREME = '#f5e4c3'
+const HOLD = 1.5                    // la dernière image tient 1,5 s
+const BASE_ACTIVE = 8 - HOLD        // durée de l'action à 8 s : 6,5 s
+const DECALAGE = 21                 // paquet poussé vers la gauche (% de la largeur)
+const BADGES = [['E1··', '#c4472d'], ['E2··', '#f2b01e'], ['E3··', '#fff1d6'], ['E4··', '#f08a24'], ['E6··', '#9c2f3f']]
+const FLY = 1.0, POP = 0.45         // vol et apparition d'une pastille (s, pour 8 s)
+const GRAIN_FPS = 24, TILES = 6, TS = 384
+
+await document.fonts.load('400 200px "Bebas Neue"')
+await document.fonts.load('800 80px Montserrat')
+
+// ---------- outils ----------
+function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t) }
+const hex = (c) => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16))
+const mixHex = (a, b, k) => { const A = hex(a), B = hex(b); return `rgb(${A.map((x, i) => Math.round(x + (B[i] - x) * k)).join(',')})` }
+const lum = (c) => { const [r, gg, b] = hex(c); return (0.2126 * r + 0.7152 * gg + 0.0722 * b) / 255 }
+const frameRand = (f, k) => mulberry32(f * 977 + k * 131 + 7)()
+
+const tiles = []
+{
+  const rnd = mulberry32(2024)
+  for (let k = 0; k < TILES; k++) {
+    const c = document.createElement('canvas'); c.width = c.height = TS
+    const x = c.getContext('2d'); const img = x.createImageData(TS, TS)
+    for (let i = 0; i < TS * TS; i++) {
+      const light = rnd() > 0.5 ? 255 : 0
+      img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = light
+      img.data[i * 4 + 3] = Math.pow(rnd(), 3) * 255
+    }
+    x.putImageData(img, 0, 0)
+    tiles.push(c)
+  }
+}
+
+// ---------- 3D : créé une fois ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true })
+renderer.setPixelRatio(1)
+renderer.setSize(W, H, false)
+renderer.setClearColor(0x000000, 0)
+renderer.outputColorSpace = THREE.SRGBColorSpace
+renderer.toneMapping = THREE.ACESFilmicToneMapping
+renderer.toneMappingExposure = 1.0
+renderer.shadowMap.enabled = true
+renderer.shadowMap.type = THREE.PCFSoftShadowMap
+
+const scene = new THREE.Scene()
+const pmrem = new THREE.PMREMGenerator(renderer)
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+scene.environmentIntensity = 0.6
+const camera = new THREE.PerspectiveCamera(32, W / H, 2, 60)
+
+const lightRig = new THREE.Group()
+const key = new THREE.DirectionalLight(0xfff1de, 3.2)
+key.position.set(4, 8, 6)
+key.castShadow = true
+key.shadow.mapSize.set(2048, 2048)
+key.shadow.radius = 7
+key.shadow.bias = -0.0005
+Object.assign(key.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5, near: 1, far: 25 })
+const rimColor = new THREE.Color(RIM)
+const rimA = new THREE.DirectionalLight(rimColor, 4.2); rimA.position.set(-5, 4, -6)
+const rimB = new THREE.DirectionalLight(rimColor, 2.6); rimB.position.set(6, 3, -5)
+const fill = new THREE.DirectionalLight(0xdfe9ff, 0.45); fill.position.set(-6, 2, 5)
+lightRig.add(key, rimA, rimB, fill)
+scene.add(lightRig)
+
+const shadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(30, 30).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.5 }))
+shadowPlane.position.y = 0.002
+shadowPlane.receiveShadow = true
+scene.add(shadowPlane)
+const haloCanvas = document.createElement('canvas'); haloCanvas.width = haloCanvas.height = 256
+{
+  const c = haloCanvas.getContext('2d')
+  const gr = c.createRadialGradient(128, 128, 4, 128, 128, 128)
+  gr.addColorStop(0, '#fff'); gr.addColorStop(0.5, '#777'); gr.addColorStop(1, '#000')
+  c.fillStyle = gr; c.fillRect(0, 0, 256, 256)
+}
+const haloMat = new THREE.MeshBasicMaterial({ color: 0x3a3340, transparent: true, opacity: 0.55, alphaMap: new THREE.CanvasTexture(haloCanvas), depthWrite: false, toneMapped: false })
+const floorGlow = new THREE.Mesh(new THREE.PlaneGeometry(14, 14).rotateX(-Math.PI / 2), haloMat)
+floorGlow.position.y = 0.001
+scene.add(floorGlow)
+
+// ---------- le paquet (procédural, sans marque) : créé une fois, ne dépend d'aucun réglage ----------
+const PACK_L = 3.4, PACK_W = 0.98, PACK_T = 0.62
+
+function paintPack() {
+  const cw = 2048, ch = 1536
+  const rnd = mulberry32(11)
+  const map = document.createElement('canvas'); map.width = cw; map.height = ch
+  const bump = document.createElement('canvas'); bump.width = cw; bump.height = ch
+  const x = map.getContext('2d'), b = bump.getContext('2d')
+  x.fillStyle = PAQUET; x.fillRect(0, 0, cw, ch)
+  b.fillStyle = '#808080'; b.fillRect(0, 0, cw, ch)
+  const cx = 512
+  x.save()
+  x.fillStyle = 'rgba(0,0,0,0.12)'
+  for (let k = -6; k <= 6; k++) { x.beginPath(); x.moveTo(cx + k * 130 - 30, 0); x.lineTo(cx + k * 130 + 30, 0); x.lineTo(cx + k * 130 + 230, ch); x.lineTo(cx + k * 130 + 170, ch); x.fill() }
+  x.restore()
+  x.fillStyle = CREME
+  x.font = '400 200px "Bebas Neue"'; x.textAlign = 'center'; x.textBaseline = 'alphabetic'
+  x.fillText('BISCUITS', cx, ch * 0.27)
+  x.fillStyle = '#ffd23f'; x.font = '800 74px Montserrat'
+  x.fillText('au chocolat', cx, ch * 0.27 + 92)
+  const by = ch * 0.58
+  x.fillStyle = CREME; x.beginPath(); x.arc(cx, by, 262, 0, Math.PI * 2); x.fill()
+  x.fillStyle = '#b9772f'; x.beginPath(); x.arc(cx, by, 228, 0, Math.PI * 2); x.fill()
+  x.fillStyle = '#d29345'; x.beginPath(); x.arc(cx - 10, by - 10, 205, 0, Math.PI * 2); x.fill()
+  x.fillStyle = '#4a2a1a'
+  for (let i = 0; i < 11; i++) { const a = rnd() * 6.28, r = Math.sqrt(rnd()) * 175; x.beginPath(); x.ellipse(cx + Math.cos(a) * r, by + Math.sin(a) * r, 22 + rnd() * 12, 16 + rnd() * 8, rnd() * 3, 0, 6.28); x.fill() }
+  x.fillStyle = CREME; x.beginPath(); x.moveTo(cx - 520, ch * 0.88)
+  for (let i = 0; i <= 40; i++) x.lineTo(cx - 520 + i * 26, ch * 0.88 + Math.sin(i * 0.7) * 22)
+  x.lineTo(cx + 520, ch); x.lineTo(cx - 520, ch); x.fill()
+
+  const bx = 1536
+  x.fillStyle = CREME; x.fillRect(bx - 380, ch * 0.2, 760, ch * 0.5)
+  x.fillStyle = 'rgba(40,30,30,0.55)'
+  for (let i = 0; i < 12; i++) x.fillRect(bx - 330, ch * 0.24 + i * 52, 660 - (i % 3) * 120, 22)
+  x.fillStyle = '#fff'; x.fillRect(bx - 150, ch * 0.76, 300, 200)
+  x.fillStyle = '#111'
+  for (let i = 0; i < 40; i++) x.fillRect(bx - 130 + i * 6.5, ch * 0.76 + 14, 2 + (i * 7 % 4), 170)
+  x.fillStyle = 'rgba(255,255,255,0.12)'; x.fillRect(bx - 22, 0, 44, ch)
+  b.fillStyle = '#c8c8c8'; b.fillRect(bx - 22, 0, 44, ch)
+
+  const fin = ch * 0.05
+  for (const y0 of [0, ch - fin]) {
+    x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(0, y0, cw, fin)
+    for (let y = y0; y < y0 + fin; y += 9) { b.fillStyle = '#e6e6e6'; b.fillRect(0, y, cw, 4); b.fillStyle = '#4a4a4a'; b.fillRect(0, y + 4, cw, 3) }
+  }
+  b.lineWidth = 3
+  for (let i = 0; i < 160; i++) {
+    const top = rnd() > 0.5, px = rnd() * cw, len = 50 + rnd() * 120
+    const y0 = top ? fin : ch - fin, dir = top ? 1 : -1
+    b.strokeStyle = rnd() > 0.5 ? 'rgba(235,235,235,0.35)' : 'rgba(40,40,40,0.35)'
+    b.beginPath(); b.moveTo(px, y0); b.lineTo(px + (rnd() - 0.5) * 50, y0 + dir * len); b.stroke()
+  }
+  const mt = new THREE.CanvasTexture(map); mt.colorSpace = THREE.SRGBColorSpace; mt.anisotropy = 8
+  return { mt, bt: new THREE.CanvasTexture(bump) }
+}
+
+function packGeometry() {
+  const geo = new THREE.PlaneGeometry(1, 1, 160, 200)
+  const pos = geo.attributes.position, uv = geo.attributes.uv
+  for (let i = 0; i < pos.count; i++) {
+    const ux = uv.getX(i), uy = uv.getY(i)
+    const th = Math.PI / 2 - (ux - 0.25) * Math.PI * 2
+    const u = uy * 2 - 1, au = Math.abs(u)
+    const body = 1 - smooth(0.80, 0.94, au)
+    const T = 0.012 + PACK_T * (1 - 0.22 * u * u) * body
+    const Wd = PACK_W * (1 - 0.06 * u * u)
+    const c = Math.cos(th), sn = Math.sin(th)
+    const x = Wd * c
+    const zone = smooth(0.55, 0.80, au) * (1 - smooth(0.90, 0.97, au))
+    const z = T * Math.sign(sn) * Math.pow(Math.abs(sn), 0.88) + Math.sign(sn) * 0.032 * Math.sin(x * 15) * zone
+    pos.setXYZ(i, x, (u + 1) / 2 * PACK_L, z)
+  }
+  geo.computeVertexNormals()
+  return geo
+}
+
+function cookieTexture(rnd) {
+  const c = document.createElement('canvas'); c.width = c.height = 512
+  const x = c.getContext('2d')
+  x.fillStyle = '#b87a38'; x.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 1800; i++) { x.fillStyle = `rgba(${90 + rnd() * 70},${50 + rnd() * 40},20,${0.12 + rnd() * 0.15})`; x.beginPath(); x.arc(rnd() * 512, rnd() * 512, 2 + rnd() * 6, 0, 6.28); x.fill() }
+  x.fillStyle = '#3b2216'
+  for (let i = 0; i < 16; i++) { x.beginPath(); x.ellipse(70 + rnd() * 372, 70 + rnd() * 372, 24 + rnd() * 14, 18 + rnd() * 10, rnd() * 3, 0, 6.28); x.fill() }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace
+  return t
+}
+function cookieGeometry() {
+  const pts = [[0, 0.11], [0.46, 0.11], [0.54, 0.08], [0.56, 0.04], [0.5, 0.0], [0, 0]].map(([r, y]) => new THREE.Vector2(r, y))
+  const geo = new THREE.LatheGeometry(pts, 48)
+  const p = geo.attributes.position, uv = geo.attributes.uv
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 1.15 + 0.5, p.getZ(i) / 1.15 + 0.5)
+  return geo
+}
+
+// la scène 3D ne dépend d'aucun réglage : construite une seule fois
+const { mt, bt } = paintPack()
+const pack = new THREE.Mesh(packGeometry(), new THREE.MeshPhysicalMaterial({ map: mt, bumpMap: bt, bumpScale: 1.6, roughness: 0.3, metalness: 0.2, clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 1.3 }))
+pack.castShadow = true; pack.receiveShadow = true
+scene.add(pack)
+{
+  // biscuits au sol : à gauche et devant le paquet, pour ne jamais gêner le titre
+  const rnd = mulberry32(5)
+  const cm = new THREE.MeshPhysicalMaterial({ map: cookieTexture(rnd), roughness: 0.75, metalness: 0 })
+  const geo = cookieGeometry()
+  const spots = [[-1.3, 0.35, 0.3, 1], [-0.95, -0.95, -0.7, 1], [0.35, 1.45, -0.4, 0.85]]
+  spots.forEach(([px, pz, ry, sc], i) => {
+    const m = new THREE.Mesh(geo, cm)
+    m.position.set(px, 0, pz); m.rotation.y = ry; m.scale.setScalar(sc)
+    if (i === 2) { m.rotation.z = 0.12; m.position.y = 0.08 }
+    m.castShadow = true; m.receiveShadow = true
+    scene.add(m)
+  })
+}
+
+// ---------- pastilles ----------
+function badgePath(shape, R) {
+  g.beginPath()
+  const poly = (n, off) => { for (let i = 0; i < n; i++) { const a = off + i / n * Math.PI * 2; i ? g.lineTo(Math.cos(a) * R, Math.sin(a) * R) : g.moveTo(Math.cos(a) * R, Math.sin(a) * R) } g.closePath() }
+  if (shape === 0) g.arc(0, 0, R, 0, Math.PI * 2)
+  else if (shape === 1) poly(6, -Math.PI / 2)
+  else if (shape === 2) g.roundRect(-R * 0.9, -R * 0.9, R * 1.8, R * 1.8, R * 0.4)
+  else if (shape === 3) { g.moveTo(-R * 0.85, -R * 0.8); g.lineTo(R * 0.85, -R * 0.8); g.lineTo(R * 0.85, R * 0.1); g.quadraticCurveTo(R * 0.85, R * 0.7, 0, R * 0.98); g.quadraticCurveTo(-R * 0.85, R * 0.7, -R * 0.85, R * 0.1); g.closePath() }
+  else poly(8, Math.PI / 8)
+}
+
+// mesure d'un bloc de texte, telle qu'il sera dessiné
+function measure(txt, size) {
+  g.font = `400 ${size}px "Bebas Neue"`; g.letterSpacing = `${size * 0.015}px`
+  return g.measureText(txt).width
+}
+
+function build(v) {
+  const k = (v.duree - HOLD) / BASE_ACTIVE          // l'action s'étire ou se resserre, la tenue reste à 1,5 s
+  const holdStart = v.duree - HOLD
+  const origin = { x: W * (0.5 - DECALAGE / 100), y: H * 0.48 }
+  const L = computeLayout({ titre: v.titre, sous: v.sousTitre, measure, origin })
+  const lines = L.lines
+  lines.forEach(l => l.blocks.forEach(b => { b.p = 0 }))
+
+  const s = { az: 55, r: 9.6, black: 1, ul: 0, mix: 0 }
+  const impacts = []
+  const tl = gsap.timeline({ paused: true, onUpdate: draw })
+
+  // caméra : une lente poussée sur le paquet pendant toute la durée (elle finit en douceur, la tenue est quasi immobile)
+  tl.fromTo(s, { az: 55 }, { az: -8, duration: v.duree, ease: 'sine.out' }, 0)
+  tl.fromTo(s, { r: 9.6 }, { r: 8.0, duration: v.duree, ease: 'sine.out' }, 0)
+  tl.fromTo(s, { black: 1 }, { black: 0, duration: 0.7 * k, ease: 'power1.out' }, 0)
+
+  // blocs du titre : même rythme sec que « Choc typo »
+  let cursor = 0.9, n = 0, endBlocks = 0, endTitle = 0
+  lines.forEach((ln) => {
+    const pas = ln.role === 't' ? 0.1 : 0.16
+    ln.blocks.forEach((b, i) => {
+      const t = cursor + i * pas + (i % 2) * pas * 0.35
+      tl.to(b, { p: 1, duration: 0.45 * k, ease: 'expo.out' }, t * k)
+      impacts.push({ t: (t + 0.45 * 0.3) * k, a: (n++ % 2 ? 1 : -1) })
+      endBlocks = Math.max(endBlocks, t + 0.45)
+      if (ln.role === 't') endTitle = Math.max(endTitle, t + 0.45)
+    })
+    cursor += ln.blocks.length * pas + 0.12
+  })
+  tl.to(s, { ul: 1, duration: 0.5 * k, ease: 'expo.out' }, (endTitle + 0.15) * k)
+  tl.to(s, { mix: 1, duration: 0.3 * k, ease: 'power2.inOut' }, (endTitle + 0.65) * k)
+
+  // pastilles : jaillissent du paquet et se posent autour du titre, sans jamais se toucher
+  let flights = [], R = 70
+  if (L.placed) {
+    R = L.placed.R
+    flights = planFlights({ origin, slots: L.placed.slots, R, base: Math.max(endBlocks - 0.1, endTitle + 0.9), step: 0.3, dur: FLY, popDur: POP })
+  }
+  const items = flights.map(() => ({ fly: 0, pop: 0, k: 0 }))
+  flights.forEach((fl, i) => {
+    const it = items[i], t = fl.launch * k
+    tl.to(it, { pop: 1, duration: POP * k, ease: 'back.out(2)' }, t)
+    tl.to(it, { fly: 1, duration: FLY * k, ease: 'power3.out' }, t)
+    tl.to(it, { k: 1, duration: 0.1 * k, ease: 'power2.out' }, Math.max(0, t - 0.05 * k))
+    tl.to(it, { k: 0, duration: 0.4 * k, ease: 'elastic.out(1,0.45)' }, t + 0.05 * k)
+  })
+  tl.to({}, { duration: v.duree }, 0)
+
+  function draw() {
+    const t = tl.time()
+    // 3D
+    const az = THREE.MathUtils.degToRad(s.az)
+    camera.position.set(Math.sin(az) * s.r, 2.0, Math.cos(az) * s.r)
+    camera.lookAt(0, 1.55, 0)
+    camera.setViewOffset(W, H, DECALAGE / 100 * W, 0, W, H)
+    lightRig.rotation.y = az * 0.55
+    const kick = items.reduce((a, it) => a + it.k, 0) * 0.03
+    pack.scale.set(1 + kick * 0.6, 1 + kick, 1 + kick * 0.6)
+    renderer.render(scene, camera)
+
+    // fond sombre + lueur
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'
+    g.clearRect(0, 0, W, H)
+    g.fillStyle = FOND; g.fillRect(0, 0, W, H)
+    const glow = g.createRadialGradient(W * 0.6, H * 0.48, 0, W * 0.6, H * 0.48, W * 0.6)
+    glow.addColorStop(0, 'rgba(255,255,255,0.06)'); glow.addColorStop(1, 'rgba(255,255,255,0)')
+    g.fillStyle = glow; g.fillRect(0, 0, W, H)
+    const hg = g.createRadialGradient(origin.x, origin.y, 10, origin.x, origin.y, H * 0.7)
+    hg.addColorStop(0, RIM + '33'); hg.addColorStop(1, RIM + '00')
+    g.fillStyle = hg; g.fillRect(0, 0, W, H)
+    g.drawImage(renderer.domElement, 0, 0, W, H)
+
+    // titre (secousse à chaque bloc)
+    let dx = 0, dy = 0
+    for (const im of impacts) {
+      const d = t - im.t
+      if (d > 0 && d < 0.5) { const a = 4 * Math.exp(-d * 18); dx += Math.sin(d * 90) * a * im.a; dy += Math.cos(d * 70) * a * 0.6 }
+    }
+    g.save(); g.translate(dx, dy)
+    const wordColor = mixHex(TEXTE, v.accent, s.mix)
+    lines.forEach((ln) => {
+      const sz = ln.size
+      g.font = `400 ${sz}px "Bebas Neue"`; g.letterSpacing = `${sz * 0.015}px`; g.textBaseline = 'alphabetic'; g.textAlign = 'left'
+      for (const b of ln.blocks) {
+        if (b.p <= 0.001) continue
+        const i = ln.blocks.indexOf(b)
+        g.save()
+        g.beginPath(); g.rect(b.x - 6, ln.base - sz * 0.98, b.w + 12, sz * 1.2); g.clip()
+        g.globalAlpha = Math.min(1, b.p * 3)
+        g.translate(0, (1 - b.p) * (i % 2 ? -1 : 1) * sz * 1.05)
+        g.fillStyle = b.mark ? wordColor : (ln.role === 't' ? TEXTE : LIGNE2)
+        g.fillText(b.txt, b.x, ln.base)
+        g.restore()
+      }
+    })
+    if (L.ul && s.ul > 0.001) {
+      const ln = lines[L.ul.line]
+      g.fillStyle = wordColor
+      g.fillRect(L.ul.x, ln.base + ln.size * 0.07, L.ul.w * s.ul, ln.size * 0.05)
+    }
+    g.restore()
+    g.letterSpacing = '0px'
+
+    // pastilles : par-dessus le titre en vol, posées autour ; elles flottent un peu puis se figent pour la tenue
+    const calm = 1 - smooth(holdStart - 1.0, holdStart, t)
+    flights.forEach((fl, i) => {
+      const it = items[i]
+      if (it.pop <= 0.001) return
+      const f = it.fly, m = 1 - f
+      const x = m * m * fl.x0 + 2 * m * f * fl.cx + f * f * fl.x1
+      const y = m * m * fl.y0 + 2 * m * f * fl.cy + f * f * fl.y1 + Math.sin(t * 1.7 + i * 1.3) * 6 * f * f * calm
+      const fill = BADGES[i][1]
+      g.save(); g.translate(x, y); g.rotate((1 - f) * (i % 2 ? 3.2 : -3.2) + (i % 2 ? 0.1 : -0.1) * f)
+      g.scale(it.pop, it.pop)
+      badgePath(i % 5, R); g.fillStyle = 'rgba(0,0,0,0.35)'; g.save(); g.translate(8, 10); g.fill(); g.restore()
+      badgePath(i % 5, R); g.fillStyle = fill; g.fill()
+      g.lineWidth = 5; g.strokeStyle = 'rgba(255,255,255,0.35)'; badgePath(i % 5, R * 0.8); g.stroke()
+      g.font = `800 ${Math.max(36, Math.round(R * 0.52))}px Montserrat`; g.textAlign = 'center'; g.textBaseline = 'alphabetic'
+      g.fillStyle = lum(fill) > 0.55 ? '#3b1f2b' : '#ffffff'
+      g.fillText(BADGES[i][0], 0, Math.max(36, Math.round(R * 0.52)) * 0.36)
+      g.restore()
+    })
+
+    // finitions : vignettage, grain de film, rayures
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.72)
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)')
+    g.fillStyle = vg; g.fillRect(0, 0, W, H)
+    const fr = Math.floor(t * GRAIN_FPS)
+    g.save()
+    g.globalAlpha = 0.14
+    g.translate(-Math.floor(frameRand(fr, 1) * TS), -Math.floor(frameRand(fr, 2) * TS))
+    g.fillStyle = g.createPattern(tiles[fr % TILES], 'repeat')
+    g.fillRect(0, 0, W + TS, H + TS)
+    g.restore()
+    if (frameRand(fr, 3) < 0.18) {
+      g.fillStyle = `rgba(255,255,255,${0.06 + frameRand(fr, 5) * 0.08})`
+      g.fillRect(Math.floor(frameRand(fr, 4) * W), 0, 1.5, H)
+    }
+    if (s.black > 0.001) { g.globalAlpha = s.black; g.fillStyle = FOND; g.fillRect(0, 0, W, H); g.globalAlpha = 1 }
+  }
+  draw()
+  return tl
+}
+
+register({ params, build, fps: 30, width: W, height: H, background: FOND, poster: 6.5 })
+</script>
+</body>
+</html>

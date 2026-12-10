@@ -17,7 +17,8 @@ import { createFiles } from './files.mjs'
 import { createProjects } from './projects.mjs'
 import { createSessions } from './sessions.mjs'
 import { createTerminal } from './terminal.mjs'
-import { bootstrapGallery, handleGallery, pageCsp, startPreview } from './gallery.mjs'
+import { handleGallery, pageCsp, startPreview } from './gallery.mjs'
+import { deliverExamples } from './examples.mjs'
 import { handleParams } from './params.mjs'
 import { handlePagesList } from './pages.mjs'
 import { PAGE_HEADER, pageRefusal } from './page-guard.mjs'
@@ -51,8 +52,8 @@ const TOOLKIT = process.env.TOOLKIT_DIR || '/node_modules'
 // The runtimes the preview serves (gallery.mjs) : read-only, outside /work.
 const RUNTIME = join(ROOT, 'runtime')
 // Top-level template entries not copied file by file : the toolkit's
-// manifest (installed in the image), the examples (copied by hand) and the
-// sample animation, which gallery.mjs copies once.
+// manifest (installed in the image), the examples and the sample animation,
+// which examples.mjs delivers once.
 const NOT_COPIED = { toolkit: true, examples: true, animations: true }
 
 const sha256 = buf => createHash('sha256').update(buf).digest('hex')
@@ -164,12 +165,13 @@ export function clearOldPlumbing({ work, stamp, runtime = RUNTIME, toolkit = TOO
 /**
  * Fills /work from the image : template/ (.claude/CLAUDE.md, the skills, a
  * small package.json) file by file, then takes out what earlier images put
- * at its top (clearOldPlumbing) and copies the sample animation once.
+ * at its top (clearOldPlumbing) and delivers the sample animation and the
+ * showcase once each (examples.mjs).
  * package.json : Claude Code creates an empty one at each session start
  * (its sandbox stubs) ; Node and Vite then refuse every bare import under
  * /work, so a valid one has to be there.
  */
-export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), runtime = RUNTIME, toolkit = TOOLKIT, log = console.log } = {}) {
+export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), claude = process.env.CLAUDE_CONFIG_DIR, runtime = RUNTIME, toolkit = TOOLKIT, log = console.log } = {}) {
 	try {
 		accessSync(work, constants.W_OK)
 	} catch {
@@ -192,7 +194,7 @@ export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), 
 		writeFileSync(stampPath, JSON.stringify({ files: stamp }, null, '\t'))
 	}
 	if (files.length) log(`bootstrap : ${files.length} file(s) written in ${work} (${files.join(', ')})`)
-	bootstrapGallery(work, dirname(template))
+	deliverExamples({ work, template, claude, log })
 	return { files, moved }
 }
 

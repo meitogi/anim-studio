@@ -1,0 +1,29 @@
+{
+	"title": "Exemples",
+	"sessions": [
+		"70893d56-9aea-4cd5-ab43-181af731f1d4",
+		"7e50b8aa-d69f-4e7c-a2f7-55d9c2d0e5c0",
+		"b98a6867-5236-4c39-812f-7e469f578184",
+		"2bb9f848-6dcd-4913-a992-2122b5e34a73",
+		"a5ef236d-f5ba-489b-8683-d48c056bfa92",
+		"3d9ccb2e-ecd2-40f8-a9fb-f55e12e9cc6c",
+		"46f1f09e-92ec-4323-a613-3f7523446b2b",
+		"77eedcc5-2843-4185-96cd-15094b61c1cd",
+		"4e8e304d-362e-47cf-81cb-266d99d96b66"
+	],
+	"animations": [
+		"nitrite-ion-3d",
+		"packshot-jambon-9x16",
+		"vaisseau-sucre",
+		"globe-circuit-crevettes",
+		"sucre-bocaux",
+		"microplastiques-bouteille",
+		"rafale-ingredients",
+		"sel-coeur-artere",
+		"ouverture-typo",
+		"ouverture-3d",
+		"ouverture-flat",
+		"ouverture-melange",
+		"ouverture-finale"
+	]
+}

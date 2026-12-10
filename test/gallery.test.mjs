@@ -1,11 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, utimesSync, readdirSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, utimesSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { bootstrapGallery, handleGallery, listAnimations, listReferences, pageCsp, previewOrigin, startPreview } from '../server/gallery.mjs'
+import { handleGallery, listAnimations, listReferences, pageCsp, previewOrigin, startPreview } from '../server/gallery.mjs'
 import { createServer } from '../server/server.mjs'
 import { describe, handleMessage } from '../runtime/anim-runtime.js'
 
@@ -71,18 +71,6 @@ test('runtime : info, play from t, pause, capture failure, unknown messages', as
 	assert.deepEqual(await handleMessage({ type: 'anim:seek', t: 1, id: 3 }, ctx), { type: 'anim:error', t: 1, id: 3, message: 'tainted' })
 	assert.equal(await handleMessage({ type: 'other' }, ctx), null)
 	assert.equal(await handleMessage(null, ctx), null)
-})
-
-// ── /work bootstrap ─────────────────────────────────────────────────────
-
-test('bootstrap : the sample is copied once ; no runtime lands in /work (the preview serves it)', () => {
-	const work = tmp()
-	bootstrapGallery(work, ROOT)
-	assert.ok(existsSync(join(work, 'animations', 'exemple', 'index.html')))
-	assert.equal(existsSync(join(work, 'anim-runtime.js')), false)
-	writeFileSync(join(work, 'animations', 'exemple', 'index.html'), 'edited by Claude')
-	bootstrapGallery(work, ROOT)
-	assert.equal(readFileSync(join(work, 'animations', 'exemple', 'index.html'), 'utf8'), 'edited by Claude', 'sample never overwritten')
 })
 
 // ── listing ─────────────────────────────────────────────────────────────
@@ -191,7 +179,7 @@ test('page CSP lets the preview origin in as frame and media, following the port
 
 test('preview origin : serves /work through Vite, read-only, no /api, no way out of /work', async () => {
 	const work = tmp()
-	bootstrapGallery(work, ROOT)
+	cpSync(join(ROOT, 'template', 'animations', 'exemple'), join(work, 'animations', 'exemple'), { recursive: true })
 	writeFileSync(join(work, '.env'), 'SECRET=1')
 	const server = await startPreview({ work, port: 0, host: '127.0.0.1' })
 	const port = server.address().port

@@ -22,6 +22,7 @@ Première version : tout ce que fait le studio.
 - Sessions : la barre de gauche liste les sessions passées, qu'on reprend d'un clic ; repliée, elle ne montre que › et +.
 - Projets : les sessions se rangent par projet, chacun avec son propre `CLAUDE.md` ; « Uniquement du projet en cours » filtre Galerie, Pages et Vidéos.
 - Deux dossiers : `work\` pour ton travail, `claude\` pour l'historique et la mémoire de Claude, avec ton propre `CLAUDE.md`.
+- Exemples : un studio neuf montre neuf animations de la Vitrine et les conversations qui les ont faites, dans le projet « Exemples », lisibles sans token ; supprimés, ils ne reviennent pas (l'animation `exemple` aussi).
 - Galerie : une image fixe par animation, recherche, tri par date ou par nom, « Afficher plus », « Ajouter au prompt », suppression.
 - Fichiers : les deux dossiers, aperçu des images, vidéos et textes, éditeur de texte, envoi par glisser-déposer avec progression, téléchargement en `.zip`.
 - `@` dans le chat propose les fichiers et dossiers de `work\` ; un glisser depuis la Galerie ou Fichiers les cite aussi.

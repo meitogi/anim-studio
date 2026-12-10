@@ -13,6 +13,9 @@ personal use, with your own Claude subscription and your own token.
 
 The studio's interface is in French. Examples of prompts to try first :
 [docs/EXAMPLES.md](docs/EXAMPLES.md).
+A fresh studio already holds nine showcase animations and the conversations
+that made them, in the project « Exemples » (readable without a token,
+deletable).
 
 ## Requirements
 
