@@ -179,6 +179,13 @@ function play(c) {
   c.thumb.append(frame)
 }
 
+// The live frame stays invisible over the still image until the animation says it is
+// ready : a frame's blank page is white, which flashed on every hover in the dark theme.
+window.addEventListener('message', e => {
+  const frame = live?.thumb.querySelector('iframe.live')
+  if (frame && e.source === frame.contentWindow && e.data?.type === 'anim:ready') frame.classList.add('ready')
+})
+
 function stop(c) {
   if (live !== c) return
   live = null
