@@ -102,7 +102,7 @@ function studio(path = '/', { state, narrow = false } = {}) {
 		}
 	}
 	Object.assign(w, { parseMessage, markdown, mentionText, resultCard: () => w.document.createElement('div') })
-	Object.assign(w, { setSessions() {}, setCurrent() {}, refreshProjects() {}, tagMenu() {} })
+	Object.assign(w, { setSessions() {}, setCurrent() {}, setStatus() {}, refreshProjects() {}, tagMenu() {} })
 	w.confirmBox = async () => false
 	w.deletePath = async () => ''
 	w.thumbKey = a => `${a.name}@${a.mtime}`
@@ -325,12 +325,12 @@ test('a session in the URL is resumed for display : no message is sent ; opening
 	assert.equal(s.at(), `/session/${S2}`)
 	assert.equal(s.sent.some(m => m.type === 'send'), false, 'no turn sent')
 
-	// Claude is answering in another session : nothing is cut, the tab shows that one.
+	// Claude is answering in the server's last session : the URL's is opened all the same, nothing stops.
 	s = studio(`/session/${S1}`)
 	await tick()
 	s.w.receive({ type: 'state', busy: true, sessionId: S2, pending: [] })
-	assert.deepEqual(s.sent, [])
-	assert.equal(s.at(), `/session/${S2}`)
+	assert.deepEqual(s.sent, [{ type: 'resume', sessionId: S1 }])
+	assert.equal(s.at(), `/session/${S1}`)
 
 	// Same session as the server's (a reload, a second tab) : resumed once, as before.
 	s = studio(`/session/${S1}`)

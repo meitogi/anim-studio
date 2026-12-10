@@ -15,7 +15,7 @@ import { createChat } from './chat.mjs'
 import { listPlans } from './plans.mjs'
 import { createFiles } from './files.mjs'
 import { createProjects } from './projects.mjs'
-import { createSessions } from './sessions.mjs'
+import { createSessions, railSessions } from './sessions.mjs'
 import { createTerminal } from './terminal.mjs'
 import { handleGallery, pageCsp, startPreview } from './gallery.mjs'
 import { deliverExamples } from './examples.mjs'
@@ -296,7 +296,7 @@ export function listLibraries({ manifest = join(ROOT, 'template', 'toolkit', 'pa
 	return list.sort((a, b) => libraryRank(a.name) - libraryRank(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
 }
 
-export function createServer({ tokens, chat, sessions, deletion = null, work = WORK, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK }) }) {
+export function createServer({ tokens, chat, sessions, deletion = null, work = WORK, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK, running: id => chat.running(id) }) }) {
 	let libs = null
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
@@ -419,10 +419,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	})
 	const sessions = async () => {
 		const list = await listSessions({ dir: WORK }).catch(() => [])
-		const out = []
-		for (const s of list) out.push({ id: s.sessionId, title: s.customTitle || s.summary || '', lastModified: s.lastModified })
-		out.sort((a, b) => b.lastModified - a.lastModified)
-		return out
+		let delivered = {}
+		try {
+			delivered = JSON.parse(readFileSync(join(WORK, '.anim-studio', 'delivered.json'), 'utf8')).delivered || {}
+		} catch {}
+		return railSessions({ list, claudeDir: process.env.CLAUDE_CONFIG_DIR, delivered })
 	}
 	const deletion = createSessions({ chat, projects })
 	createServer({ tokens, chat, sessions, deletion, projects }).listen(PAGE_PORT, () => console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`))

@@ -34,7 +34,7 @@ function page({ permission = 'default', answer = 'granted', stored = null, api =
 				return answer
 			}
 			constructor(title, options) {
-				sent.push({ title, body: options.body })
+				sent.push(options.tag ? { title, body: options.body, tag: options.tag } : { title, body: options.body })
 			}
 		}
 	}
@@ -179,6 +179,32 @@ test('end of turn : focused, or a row still running → nothing ; no card → «
 	off.server({ type: 'delta', text: card })
 	off.server({ type: 'result' })
 	assert.equal(off.sent.length, 0, 'switch off : nothing')
+})
+
+test('another session ends its turn : « Claude a fini » named by its rail title, tagged once per session ; not the session shown, not when focused', () => {
+	const p = page({ permission: 'granted', stored: 'on' })
+	const list = p.$('session-list')
+	for (const [id, title] of [['A', 'Titre des nitrites'], ['B', 'Logo animé']]) {
+		const b = p.w.document.createElement('button')
+		b.className = 'session-open'
+		b.dataset.id = id
+		b.title = title
+		list.append(b)
+	}
+	const status = (...sessions) => p.server({ type: 'status', now: 0, sessions })
+	p.server({ type: 'state', busy: true, sessionId: 'A', pending: [] })
+	status({ id: 'A', running: true, since: 1, waiting: false }, { id: 'B', running: true, since: 1, waiting: false }, { id: 'C', running: true, since: 1, waiting: false })
+	status({ id: 'A', running: false, since: null, waiting: false }, { id: 'B', running: false, since: null, waiting: false }, { id: 'C', running: true, since: 1, waiting: false })
+	assert.deepEqual(p.sent, [{ title: 'Claude a fini', body: 'Logo animé', tag: 'turn-B' }], 'B only : A is the session shown, its result says it')
+	p.setFocus(true)
+	status({ id: 'C', running: false, since: null, waiting: false })
+	assert.equal(p.sent.length, 1, 'the tab is in front')
+	// The shown session's own end : named and tagged the same way.
+	p.setFocus(false)
+	p.server({ type: 'user', text: 'x' })
+	p.server({ type: 'delta', text: 'Fait.' })
+	p.server({ type: 'result' })
+	assert.deepEqual(p.sent.at(-1), { title: 'Claude a fini', body: 'Titre des nitrites', tag: 'turn-A' })
 })
 
 test('turnTitle : the last card of the turn wins ; a card inside a code block is code', () => {

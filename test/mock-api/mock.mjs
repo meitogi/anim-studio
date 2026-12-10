@@ -4,7 +4,7 @@
 //   ASK  → an AskUserQuestion tool call ; the answer is echoed back as text
 //   ENV  → a Bash tool call running env, /proc/*/environ and ls / ; its
 //          output is echoed back as text and logged here
-//   SLOW → a long, slow stream (to test Stop)
+//   SLOW → a long, slow stream (to test Stop) ; SLOW-<tag> : words « <tag>-motN »
 //   MARKS? → replies with the MARK-… words found anywhere in the request
 //          (system prompt, CLAUDE.md reminders, messages) : which CLAUDE.md
 //          files Claude Code sent, and whether /work/.claude/CLAUDE.md (the
@@ -99,7 +99,11 @@ function plan(body, raw = '') {
 	if (/\bPRETE\b/.test(said || text)) return { text: `C'est fait.\nAnimation prête : [Mock](/animations/${process.env.MOCK_ANIM || 'nitrites-s01-titre'}/)` }
 	const run = /\bRUN: (.+)$/s.exec(text)
 	if (run) return { tool: { id: `toolu_env_${++n}`, name: 'Bash', input: { command: run[1], description: 'Run a command' } } }
-	if (/\bSLOW\b/.test(text)) return { text: Array.from({ length: 120 }, (_, i) => `mot${i} `).join(''), delay: 250 }
+	if (/\bSLOW\b/.test(text)) {
+		// SLOW-<tag> : each word carries the tag, to tell two streams apart.
+		const tag = /\bSLOW-(\w+)/.exec(text)?.[1]
+		return { text: Array.from({ length: 120 }, (_, i) => `${tag ? `${tag}-` : ''}mot${i} `).join(''), delay: 250 }
+	}
 	const rule = /termine chacune de tes réponses par le mot (\p{L}+)/u.exec(raw)
 	return { text: `Bonjour ! Réponse simulée à : ${said.slice(0, 80)}${rule ? ` ${rule[1]}` : ''}` }
 }

@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync, chmodSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import WebSocket from 'ws'
-import { createTerminal, terminalEnv } from '../server/terminal.mjs'
+import { BUSY_RESUME, createTerminal, terminalEnv } from '../server/terminal.mjs'
 import { createServer } from '../server/server.mjs'
 
 const FAKE = 'sk-ant-oat01-TESTONLY-not-a-real-token-000000000000'
@@ -27,9 +27,9 @@ function fakePty(calls) {
 	}
 }
 
-async function stack(getToken, spawn) {
+async function stack(getToken, spawn, running) {
 	const noop = { tokenChanged() {}, attach() {}, detach() {}, handle: async () => {} }
-	const terminal = createTerminal({ getToken, version: 't', cwd: '/work', spawn, log: () => {} })
+	const terminal = createTerminal({ getToken, version: 't', cwd: '/work', spawn, running, log: () => {} })
 	const server = createServer({
 		tokens: { get: getToken, status: () => ({ state: 'absent' }) },
 		chat: noop,
@@ -136,6 +136,26 @@ test('terminal : spawns only claude, token in its env only, resume by uuid, kill
 		assert.equal(code, 1005)
 		c.ws.close()
 		for (const p of calls) assert.equal(p.file, 'claude')
+	} finally {
+		server.close()
+	}
+})
+
+test('terminal : a session running a turn in the chat is not resumed — the pane says why, nothing spawned ; another one is', async () => {
+	const calls = []
+	const OTHER = 'bbbbbbbb-bbbb-cccc-dddd-eeeeeeeeeeee'
+	const { server, port } = await stack(() => FAKE, fakePty(calls), id => id === SID)
+	try {
+		const a = connect(port, `?resume=${SID}`)
+		await new Promise(r => a.ws.on('close', r))
+		assert.equal(calls.length, 0, 'no claude for the running session')
+		assert.deepEqual(a.got, [{ out: `\r\n${BUSY_RESUME}\r\n` }])
+		assert.match(BUSY_RESUME, /^Claude travaille dans cette session dans le chat/)
+		const b = connect(port, `?resume=${OTHER}`)
+		await new Promise(r => b.ws.on('open', r))
+		await wait(20)
+		assert.deepEqual(calls.map(c => c.args), [['--resume', OTHER]])
+		b.ws.close()
 	} finally {
 		server.close()
 	}

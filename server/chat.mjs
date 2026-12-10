@@ -1,4 +1,7 @@
-// The chat : one Agent SDK query at a time, shared by every open tab.
+// The chat : one Agent SDK query per session, several sessions at once (at
+// most MAX_RUNNING running a turn). Each tab shows one session and gets only
+// that session's stream ; the account's limits and a small status of every
+// live session (ids and flags) go to every tab.
 //
 // A query is fed by a streaming input queue, so a message sent mid-turn is
 // queued by Claude Code rather than lost ; Stop is `interrupt()`.
@@ -143,84 +146,138 @@ const NOM_RE = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/
 /** No projects : every session is « Sans projet ». */
 const NO_PROJECTS = { projectOf: async () => null, add: async () => {}, record: async () => {} }
 
+/** At most this many sessions run a turn at once. */
+export const MAX_RUNNING = 3
+export const CAP_MESSAGE = `Claude travaille déjà dans ${MAX_RUNNING} sessions : envoie ce message quand l'une d'elles a fini (il reste dans la boîte).`
+
 export function createChat({ query, getSessionMessages, getToken, version, cwd = '/work', projects = NO_PROJECTS, log = console.log }) {
-	const clients = []
-	const pending = {}
+	// One record per session, keyed by its id ; a new session not yet given
+	// its id by `init` is keyed `new-<n>` and re-keyed at `init`.
+	const sessions = {}
+	// Each connected client and the key of the session it shows.
+	const views = []
+	// The session a tab that connects shows first : the last one opened.
+	let lastKey = null
+	let newKeys = 0
 	let seq = 0
-	let q = null
-	let input = null
-	let sessionId = null
-	// The project (its folder name) the session runs in, or null.
-	let project = null
-	// The main thread's text of the running turn : its « … prête » lines tag the project.
-	let turnText = ''
-	// The session changed project during a turn : `claude` restarts once it ends.
-	let restartAfterTurn = false
-	let busy = false
-	let streamed = false
 	let queue = Promise.resolve()
-	// Last context reading, sent to a tab that opens late.
-	let context = null
-	// Sub-agents and background tasks, keyed by the tool_use id that launched them.
-	let rows = {}
-	let taskKeys = {}
-	// « Nouvelle session » : the handoff turn's text, collected until its result.
-	let handoff = null
 	// The account's 5-hour and weekly windows : kept across sessions, in memory only.
 	let limits = null
 	// True once usage_EXPERIMENTAL…() has answered with the plan's windows.
 	let usageAnswered = false
-	// This session's last reply, for the cache timer ; ttl in minutes, null when unknown.
-	let cache = null
 
-	const send = (client, msg) => client.send(JSON.stringify(msg))
+	function record(key, sessionId, project) {
+		const s = {
+			key,
+			sessionId,
+			// The project (its folder name) the session runs in, or null.
+			project,
+			q: null,
+			input: null,
+			busy: false,
+			// When the running turn started (ms), null when idle.
+			since: null,
+			streamed: false,
+			// The text of the message streaming now, for a tab that opens the session mid-message.
+			partial: '',
+			pending: {},
+			// Sub-agents and background tasks, keyed by the tool_use id that launched them.
+			rows: {},
+			taskKeys: {},
+			// Last context reading, sent to a tab that opens late.
+			context: null,
+			// This session's last reply, for the cache timer ; ttl in minutes, null when unknown.
+			cache: null,
+			// « Nouvelle session » : the handoff turn's text, collected until its result.
+			handoff: null,
+			// The main thread's text of the running turn : its « … prête » lines tag the project.
+			turnText: '',
+			// The session changed project, or the token changed, during a turn : `claude` restarts once it ends.
+			restartAfterTurn: false,
+		}
+		sessions[key] = s
+		return s
+	}
+	const fresh = project => record(`new-${++newKeys}`, null, project)
+	lastKey = fresh(null).key
+
+	const reply = (client, msg) => client?.send(JSON.stringify(msg))
+	/** To the clients showing session `s`. */
+	const toSession = (s, msg) => {
+		const text = JSON.stringify(msg)
+		for (const v of views) if (v.key === s.key) v.client.send(text)
+	}
+	/** To every client : account-wide news only. */
 	const broadcast = msg => {
 		const text = JSON.stringify(msg)
-		for (const c of clients) c.send(text)
+		for (const v of views) v.client.send(text)
 	}
-	const pendingList = () => {
-		const out = []
-		for (const id in pending) out.push({ type: pending[id].kind, id, ...pending[id].payload })
-		return out
-	}
-	const state = () => ({ type: 'state', busy, sessionId, project, pending: pendingList() })
-	const setBusy = value => {
-		if (busy === value) return
-		busy = value
-		broadcast(state())
+	const viewed = s => views.some(v => v.key === s.key)
+	const runningCount = () => {
+		let n = 0
+		for (const key in sessions) if (sessions[key].busy) n++
+		return n
 	}
 
-	const activity = () => {
+	const pendingList = s => {
+		const out = []
+		for (const id in s.pending) out.push({ type: s.pending[id].kind, id, ...s.pending[id].payload })
+		return out
+	}
+	const state = s => ({ type: 'state', busy: s.busy, sessionId: s.sessionId, project: s.project, pending: pendingList(s) })
+
+	/** Every live session : ids and flags, no content. */
+	function status() {
 		const list = []
-		for (const id in rows) list.push(rows[id])
+		for (const key in sessions) {
+			const s = sessions[key]
+			let waiting = false
+			for (const id in s.pending) waiting = true
+			list.push({ id: s.sessionId, running: s.busy, since: s.since, waiting })
+		}
+		return { type: 'status', now: Date.now(), sessions: list }
+	}
+	const sendStatus = () => broadcast(status())
+
+	function setBusy(s, value) {
+		if (s.busy === value) return
+		s.busy = value
+		s.since = value ? Date.now() : null
+		toSession(s, state(s))
+		sendStatus()
+	}
+
+	const activity = s => {
+		const list = []
+		for (const id in s.rows) list.push(s.rows[id])
 		return { type: 'activity', rows: list }
 	}
-	const clearActivity = () => {
-		rows = {}
-		taskKeys = {}
-		broadcast(activity())
+	const clearActivity = s => {
+		s.rows = {}
+		s.taskKeys = {}
+		toSession(s, activity(s))
 	}
-	function addRow(id, kind, description, subagentType) {
-		if (!rows[id]) rows[id] = { id, kind, description: description || '', subagentType: subagentType || null, state: 'running', started: Date.now(), ended: null, lastStep: '' }
-		return rows[id]
+	function addRow(s, id, kind, description, subagentType) {
+		if (!s.rows[id]) s.rows[id] = { id, kind, description: description || '', subagentType: subagentType || null, state: 'running', started: Date.now(), ended: null, lastStep: '' }
+		return s.rows[id]
 	}
-	function endRow(row, state) {
+	function endRow(s, row, state) {
 		if (!row || row.state !== 'running') return
 		row.state = state
 		row.ended = Date.now()
-		broadcast(activity())
+		toSession(s, activity(s))
 	}
 
-	function refreshContext() {
-		const current = q
+	function refreshContext(s) {
+		const current = s.q
 		if (!current) return
 		Promise.resolve()
 			.then(() => current.getContextUsage({ detail: 'summary' }))
 			.then(u => {
-				if (q !== current) return
+				if (s.q !== current) return
 				const max = u.maxTokens
-				context = { type: 'context', used: u.totalTokens, max, percent: max ? Math.round((u.totalTokens * 100) / max) : 0 }
-				broadcast(context)
+				s.context = { type: 'context', used: u.totalTokens, max, percent: max ? Math.round((u.totalTokens * 100) / max) : 0 }
+				toSession(s, s.context)
 			})
 			.catch(e => log(`context: ${e.message}`))
 	}
@@ -239,8 +296,8 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 	const limitsMessage = () => ({ type: 'limits', ...limits, source: usageAnswered ? 'usage' : 'headers' })
 
 	/** The claude.ai usage endpoint, through the CLI : null with a token that lacks user:profile. */
-	function refreshUsage() {
-		const current = q
+	function refreshUsage(s) {
+		const current = s.q
 		if (!current?.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET) return
 		Promise.resolve()
 			.then(() => current.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }))
@@ -253,45 +310,49 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			.catch(e => log(`usage: ${e.message}`))
 	}
 
-	function onTask(m) {
+	function onTask(s, m) {
 		if (m.ambient || m.skip_transcript) return
-		const key = m.tool_use_id || taskKeys[m.task_id] || m.task_id
+		const rows = s.rows
+		const key = m.tool_use_id || s.taskKeys[m.task_id] || m.task_id
 		if (m.subtype === 'task_started') {
-			const row = rows[key] || addRow(key, m.task_type === 'local_agent' ? 'agent' : 'task', m.description, m.subagent_type)
+			const row = rows[key] || addRow(s, key, m.task_type === 'local_agent' ? 'agent' : 'task', m.description, m.subagent_type)
 			if (m.subagent_type) row.subagentType = m.subagent_type
-			taskKeys[m.task_id] = key
-			broadcast(activity())
+			s.taskKeys[m.task_id] = key
+			toSession(s, activity(s))
 		} else if (m.subtype === 'task_progress') {
 			if (!rows[key] || !m.summary) return
 			rows[key].lastStep = m.summary
-			broadcast(activity())
+			toSession(s, activity(s))
 		} else if (m.subtype === 'task_notification') {
-			endRow(rows[key], m.status === 'completed' ? 'done' : 'failed')
+			endRow(s, rows[key], m.status === 'completed' ? 'done' : 'failed')
+			release(s)
 		}
 	}
 
-	function ask(kind, payload, signal) {
+	function ask(s, kind, payload, signal) {
 		const id = String(++seq)
 		return new Promise(resolve => {
-			pending[id] = { kind, payload, resolve }
-			broadcast({ type: kind, id, ...payload })
+			s.pending[id] = { kind, payload, resolve }
+			toSession(s, { type: kind, id, ...payload })
+			sendStatus()
 			signal?.addEventListener('abort', () => {
-				if (!pending[id]) return
-				delete pending[id]
-				broadcast({ type: 'answered', id })
+				if (!s.pending[id]) return
+				delete s.pending[id]
+				toSession(s, { type: 'answered', id })
+				sendStatus()
 				resolve(null)
 			})
 		})
 	}
 
-	async function canUseTool(toolName, toolInput, { signal }) {
+	async function canUseTool(s, toolName, toolInput, { signal }) {
 		if (toolName === 'AskUserQuestion') {
-			const answers = await ask('ask', { questions: toolInput.questions }, signal)
+			const answers = await ask(s, 'ask', { questions: toolInput.questions }, signal)
 			if (!answers) return { behavior: 'deny', message: 'The user did not answer.' }
 			return { behavior: 'allow', updatedInput: { ...toolInput, answers } }
 		}
 		if (toolName === 'ExitPlanMode') {
-			const reply = await ask('plan', { plan: toolInput.plan ?? '' }, signal)
+			const reply = await ask(s, 'plan', { plan: toolInput.plan ?? '' }, signal)
 			if (reply?.approve) return { behavior: 'allow', updatedInput: toolInput }
 			return { behavior: 'deny', message: reply?.feedback || 'The user rejected this plan.' }
 		}
@@ -299,123 +360,178 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		return { behavior: 'allow', updatedInput: toolInput }
 	}
 
-	function onMessage(m) {
+	/** A new session got its id : its record, and the clients showing it, take that key. */
+	function rekey(s, id) {
+		if (s.key === id) return
+		const old = s.key
+		delete sessions[old]
+		s.key = id
+		sessions[id] = s
+		for (const v of views) if (v.key === old) v.key = id
+		if (lastKey === old) lastKey = id
+	}
+
+	function onMessage(s, m) {
 		if (m.type === 'system' && m.subtype === 'init') {
-			sessionId = m.session_id
-			if (project) projects.add(project, 'sessions', sessionId).then(() => broadcast({ type: 'projects' }), e => log(`project ${project}: ${e.message}`))
-			broadcast(state())
+			s.sessionId = m.session_id
+			rekey(s, m.session_id)
+			const project = s.project
+			if (project) projects.add(project, 'sessions', s.sessionId).then(() => broadcast({ type: 'projects' }), e => log(`project ${project}: ${e.message}`))
+			toSession(s, state(s))
+			sendStatus()
 		} else if (m.type === 'system' && m.subtype === 'compact_boundary') {
 			const meta = m.compact_metadata
-			broadcast({ type: 'compacted', trigger: meta.trigger, preTokens: meta.pre_tokens, postTokens: meta.post_tokens ?? null })
-			refreshContext()
+			toSession(s, { type: 'compacted', trigger: meta.trigger, preTokens: meta.pre_tokens, postTokens: meta.post_tokens ?? null })
+			refreshContext(s)
 		} else if (m.type === 'system' && m.subtype?.startsWith('task_')) {
-			onTask(m)
+			onTask(s, m)
 		} else if (m.type === 'rate_limit_event') {
 			mergeLimits(windowsFromEvent(m.rate_limit_info))
 		} else if (m.type === 'stream_event') {
 			if (m.parent_tool_use_id) return
-			setBusy(true)
+			setBusy(s, true)
 			const e = m.event
 			if (e.type === 'content_block_delta' && e.delta?.type === 'text_delta') {
-				streamed = true
-				broadcast({ type: 'delta', text: e.delta.text })
+				s.streamed = true
+				s.partial += e.delta.text
+				toSession(s, { type: 'delta', text: e.delta.text })
 			}
 		} else if (m.type === 'assistant') {
 			const blocks = m.message?.content || []
 			if (m.parent_tool_use_id) {
-				const row = rows[m.parent_tool_use_id]
+				const row = s.rows[m.parent_tool_use_id]
 				const step = stepOf(blocks)
 				if (!row || !step) return
 				row.lastStep = step
-				return broadcast(activity())
+				return toSession(s, activity(s))
 			}
-			setBusy(true)
+			setBusy(s, true)
 			// A message that was not streamed (an API error, say) still shows its text.
-			if (!streamed) {
+			if (!s.streamed) {
 				let text = ''
 				for (const b of blocks) if (b.type === 'text') text += b.text
-				if (text) broadcast({ type: 'delta', text })
+				if (text) toSession(s, { type: 'delta', text })
 			}
-			streamed = false
-			broadcast({ type: 'assistant-end', error: m.error || null })
+			s.streamed = false
+			s.partial = ''
+			toSession(s, { type: 'assistant-end', error: m.error || null })
 			let launched = false
 			for (const b of blocks) {
-				if (b.type === 'text') turnText += `${b.text}\n`
-				if (b.type === 'text' && handoff !== null) handoff += b.text
+				if (b.type === 'text') s.turnText += `${b.text}\n`
+				if (b.type === 'text' && s.handoff !== null) s.handoff += b.text
 				if (b.type !== 'tool_use') continue
 				if (b.name !== 'AskUserQuestion' && b.name !== 'ExitPlanMode') {
-					broadcast({ type: 'tool', name: b.name, summary: toolSummary(b.name, b.input) })
+					toSession(s, { type: 'tool', name: b.name, summary: toolSummary(b.name, b.input) })
 				}
-				if (AGENT_TOOLS[b.name]) addRow(b.id, 'agent', b.input?.description, b.input?.subagent_type)
-				else if (b.name === 'Bash' && b.input?.run_in_background) addRow(b.id, 'task', b.input.description || b.input.command)
+				if (AGENT_TOOLS[b.name]) addRow(s, b.id, 'agent', b.input?.description, b.input?.subagent_type)
+				else if (b.name === 'Bash' && b.input?.run_in_background) addRow(s, b.id, 'task', b.input.description || b.input.command)
 				else continue
 				launched = true
 			}
-			if (launched) broadcast(activity())
+			if (launched) toSession(s, activity(s))
 		} else if (m.type === 'user' && !m.parent_tool_use_id && Array.isArray(m.message?.content)) {
 			// A launch that failed outright never gets a task_notification.
-			for (const b of m.message.content) if (b.type === 'tool_result' && b.is_error) endRow(rows[b.tool_use_id], 'failed')
+			for (const b of m.message.content) if (b.type === 'tool_result' && b.is_error) endRow(s, s.rows[b.tool_use_id], 'failed')
 		} else if (m.type === 'result') {
-			streamed = false
-			if (project && turnText) projects.record(project, turnText).then(() => broadcast({ type: 'projects' }), e => log(`project ${project}: ${e.message}`))
-			turnText = ''
-			broadcast({ type: 'result', subtype: m.subtype, isError: m.is_error === true })
-			setBusy(false)
+			s.streamed = false
+			s.partial = ''
+			const project = s.project
+			if (project && s.turnText) projects.record(project, s.turnText).then(() => broadcast({ type: 'projects' }), e => log(`project ${project}: ${e.message}`))
+			s.turnText = ''
+			toSession(s, { type: 'result', subtype: m.subtype, isError: m.is_error === true })
+			setBusy(s, false)
 			if (m.usage) {
-				cache = { type: 'cache', at: Date.now(), ttl: cacheTtl(m.usage) ?? cache?.ttl ?? null }
-				broadcast({ ...cache, now: Date.now() })
+				s.cache = { type: 'cache', at: Date.now(), ttl: cacheTtl(m.usage) ?? s.cache?.ttl ?? null }
+				toSession(s, { ...s.cache, now: Date.now() })
 			}
-			refreshUsage()
-			if (handoff !== null) finishHandoff(m.is_error ? '' : handoff.trim())
-			else refreshContext()
-			if (restartAfterTurn) {
-				restartAfterTurn = false
-				stopQuery()
-				broadcast(state())
+			refreshUsage(s)
+			if (s.handoff !== null) finishHandoff(s, m.is_error ? '' : s.handoff.trim())
+			else refreshContext(s)
+			if (s.restartAfterTurn) {
+				s.restartAfterTurn = false
+				stopQuery(s)
+				toSession(s, state(s))
 			}
+			release(s)
 		}
 	}
 
-	/** Opens a new session whose first message is the handoff paragraph. */
-	function finishHandoff(text) {
-		handoff = null
+	/** Moves the clients showing `from` to `to` ; answers the clients moved. */
+	function moveViewers(from, to) {
+		const moved = []
+		for (const v of views) {
+			if (v.key !== from.key) continue
+			v.key = to.key
+			moved.push(v.client)
+		}
+		if (lastKey === from.key) lastKey = to.key
+		return moved
+	}
+
+	/** Shows a new empty session to `clients`. */
+	function showEmpty(s, clients) {
+		const msgs = [{ type: 'reset' }, state(s), activity(s)]
+		for (const c of clients) for (const msg of msgs) reply(c, msg)
+	}
+
+	/** Opens a new session whose first message is the handoff paragraph, for the clients that showed `s`. */
+	function finishHandoff(s, text) {
+		s.handoff = null
 		if (!text) {
-			refreshContext()
-			return broadcast({ type: 'error', message: 'Le résumé pour la nouvelle session n\'a pas pu être écrit.' })
+			refreshContext(s)
+			return toSession(s, { type: 'error', message: 'Le résumé pour la nouvelle session n\'a pas pu être écrit.' })
 		}
 		// The next session stays in the same project.
-		handlers.new(null, { project })
-		handlers.send(null, { text })
+		const next = fresh(s.project)
+		showEmpty(next, moveViewers(s, next))
+		say(next, text)
+		sendStatus()
 	}
 
-	async function pump(current) {
+	/**
+	 * Closes session `s` when nobody shows it and it runs no turn (cheap to
+	 * restart) ; the last session opened stays, for the next tab.
+	 */
+	function release(s) {
+		if (!s || sessions[s.key] !== s || s.busy || s.key === lastKey || viewed(s)) return
+		// A sub-agent or background task still at work lives in the CLI process.
+		for (const id in s.rows) if (s.rows[id].state === 'running') return
+		stopQuery(s)
+		delete sessions[s.key]
+		sendStatus()
+	}
+
+	async function pump(s, current) {
 		try {
-			for await (const m of current) onMessage(m)
+			for await (const m of current) onMessage(s, m)
 		} catch (e) {
-			if (q === current) broadcast({ type: 'error', message: e.message })
+			if (s.q === current) toSession(s, { type: 'error', message: e.message })
 		} finally {
-			if (q === current) {
-				q = null
-				input = null
-				dropPending()
-				busy = false
-				handoff = null
-				broadcast(state())
+			if (s.q === current) {
+				s.q = null
+				s.input = null
+				dropPending(s)
+				s.busy = false
+				s.since = null
+				s.handoff = null
+				toSession(s, state(s))
 				// Background tasks live in the CLI process : they ended with it.
-				clearActivity()
+				clearActivity(s)
+				sendStatus()
+				release(s)
 			}
 		}
 	}
 
-	function dropPending() {
-		for (const id in pending) {
-			pending[id].resolve(null)
-			delete pending[id]
+	function dropPending(s) {
+		for (const id in s.pending) {
+			s.pending[id].resolve(null)
+			delete s.pending[id]
 		}
 	}
 
-	function start() {
-		input = inputQueue()
+	function start(s) {
+		s.input = inputQueue()
 		const env = childEnv(getToken(), version)
 		const options = {
 			cwd,
@@ -424,108 +540,167 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			allowDangerouslySkipPermissions: true,
 			includePartialMessages: true,
 			settingSources: ['user', 'project', 'local'],
-			canUseTool,
+			canUseTool: (name, input, extra) => canUseTool(s, name, input, extra),
 			stderr: line => log(`[claude] ${line.trimEnd()}`),
 		}
-		if (sessionId) options.resume = sessionId
+		if (s.sessionId) options.resume = s.sessionId
 		// A project's CLAUDE.md, loaded in addition to /work/.claude/CLAUDE.md and claude/CLAUDE.md.
-		if (project) {
-			options.additionalDirectories = [`${cwd}/projects/${project}`]
+		if (s.project) {
+			options.additionalDirectories = [`${cwd}/projects/${s.project}`]
 			env[PROJECT_CLAUDE_MD_ENV] = '1'
 		}
-		turnText = ''
-		q = query({ prompt: input, options })
-		pump(q)
-		refreshUsage()
+		s.turnText = ''
+		s.q = query({ prompt: s.input, options })
+		pump(s, s.q)
+		refreshUsage(s)
 	}
 
-	/** Ends the running query, if any ; the next message starts a new one. */
-	function stopQuery() {
-		if (!q) return
-		const current = q
-		q = null
-		input?.close()
-		input = null
+	/** Ends session `s`'s query, if any ; its next message starts a new one. */
+	function stopQuery(s) {
+		if (!s.q) return
+		const current = s.q
+		s.q = null
+		s.input?.close()
+		s.input = null
 		current.close()
-		dropPending()
-		restartAfterTurn = false
-		busy = false
-		handoff = null
-		clearActivity()
+		dropPending(s)
+		s.restartAfterTurn = false
+		const wasBusy = s.busy
+		s.busy = false
+		s.since = null
+		s.handoff = null
+		clearActivity(s)
+		if (wasBusy) sendStatus()
 	}
 
-	/** Sends `text` to Claude without showing it as the person's message. */
-	function prompt(client, text) {
-		if (!getToken()) return send(client, { type: 'error', message: 'no-token' })
-		if (busy) return send(client, { type: 'error', message: 'Attends la fin de la réponse en cours.' })
-		if (!q) start()
-		input.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })
-		setBusy(true)
+	/** Why a turn cannot start in `s` now (French), or '' when it can. */
+	function refusal(s) {
+		if (!getToken()) return 'no-token'
+		if (!s.busy && runningCount() >= MAX_RUNNING) return CAP_MESSAGE
+		return ''
+	}
+
+	/** The person's message `text` into session `s`. */
+	function say(s, text) {
+		if (!s.q) start(s)
+		s.input.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })
+		toSession(s, { type: 'user', text })
+		setBusy(s, true)
+		// A new turn : what ended during the last one leaves the list.
+		let ended = false
+		for (const id in s.rows) {
+			if (s.rows[id].state === 'running') continue
+			delete s.rows[id]
+			ended = true
+		}
+		if (ended) toSession(s, activity(s))
+	}
+
+	/** Sends `text` to Claude in `s` without showing it as the person's message. */
+	function prompt(client, s, text) {
+		if (!getToken()) return reply(client, { type: 'error', message: 'no-token' })
+		if (s.busy) return reply(client, { type: 'error', message: 'Attends la fin de la réponse en cours.' })
+		const why = refusal(s)
+		if (why) return reply(client, { type: 'error', message: why })
+		if (!s.q) start(s)
+		s.input.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })
+		setBusy(s, true)
 		return true
+	}
+
+	/**
+	 * The client's view : { client, key }. A client not attached (the server
+	 * itself, tests) acts on the last session opened, and its moves take
+	 * every client showing that session along.
+	 */
+	function viewOf(client) {
+		const v = client && views.find(x => x.client === client)
+		if (v) return v
+		return { client: null, key: lastKey, server: true }
+	}
+
+	/** The session the client shows. */
+	function shown(view) {
+		return sessions[view.key] || sessions[(view.key = lastKey)] || sessions[(view.key = lastKey = fresh(null).key)]
+	}
+
+	/** Puts `view` on session `s` ; answers the clients that now show it and did not before. */
+	function show(view, s) {
+		const old = shown(view)
+		if (old === s) {
+			lastKey = s.key
+			return view.server ? views.filter(v => v.key === s.key).map(v => v.client) : [view.client]
+		}
+		let moved
+		if (view.server) moved = moveViewers(old, s)
+		else {
+			view.key = s.key
+			moved = [view.client]
+		}
+		lastKey = s.key
+		release(old)
+		return moved
 	}
 
 	const handlers = {
 		send(client, { text }) {
 			if (typeof text !== 'string' || !text.trim()) return
-			if (!getToken()) return send(client, { type: 'error', message: 'no-token' })
-			if (!q) start()
-			input.push({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null })
-			broadcast({ type: 'user', text })
-			setBusy(true)
-			// A new turn : what ended during the last one leaves the list.
-			let ended = false
-			for (const id in rows) {
-				if (rows[id].state === 'running') continue
-				delete rows[id]
-				ended = true
-			}
-			if (ended) broadcast(activity())
+			const s = shown(viewOf(client))
+			const why = refusal(s)
+			if (why) return reply(client, why === 'no-token' ? { type: 'error', message: why } : { type: 'error', message: why, text })
+			say(s, text)
 		},
 		/** « Résumer maintenant » : Claude Code's own /compact. */
 		compact(client) {
-			prompt(client, '/compact')
+			prompt(client, shown(viewOf(client)), '/compact')
 		},
 		/** « Nouvelle session » : a handoff paragraph from this session, then a new one. */
 		handoff(client) {
-			if (!sessionId) return
-			if (prompt(client, HANDOFF_PROMPT)) handoff = ''
+			const s = shown(viewOf(client))
+			if (!s.sessionId) return
+			if (prompt(client, s, HANDOFF_PROMPT)) s.handoff = ''
 		},
 		answer(client, { id, answers }) {
-			const p = pending[id]
+			const s = shown(viewOf(client))
+			const p = s.pending[id]
 			if (!p || p.kind !== 'ask' || !answers || typeof answers !== 'object') return
-			delete pending[id]
+			delete s.pending[id]
 			const clean = {}
 			for (const k in answers) clean[k] = String(answers[k])
-			broadcast({ type: 'answered', id })
+			toSession(s, { type: 'answered', id })
+			sendStatus()
 			p.resolve(clean)
 		},
 		plan(client, { id, approve, feedback }) {
-			const p = pending[id]
+			const s = shown(viewOf(client))
+			const p = s.pending[id]
 			if (!p || p.kind !== 'plan') return
-			delete pending[id]
-			broadcast({ type: 'answered', id })
+			delete s.pending[id]
+			toSession(s, { type: 'answered', id })
+			sendStatus()
 			p.resolve({ approve: approve === true, feedback: typeof feedback === 'string' ? feedback : '' })
 		},
-		async stop() {
-			if (q) await q.interrupt().catch(e => broadcast({ type: 'error', message: e.message }))
+		async stop(client) {
+			const s = shown(viewOf(client))
+			if (s.q) await s.q.interrupt().catch(e => toSession(s, { type: 'error', message: e.message }))
 		},
-		/** A new session ; `project` : the project it starts in (its folder name), else none. */
+		/** A new session ; `project` : the project it starts in (its folder name), else none. Nothing else stops. */
 		new(client, msg) {
 			const nom = msg?.project
-			stopQuery()
-			project = typeof nom === 'string' && NOM_RE.test(nom) ? nom : null
-			sessionId = null
-			context = null
-			cache = null
-			broadcast({ type: 'reset' })
-			broadcast(state())
+			const s = fresh(typeof nom === 'string' && NOM_RE.test(nom) ? nom : null)
+			showEmpty(s, show(viewOf(client), s))
+			sendStatus()
 		},
+		/** Shows session `id` : its history so far, then its live stream when it runs. Nothing else stops. */
 		async resume(client, { sessionId: id }) {
 			if (typeof id !== 'string' || !UUID_RE.test(id)) return
-			stopQuery()
-			sessionId = id
-			project = await projects.projectOf(id).catch(() => null)
-			cache = null
+			const view = viewOf(client)
+			let s = sessions[id]
+			if (!s) {
+				const project = await projects.projectOf(id).catch(() => null)
+				s = sessions[id] || record(id, id, project)
+			}
+			const clients = show(view, s)
 			const messages = []
 			try {
 				for (const m of await getSessionMessages(id, { dir: cwd })) {
@@ -536,29 +711,36 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			} catch (e) {
 				log(`resume ${id}: ${e.message}`)
 			}
-			broadcast({ type: 'history', sessionId: id, messages })
-			broadcast(state())
+			const out = [{ type: 'history', sessionId: id, messages, streaming: s.busy ? s.partial : '' }, state(s), activity(s)]
+			if (s.context) out.push(s.context)
+			if (s.cache) out.push({ ...s.cache, now: Date.now() })
+			for (const c of clients) for (const msg of out) reply(c, msg)
+			sendStatus()
 			// The gauge from the start : the CLI reads the session's size without a turn.
-			context = null
-			if (getToken()) {
-				start()
-				refreshContext()
+			if (!s.q && getToken()) {
+				start(s)
+				refreshContext(s)
 			}
 		},
 	}
 
 	return {
 		attach(client) {
-			clients.push(client)
-			send(client, state())
-			if (context) send(client, context)
-			if (limits) send(client, limitsMessage())
-			if (cache) send(client, { ...cache, now: Date.now() })
-			send(client, activity())
+			const view = { client, key: lastKey }
+			views.push(view)
+			const s = shown(view)
+			reply(client, state(s))
+			if (s.context) reply(client, s.context)
+			if (limits) reply(client, limitsMessage())
+			if (s.cache) reply(client, { ...s.cache, now: Date.now() })
+			reply(client, activity(s))
+			reply(client, status())
 		},
 		detach(client) {
-			const i = clients.indexOf(client)
-			if (i !== -1) clients.splice(i, 1)
+			const i = views.findIndex(v => v.client === client)
+			if (i === -1) return
+			const [view] = views.splice(i, 1)
+			release(sessions[view.key])
 		},
 		/** Messages are handled one at a time, in arrival order (resume reads a file). */
 		handle(client, msg) {
@@ -567,33 +749,59 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			queue = queue.then(() => h(client, msg)).catch(e => log(`chat: ${e.message}`))
 			return queue
 		},
+		/** True while session `id` runs a turn (the Terminal tab must not resume it then). */
+		running(id) {
+			return sessions[id]?.busy === true
+		},
 		/**
-		 * Session `id` changed project : when it is the open one, the next
-		 * message restarts `claude` with the new project's CLAUDE.md (a running
-		 * answer is not cut : it restarts when the turn ends).
+		 * Session `id` changed project : its next message restarts `claude`
+		 * with the new project's CLAUDE.md (a running answer is not cut : it
+		 * restarts when the turn ends).
 		 */
 		sessionMoved(id, nom) {
-			if (id !== sessionId || project === nom) return
-			project = nom
-			if (busy) restartAfterTurn = true
-			else stopQuery()
-			broadcast(state())
+			const s = sessions[id]
+			if (!s || s.project === nom) return
+			s.project = nom
+			if (s.busy) s.restartAfterTurn = true
+			else stopQuery(s)
+			toSession(s, state(s))
 		},
 		/**
-		 * Sessions `ids` are being deleted : answers the open one's id when it
-		 * runs a turn (it is kept), else null ; the open idle one gives way to
-		 * a new empty session.
+		 * Sessions `ids` are being deleted : answers the ids of those running a
+		 * turn (they are kept) ; an idle one shown somewhere gives way to a new
+		 * empty session for the clients showing it.
 		 */
 		forget(ids) {
-			if (!sessionId || !ids.includes(sessionId)) return null
-			if (busy) return sessionId
-			handlers.new(null, {})
-			return null
+			const running = []
+			let changed = false
+			for (const id of ids) {
+				const s = sessions[id]
+				if (!s) continue
+				if (s.busy) {
+					running.push(id)
+					continue
+				}
+				stopQuery(s)
+				const next = fresh(null)
+				showEmpty(next, moveViewers(s, next))
+				delete sessions[id]
+				release(next)
+				changed = true
+			}
+			if (changed) sendStatus()
+			return running
 		},
-		/** The token changed : the next message restarts `claude` with it, same session. */
+		/** The token changed : idle sessions restart `claude` with it at their next message, running ones once their turn ends. */
 		tokenChanged() {
-			stopQuery()
-			broadcast(state())
+			for (const key in sessions) {
+				const s = sessions[key]
+				if (s.busy) {
+					s.restartAfterTurn = true
+					continue
+				}
+				stopQuery(s)
+				toSession(s, state(s))
+			}
 		},
 	}
 }

@@ -366,7 +366,7 @@ document.addEventListener('anim:server', e => {
   if (firstState) {
     firstState = false
     // app.js asks next (anim:reload-session) : the URL keeps its session meanwhile.
-    if (asked.session && asked.session !== id && !m.busy) return
+    if (asked.session && asked.session !== id) return
   }
   if (pending) {
     if (id !== pending) return

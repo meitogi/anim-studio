@@ -7,7 +7,9 @@
 // bar at the bottom deleting them), the band above the chat naming the open session's project, the
 // « Ajouter au projet… » menu of a gallery card, and the « Uniquement du
 // projet en cours » boxes of Galerie, Pages and Vidéos, and their search
-// fields (beside each box ; not remembered across reloads).
+// fields (beside each box ; not remembered across reloads). Each session
+// row is marked « en cours » (with its seconds) or « attend ta réponse » from
+// the server's status, and a row a new message moves slides to its place.
 // Stored by server/projects.mjs in /work/projects/<nom>/project.json.
 
 import { confirmBox } from './confirm.js'
@@ -57,7 +59,7 @@ const whenFr = ms => new Date(ms).toLocaleString('fr-FR', { day: '2-digit', mont
  * session and its project ; in selection mode, the ticked ids ({ id: true })
  * and the last one clicked (Maj+clic's start).
  */
-const state = { sessions: [], projects: [], session: null, project: null, selecting: false, selected: {}, anchor: null }
+const state = { sessions: [], projects: [], session: null, project: null, selecting: false, selected: {}, anchor: null, live: {} }
 
 const projectNamed = nom => state.projects.find(p => p.nom === nom) || null
 export const currentProject = () => projectNamed(state.project)
@@ -375,6 +377,7 @@ export async function moveSession(id, to, from) {
 
 function sessionItem(s, from, used) {
   const li = el('li', 'session')
+  li.dataset.id = s.id
   const b = button('session-open')
   b.dataset.id = s.id
   b.setAttribute('aria-current', String(s.id === state.session))
@@ -504,8 +507,82 @@ function group(key, title, sessions, used, p) {
 
 /** Draws #session-list : one group per project, then « Sans projet » ; a flat list while there is no project. */
 function renderRail() {
+  const ul = $('session-list')
+  const before = {}
+  for (const li of ul.querySelectorAll('li.session')) before[li.dataset.id] = li.getBoundingClientRect().top
   drawRail()
+  slide(ul, before)
+  markLive()
   syncSelection()
+}
+
+const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** FLIP : each row that changed place starts where it was and slides to where it is (none with reduced motion). */
+function slide(ul, before) {
+  if (reducedMotion()) return
+  for (const li of ul.querySelectorAll('li.session')) {
+    const was = before[li.dataset.id]
+    if (was === undefined) continue
+    const dy = was - li.getBoundingClientRect().top
+    if (dy) li.animate?.([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 200, easing: 'ease-out' })
+  }
+}
+
+// ── running sessions : « en cours » and « attend ta réponse » ────────────
+
+/** « 42 s », « 3 min 05 s » : the working line's clock. */
+const seconds = ms => {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
+}
+
+/** Puts each row's mark in place from state.live ; the rest of the row is untouched. */
+function markLive() {
+  const now = Date.now()
+  for (const b of $('session-list').querySelectorAll('.session-open')) {
+    const live = state.live[b.dataset.id]
+    const kind = live?.waiting ? 'waiting' : live?.running ? 'running' : ''
+    let mark = b.querySelector('.session-live')
+    if (!kind) {
+      mark?.remove()
+      delete b.dataset.live
+      continue
+    }
+    if (!mark || b.dataset.live !== kind) {
+      mark?.remove()
+      mark = el('span', 'session-live')
+      if (kind === 'waiting') mark.append(el('span', 'session-wait', 'attend ta réponse'))
+      else {
+        const spin = el('span', 'working-mark')
+        spin.setAttribute('aria-hidden', 'true')
+        mark.append(spin, el('span', 'working-verb', 'en cours'), el('span', 'working-time'))
+      }
+      b.append(mark)
+      b.dataset.live = kind
+    }
+    const time = mark.querySelector('.working-time')
+    if (time) time.textContent = seconds(now - live.since)
+  }
+}
+
+let liveTimer = 0
+/**
+ * app.js : the server's status — every live session's id, running, since
+ * (server ms) and waiting. `offset` : this page's clock minus the server's.
+ */
+export function setStatus(list, offset = 0) {
+  const live = {}
+  let running = false
+  for (const s of list) {
+    if (!s.id || !(s.running || s.waiting)) continue
+    live[s.id] = { running: s.running, waiting: s.waiting, since: (s.since ?? Date.now() - offset) + offset }
+    if (s.running) running = true
+  }
+  state.live = live
+  markLive()
+  clearInterval(liveTimer)
+  if (running) liveTimer = setInterval(markLive, 1000)
 }
 
 function drawRail() {

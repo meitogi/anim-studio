@@ -4,7 +4,7 @@
 import { markdown, parseMessage } from './messages.js'
 import { copyIcon, copyOnClick } from './copy.js'
 import { resultCard } from './layout.js'
-import { refreshProjects, setCurrent, setSessions } from './projects.js'
+import { refreshProjects, setCurrent, setSessions, setStatus } from './projects.js'
 import './page-bridge.js'
 
 const $ = id => document.getElementById(id)
@@ -173,6 +173,15 @@ setInterval(refreshToken, 60_000)
 
 let currentSession = null
 let currentProject = null
+// Every live session (the server's status) : { id, running, since, waiting } ; and this page's clock minus the server's.
+let live = []
+let clockOffset = 0
+/** At most this many sessions run a turn at once (server/chat.mjs MAX_RUNNING). */
+const MAX_RUNNING = 3
+const CAP_MESSAGE = `Claude travaille déjà dans ${MAX_RUNNING} sessions : envoie ce message quand l'une d'elles a fini (il reste dans la boîte).`
+
+// The ids the rail lists : { id: true }.
+let listed = {}
 
 /** The rail (projects.js draws it, grouped by project). */
 async function refreshSessions() {
@@ -180,7 +189,25 @@ async function refreshSessions() {
   try {
     list = await api('/api/sessions')
   } catch {}
+  listed = {}
+  for (const s of list) listed[s.id] = true
   setSessions(list)
+}
+
+/**
+ * A session that just started is listed once Claude Code has written its
+ * first message : the list is fetched again, a second apart, until every
+ * running session is in it (5 tries).
+ */
+let listing = 0
+// The running sessions at the last status, as one string.
+let lastRunning = ''
+function listRunning(tries = 5) {
+  clearTimeout(listing)
+  let missing = false
+  for (const s of live) if (s.id && s.running && !listed[s.id]) missing = true
+  if (!missing || !tries) return
+  listing = setTimeout(() => refreshSessions().then(() => listRunning(tries - 1)), 1000)
 }
 refreshSessions()
 
@@ -296,7 +323,7 @@ function appendText(text) {
 function setBusy(busy) {
   $('stop').hidden = !busy
   if (!busy) stopping = false
-  showWorking(busy)
+  showWorking(busy, live.find(s => s.id && s.id === currentSession)?.since)
 }
 
 // While Claude works : a line at the end of the chat — a moving mark, a verb
@@ -304,7 +331,8 @@ function setBusy(busy) {
 const VERBS = ['Réfléchit', 'Compose', 'Anime', 'Ajuste', 'Dessine', 'Cale le rythme', 'Peaufine', 'Vérifie']
 let working = null
 let workTimer = 0
-function showWorking(on) {
+/** `since` : when the turn started (server ms), when known — a session opened mid-turn counts from there. */
+function showWorking(on, since) {
   if (!on) {
     clearInterval(workTimer)
     working?.remove()
@@ -312,7 +340,7 @@ function showWorking(on) {
     return
   }
   if (working) return
-  const start = Date.now()
+  const start = since ? since + clockOffset : Date.now()
   const mark = el('span', 'working-mark')
   mark.setAttribute('aria-hidden', 'true')
   const verb = el('span', 'working-verb', `${VERBS[0]}…`)
@@ -441,9 +469,24 @@ function showCard(msg, make) {
 }
 
 let hadState = false
+let reconnected = false
+/** Empties the chat on screen : another session is shown. */
+function clearChat() {
+  showWorking(false)
+  messages.replaceChildren()
+  bubble = null
+  stopping = false
+  for (const id in cards) delete cards[id]
+}
 const on = {
   state(m) {
-    setBusy(m.busy)
+    // Back after a lost connection : the server shows this tab its last session ; this tab's own comes back.
+    if (!hadState && reconnected && currentSession) {
+      hadState = true
+      return send({ type: 'resume', sessionId: currentSession })
+    }
+    // Nothing on screen yet (the working line below does not count).
+    const blank = !messages.children.length
     const project = m.project ?? null
     if (m.sessionId !== currentSession || project !== currentProject) {
       currentSession = m.sessionId
@@ -451,12 +494,24 @@ const on = {
       setCurrent(currentSession, currentProject)
       refreshSessions()
     }
+    setBusy(m.busy)
     for (const p of m.pending) on[p.type]?.(p)
-    // A reload loses the chat on screen : fetch the history back when idle —
-    // unless router.js resumes the session named in the URL instead (it cancels this event).
-    if (!hadState && !m.busy && !messages.children.length && document.dispatchEvent(new CustomEvent('anim:reload-session', { detail: m.sessionId, cancelable: true })) && m.sessionId) send({ type: 'resume', sessionId: m.sessionId })
-    if (!hadState && m.busy) system('Une réponse est en cours…')
+    // A reload loses the chat on screen : fetch the history back (a running
+    // session's too : nothing stops) — unless router.js resumes the session
+    // named in the URL instead (it cancels this event).
+    if (!hadState && blank && document.dispatchEvent(new CustomEvent('anim:reload-session', { detail: m.sessionId, cancelable: true })) && m.sessionId) send({ type: 'resume', sessionId: m.sessionId })
     hadState = true
+  },
+  /** Every live session : the rail's marks, the cap ; a turn that starts or ends anywhere reorders the rail. */
+  status(m) {
+    live = m.sessions
+    clockOffset = Date.now() - m.now
+    setStatus(live, clockOffset)
+    let running = ''
+    for (const s of live) if (s.running) running += `${s.id},`
+    if (running === lastRunning) return listRunning()
+    lastRunning = running
+    refreshSessions().then(() => listRunning())
   },
   user(m) {
     endBubble()
@@ -495,19 +550,21 @@ const on = {
     refreshProjects()
   },
   reset() {
-    messages.replaceChildren()
-    bubble = null
+    clearChat()
   },
   history(m) {
-    messages.replaceChildren()
-    bubble = null
+    clearChat()
     for (const h of m.messages) {
       const node = add(el('div', `msg ${h.role}`, h.text))
       if (h.role === 'assistant') renderAssistant(node, h.text)
     }
     system('Session reprise : la suite de la conversation continue ici.')
+    // Opened while Claude writes : what it wrote so far of this message, the rest follows live.
+    if (m.streaming) appendText(m.streaming)
   },
   error(m) {
+    // A message the server refused (the cap) : back in the box when it is empty.
+    if (m.text && !$('prompt').value) $('prompt').value = m.text
     if (m.message === 'no-token') {
       askToken()
       system('Colle d\'abord ton token Claude Code (bouton du token, en haut à droite).', 'msg error')
@@ -546,15 +603,25 @@ function connect() {
   ws.addEventListener('close', () => {
     $('link-state').dataset.up = 'false'
     hadState = false
+    reconnected = true
     setTimeout(connect, 2000)
   })
 }
 connect()
 
+/** True when MAX_RUNNING sessions run a turn (this one's included). */
+export function capReached() {
+  let n = 0
+  for (const s of live) if (s.running) n++
+  return n >= MAX_RUNNING
+}
+
 $('composer').addEventListener('submit', e => {
   e.preventDefault()
   const text = $('prompt').value
   if (!text.trim()) return
+  // A message into the running session is queued ; one that would start a turn waits for a free place.
+  if ($('stop').hidden && capReached()) return system(CAP_MESSAGE, 'msg error')
   $('prompt').value = ''
   send({ type: 'send', text })
 })
@@ -583,9 +650,6 @@ export function newSession(project = null) {
 }
 export function resumeSession(id) {
   send({ type: 'resume', sessionId: id })
-}
-export function busy() {
-  return !$('stop').hidden
 }
 
 // The context warning's two actions (activity.js asks, after its confirmation).
