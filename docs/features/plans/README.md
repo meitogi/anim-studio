@@ -65,7 +65,7 @@ The plan is a Markdown file Claude writes and anyone can edit. The studio keeps 
 
 - A sequence heading : `### S<2-3 digits> · <start>–<end> · <title>` ; times from `m:ss` to
   `hh:mm:ss`, `–` or `-` between them (shown as `–`). Ids are unique in a plan.
-- The folder : `- Dossier : animations/<nom>`, `<nom>` in lower-case letters, digits, `-` and `_` ;
+- The folder : `- Dossier : animations/<nom>`, `<nom>` in letters (either case, kept as written), digits, `-` and `_` ;
   `-` or `*`, backticks and a final `/` accepted. A line that does not match is ignored : no folder.
 - The prompt : the first code block (``` or ~~~) after `#### Prompt`, not empty.
 - A `PLAN.md` over 1 MiB is listed with an error, not read.

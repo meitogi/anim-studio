@@ -403,7 +403,11 @@ test('files : delete — Origin-checked, protected names and folders refused, li
 		assert.ok(r.status === 400 || r.status === 403, `${p} → ${r.status}`)
 	}
 	for (const p of ['/etc/passwd', 'a\\b']) assert.equal((await del(p)).status, 400, p)
-	assert.equal((await del('uploads/nope.txt')).status, 404)
+	for (const p of ['uploads/nope.txt', 'nodir/nope.txt']) {
+		const gone = await del(p)
+		assert.equal(gone.status, 404, p)
+		assert.deepEqual(JSON.parse(gone.text), { error: 'not-found', message: 'Déjà supprimé.' }, p)
+	}
 	assert.deepEqual(readdirSync(outside), ['secret.txt'])
 
 	assert.equal((await del('uploads/drop.png')).status, 200)

@@ -483,9 +483,18 @@ export function claudeDeleteRefusal(rel, isDir) {
 
 const refusalIn = (root) => (root === 'claude' ? claudeDeleteRefusal : deleteRefusal)
 
+const GONE = 'Déjà supprimé.'
+
 /**
  * Deletes one entry. The entry itself is what is deleted : a symlink is
  * removed as a link, never followed ; its parent must really be in /work.
+ * A missing entry (or parent) answers 404 with the French message « Déjà
+ * supprimé. », the other files routes keep the bare 404.
+ * @param {string} work the /work folder
+ * @param {object} req the request
+ * @param {object} res the response
+ * @param {URL} url the request URL (`path` = the entry, /work-relative)
+ * @param {'work'|'claude'} root which tree the path is in
  */
 async function remove(work, req, res, url, root) {
 	const rel = url.searchParams.get('path') ?? ''
@@ -494,23 +503,24 @@ async function remove(work, req, res, url, root) {
 	const base = await workRoot(work)
 	const lexical = resolve(base, rel)
 	if (!isInside(base, lexical)) throw new HttpError(403, 'outside-work')
-	let target = base
-	if (lexical !== base) {
-		const { real: parent } = await resolveInside(work, dirname(lexical).slice(base.length + 1))
-		target = join(parent, basename(lexical))
-	}
-	let st
 	try {
-		st = await lstat(target)
-	} catch {
-		throw new HttpError(404, 'not-found')
+		let target = base
+		if (lexical !== base) {
+			const { real: parent } = await resolveInside(work, dirname(lexical).slice(base.length + 1))
+			target = join(parent, basename(lexical))
+		}
+		const st = await lstat(target)
+		const relReal = target === base ? '' : target.slice(base.length + 1)
+		const refusal = refusalIn(root)(relReal, st.isDirectory())
+		if (refusal) throw new HttpError(403, 'protected', refusal)
+		if (st.isDirectory()) await rm(target, { recursive: true })
+		else await unlink(target)
+		json(res, 200, { deleted: relReal })
+	} catch (e) {
+		// A missing parent, a missing entry, or one removed under our feet : all « already gone ».
+		if ((e instanceof HttpError && e.status === 404) || e.code === 'ENOENT') throw new HttpError(404, 'not-found', GONE)
+		throw e
 	}
-	const relReal = target === base ? '' : target.slice(base.length + 1)
-	const refusal = refusalIn(root)(relReal, st.isDirectory())
-	if (refusal) throw new HttpError(403, 'protected', refusal)
-	if (st.isDirectory()) await rm(target, { recursive: true })
-	else await unlink(target)
-	json(res, 200, { deleted: relReal })
 }
 
 // ── text editor (read with its mtime, write with a conflict check) ─────
