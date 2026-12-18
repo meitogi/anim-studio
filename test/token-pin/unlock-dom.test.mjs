@@ -212,6 +212,8 @@ test('wrong code ×5 : the tries counted down on screen, then the access erased 
 	assert.equal(p.settingsOpen(), true)
 	assert.equal(p.$('token-error').textContent, '5 essais faux : ton accès a été effacé de ce navigateur. Recolle-le.')
 	assert.equal(p.store.peek(), undefined)
+	assert.equal(p.$('keep').hidden, true, 'Paramètres no longer says it is kept')
+	assert.equal(p.$('token-memory').hidden, false)
 	assert.deepEqual(p.posted, [], 'nothing reached the server')
 })
 

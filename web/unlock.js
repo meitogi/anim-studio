@@ -365,6 +365,8 @@ document.addEventListener('anim:token-accepted', (e) => {
 	e.preventDefault()
 	offerKeep(e.detail)
 })
+// Paramètres opens : the kept line as the vault is now (an erase may have happened since).
+document.addEventListener('anim:settings', () => renderKeep())
 $('settings').addEventListener('close', () => {
 	pending = null
 	renderKeep()
