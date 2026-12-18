@@ -18,7 +18,7 @@ Les numéros sont ceux des flèches du schéma.
    mouvement, les valeurs de Réglages à l'écran et le fond, et ajoute une tâche à la file des
    exports. Il rend la main tout de suite : Aperçu reste libre.
 2. **L'ouvre** — la file traite une tâche à la fois. Chaque tâche rouvre l'animation dans son
-   propre cadre caché, et y applique ses valeurs de Réglages.
+   propre cadre caché, et y applique ses valeurs de Réglages quand l'animation en a.
 3. **Une image par image** — la file demande au cadre chaque instant de la vidéo ; l'animation
    s'arrête à cet instant et renvoie une image. Avec le flou de mouvement, chaque image de la
    vidéo est la moyenne de 4, 8 ou 32 instants.
@@ -26,10 +26,10 @@ Les numéros sont ceux des flèches du schéma.
    la page envoie le fichier au serveur du studio.
 5. **Écrit** — le serveur l'écrit dans `work/exports/` sans jamais écraser : un nom déjà pris
    devient `nom-2.mp4`.
-6. **Ou téléchargement** — « Exporter et télécharger » saute 4 et 5 : le navigateur enregistre le
-   fichier dans Téléchargements, rien n'est écrit dans `work/`.
+6. **Ou téléchargement** — « Exporter et télécharger » encode de la même façon, puis saute l'envoi
+   et l'écriture : le navigateur enregistre le fichier dans Téléchargements, rien n'est écrit dans `work/`.
 
-À la fin, un court avis s'affiche (une notification du bureau quand l'onglet n'est pas devant),
+À la fin, un court avis s'affiche (une notification du bureau quand la fenêtre n'est pas devant et que les notifications sont activées),
 avec « Voir dans Exports ». Le bouton « Exports » de l'en-tête compte les tâches restantes.
 
 ### Les pièces
@@ -82,14 +82,14 @@ navigateur demande d'abord). Seul le fichier vidéo est gardé. Les formes : [DA
   annulation, lignes de résultat, téléchargement, compteur, notifications.
 - `test/blur.test.mjs` — les instants des sous-images et la moyenne en lumière linéaire.
 - `test/export-preview.test.mjs` — « Comme la vidéo » d'Aperçu, placé comme un export.
-- Pas testé : WebCodecs et mediabunny eux-mêmes (jsdom n'a ni l'un ni l'autre) — l'encodeur est
-  remplacé par une promesse que le test règle.
+- Pas testé : WebCodecs et mediabunny eux-mêmes (jsdom n'a ni l'un ni l'autre) — `encodeJob()` (le
+  cadre caché et l'encodeur) est remplacé par une promesse que le test règle.
 
 ### Invariants
 
 - Rien n'est encodé sur le serveur, et le serveur n'écrase jamais un export.
 - Une tâche ne touche jamais le cadre d'Aperçu : l'aperçu reste utilisable pendant un export.
-- La vérification des images (toutes identiques, ou vides) prévient ; elle ne bloque jamais le
+- La vérification des images (toutes identiques, toutes ou presque toutes vides) prévient ; elle ne bloque jamais le
   fichier.
 
 </details>

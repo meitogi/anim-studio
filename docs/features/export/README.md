@@ -18,7 +18,7 @@ The numbers are the schema's arrows.
    Réglages values on screen and the background, and adds a job to the exports queue. It returns
    at once : Aperçu stays free.
 2. **Opens it** — the queue runs one job at a time. Each job opens the animation again in its own
-   hidden frame, and applies the job's Réglages values.
+   hidden frame, and applies the job's Réglages values when the animation has settings.
 3. **One image per frame** — the queue asks the frame for each instant of the video ; the
    animation pauses there and sends back a picture. With motion blur, each video frame is the
    average of 4, 8 or 32 instants.
@@ -26,10 +26,10 @@ The numbers are the schema's arrows.
    page sends the file to the studio server.
 5. **Writes** — the server writes it in `work/exports/` and never overwrites : a taken name
    becomes `name-2.mp4`.
-6. **Or download** — « Exporter et télécharger » skips 4 and 5 : the browser saves the file
-   in the Downloads folder, nothing is written in `work/`.
+6. **Or download** — « Exporter et télécharger » encodes the same way, then skips the upload
+   and the write : the browser saves the file in the Downloads folder, nothing is written in `work/`.
 
-At the end a short notice appears (a desktop notification when the tab is not in front), with
+At the end a short notice appears (a desktop notification when the window is not in front and notifications are on), with
 « Voir dans Exports ». The header's « Exports » button counts the jobs still to do.
 
 ### The parts
@@ -79,13 +79,13 @@ browser asks first). The one thing kept is the video file. Shapes : [DATA.md](DA
   order, cancel, result lines, download, counter, notifications.
 - `test/blur.test.mjs` — sub-frame times and the linear-light average.
 - `test/export-preview.test.mjs` — Aperçu's « Comme la vidéo », stepped like an export.
-- Not tested : WebCodecs and mediabunny themselves (jsdom has neither) — the encoder is replaced
-  by a promise the test settles.
+- Not tested : WebCodecs and mediabunny themselves (jsdom has neither) — `encodeJob()` (the hidden
+  frame and the encoder) is replaced by a promise the test settles.
 
 ### Invariants
 
 - Nothing is encoded on the server, and the server never overwrites an export.
 - A job never touches Aperçu's own frame : the preview stays usable during an export.
-- The frame check (all frames identical, or empty) warns ; it never blocks the file.
+- The frame check (all frames identical, all or most of them empty) warns ; it never blocks the file.
 
 </details>

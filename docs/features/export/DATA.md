@@ -10,7 +10,7 @@ hidden frame, one upload). The page itself : [README.md](README.md).
 | | |
 |---|---|
 | Written by | `saveExport()` in `server/gallery.mjs`, streamed to `.<name>.part`, then renamed |
-| Name | `fileName()` in `web/export.js` : the animation's name, `-flou4` / `-flou8` / `-flou32` with motion blur, `-2`, `-3`… when taken |
+| Name | `fileName()` in `web/export.js` : the animation's name (other characters than `A-Za-z0-9._-` become `-`, `animation` when nothing is left), `-flou4` / `-flou8` / `-flou32` with motion blur, `-2`, `-3`… when taken |
 | Lifetime | until the user deletes it (Fichiers) |
 | Size limit | 8 GiB |
 
@@ -25,7 +25,7 @@ from the screen each time.
 |---|---|---|
 | `name` | string | the animation's folder in `work/animations/` |
 | `format` | `'mp4'` \| `'webm'` | the container and codec |
-| `fps` | number \| undefined | the video's frame rate ; absent = the animation's own |
+| `fps` | number | the video's frame rate : the one picked on the bar, else the animation's own (`add()` alone also takes it absent) |
 | `blur` | `0` \| `4` \| `8` \| `32` | sub-frames per video frame (0 = no motion blur) |
 | `values` | object | the Réglages values on screen when « Exporter » was clicked |
 | `fill` | string \| null | the colour under transparent pixels (MP4 only) ; null keeps alpha |
@@ -44,11 +44,11 @@ from the screen each time.
 
 | Direction | Message | When |
 |---|---|---|
-| frame → page | `{ type: 'anim:ready', duration, fps, width, height, params, values }` | the animation registered |
+| frame → page | `{ type: 'anim:ready', duration, fps, width, height, background, params, values }` | the animation registered |
 | page → frame | `{ type: 'anim:params', values }` → `{ type: 'anim:info', … }` | the job has Réglages values |
 | page → frame | `{ type: 'anim:seek', t, id }` | each instant of the video |
 | frame → page | `{ type: 'anim:frame', t, id, bitmap }` (an `ImageBitmap`, transferred) | the picture at `t` |
-| frame → page | `{ type: 'anim:error', message, id? }` | the animation failed ; the job fails |
+| frame → page | `{ type: 'anim:error', message, t?, id? }` | the animation failed, or one picture did (with its `id`) ; either fails the job |
 
 ### The upload — `POST /api/exports/<file>`
 
@@ -56,4 +56,4 @@ from the screen each time.
 |---|---|
 | Request | the video as the body ; `content-type` `video/mp4` or `video/webm`, matching the extension |
 | 200 | `{ "path": "exports/logo-reveal-flou8.webm", "size": 4182233 }` — the name actually used |
-| 415 / 413 / 400 | wrong type / over 8 GiB / upload broken (the page keeps the video downloadable) |
+| 415 / 413 / 400 | wrong type or extension / `content-length` over 8 GiB / upload broken or grown past 8 GiB — the page keeps the video downloadable |
