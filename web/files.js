@@ -364,8 +364,16 @@ export function hintFor(path, root = 'work') {
 	}
 	if (path === '.claude/CLAUDE.md') return 'Le guide du studio : lu par Claude au début de chaque session.'
 	if (/^projects\/[^/]+\/CLAUDE\.md$/.test(path)) return 'Pris en compte à la prochaine session du projet.'
+	if (path.startsWith('.claude/skills/')) return SKILL_HINT
 	return ''
 }
+
+/**
+ * A skill's hint, as measured on Claude Code 2.1.337 (test/skills/measure-reload.mjs) :
+ * a running session sees the saved skill about 4 s later, at its next message.
+ */
+export const SKILL_HINT =
+	'Pris en compte au prochain message de chaque session, quelques secondes après l’enregistrement.'
 
 /** How the editor names a file : its /work path, or claude/<path> in Claude's home. */
 const shownPath = (path, root) => (root === 'claude' ? `claude/${path}` : path)

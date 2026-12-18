@@ -23,6 +23,7 @@ export const KINDS = {
 	terminal: { view: 'terminal', label: 'Terminal' },
 	pages: { view: 'pages', label: 'Pages' },
 	page: { view: 'page', label: 'Page' },
+	skills: { view: 'skills', label: 'Skills' },
 }
 /** One tab per key : opening it again focuses it. */
 const KEYED = { animation: true, page: true, editor: true }
@@ -251,7 +252,7 @@ function write(store, key, value) {
 const local = () => localStorage
 const session = () => sessionStorage
 
-// Icons Lucide (ISC) : circle-play, layout-grid, folder, file-text, clapperboard, square-terminal, list, panels-top-left.
+// Icons Lucide (ISC) : circle-play, layout-grid, folder, file-text, clapperboard, square-terminal, list, panels-top-left, book-open.
 const PATHS = {
 	animation: '<circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4z"/>',
 	gallery:
@@ -265,6 +266,8 @@ const PATHS = {
 	terminal: '<path d="m7 11 2-2-2-2M11 13h4"/><rect x="3" y="3" width="18" height="18" rx="2"/>',
 	pages: '<path d="M3 12h.01M3 18h.01M3 6h.01M8 12h13M8 18h13M8 6h13"/>',
 	page: '<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/>',
+	skills:
+		'<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
 }
 export const tabIcon = (kind) =>
 	`<svg class="tab-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[kind] || ''}</svg>`

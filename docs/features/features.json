@@ -17,10 +17,18 @@
 			"docs": ["README.md#the-studio-in-short"]
 		},
 		"session-gate": {
-			"screen": "The chips under the prompt box, « Conversation trop longue »",
-			"line": "How full the session is : context gauge, 5-hour and weekly limits, cache clock, and the advice to start a new session.",
-			"files": ["web/activity.js", "web/activity.css"],
-			"docs": ["README.md#the-studio-in-short"]
+			"screen": "The chips under the prompt box, « Conversation trop longue », the notice in place of the prompt box",
+			"line": "How full the session is : context gauge, 5-hour and weekly limits, cache clock ; a cold, long or example session asks for one click before text, and every session keeps its draft.",
+			"files": [
+				"web/activity.js",
+				"web/activity.css",
+				"web/gate-rule.js",
+				"web/gate.js",
+				"web/gate.css",
+				"web/drafts.js",
+				"web/usage-help.js"
+			],
+			"docs": ["docs/features/session-gate/README.md", "README.md#the-studio-in-short"]
 		},
 		"token-pin": {
 			"screen": "Paramètres › Token, the « Pas de token » badge",
@@ -98,10 +106,10 @@
 			"docs": ["docs/EXAMPLES.md"]
 		},
 		"skills": {
-			"screen": "work/.claude (Fichiers, hidden files)",
-			"line": "Claude's guide and skills, seeded into work/.claude and refreshed while nobody edited them.",
-			"files": ["template/.claude/"],
-			"docs": ["README.md#the-two-folders"]
+			"screen": "Skills",
+			"line": "Claude's skills in their own tab : list, editor, and a studio update's newer version to compare, take or ignore.",
+			"files": ["server/skills.mjs", "template/.claude/", "web/diff.js", "web/skills.css", "web/skills.js"],
+			"docs": ["docs/features/skills/README.md", "README.md#the-two-folders"]
 		},
 		"network": {
 			"screen": "Sites autorisés",

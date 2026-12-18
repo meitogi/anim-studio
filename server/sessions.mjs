@@ -28,6 +28,7 @@ const entriesOf = (id) => [
 	`debug/${id}.txt`,
 ]
 
+/** Answers `body` as JSON with `status`. */
 function json(res, status, body) {
 	res.writeHead(status, {
 		'content-type': 'application/json',
@@ -37,6 +38,7 @@ function json(res, status, body) {
 	res.end(JSON.stringify(body))
 }
 
+/** The request's body as text, refused past `limit` characters (413). */
 function readBody(req, limit) {
 	return new Promise((resolve, reject) => {
 		let body = ''
@@ -56,7 +58,10 @@ function readBody(req, limit) {
 /** How much of a transcript's end is read for its last message. */
 const TAIL = 64 * 1024
 
-/** The time (ms) of the last `user` / `assistant` record in the last TAIL bytes of transcript `file`, or null. */
+/**
+ * The time (ms) of the last `user` / `assistant` record in the last TAIL
+ * bytes of transcript `file`, or null.
+ */
 export async function lastMessageTime(file) {
 	let fh
 	try {
@@ -91,13 +96,14 @@ export async function lastMessageTime(file) {
 	}
 }
 
+// A session's time is its last `user` / `assistant` record : opening one only
+// appends metadata (mode, cost-state, last-prompt) and moves the file's mtime,
+// not this. No such record in the tail : the SDK's lastModified. A shipped
+// example keeps the time it was delivered with (`delivered`, examples.mjs)
+// until a real message is newer.
 /**
- * The rail's sessions, the latest activity first. A session's time is its
- * last `user` / `assistant` record : opening one only appends metadata
- * (mode, cost-state, last-prompt) and moves the file's mtime, not this. No
- * such record in the tail : the SDK's lastModified. A shipped example keeps
- * the time it was delivered with (`delivered`, examples.mjs) until a real
- * message is newer. `list` : the SDK's listSessions().
+ * The rail's sessions, the latest activity first ; a shipped example is marked `example`.
+ * @param {{ list: object[], claudeDir?: string, delivered?: Record<string, string> }} options `list` : listSessions()
  */
 export async function railSessions({ list, claudeDir, delivered = {} }) {
 	const times = await Promise.all(
@@ -114,12 +120,15 @@ export async function railSessions({ list, claudeDir, delivered = {} }) {
 			id,
 			title: s.customTitle || s.summary || '',
 			lastModified: Math.max(t ?? s.lastModified, Date.parse(delivered[`sessions/${id}`]) || 0),
+			// A shipped example (examples.mjs) : the page gates it (web/gate.js).
+			example: Boolean(delivered[`sessions/${id}`]),
 		})
 	}
 	out.sort((a, b) => b.lastModified - a.lastModified || message[b.id] - message[a.id])
 	return out
 }
 
+/** `lstat(p)`, null when the path does not exist. */
 const lstatOrNull = (p) => lstat(p).catch((e) => (e.code === 'ENOENT' ? null : Promise.reject(e)))
 
 /**
@@ -198,6 +207,7 @@ export function createSessions({
 		return run
 	}
 
+	/** Answers `POST /api/sessions/delete` and `DELETE /api/sessions/<id>`. */
 	async function route(req, res, path) {
 		if (req.method === 'POST' && path === '/api/sessions/delete') {
 			if (!(req.headers['content-type'] || '').startsWith('application/json'))

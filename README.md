@@ -196,7 +196,7 @@ start from zero).
   tools Claude made for you), `projects\`, `uploads\` (files dropped in the
   chat), `reference\` (videos to play behind an animation in Aperçu ; a
   folder you create). `work\.claude\` holds the studio's guide for Claude and
-  its skills.
+  its skills, which the Skills tab reads and edits.
 - **`claude\`** is Claude's home (`/home/node/.claude`) : the chat history
   (which lets a session be resumed), Claude's memory (`memory\`), your own
   `CLAUDE.md` (instructions Claude reads in every session — edit it from
