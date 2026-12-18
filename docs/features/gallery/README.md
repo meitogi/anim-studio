@@ -41,7 +41,7 @@ The search and « Uniquement du projet en cours » come from `projects`.
 | The Galerie | the page | cards, « Afficher plus », sort, live play on hover, add files, delete |
 | The stills | the page, a hidden frame on the preview origin | one capture at a time, the browser's cache |
 | The list | the `app` container | `/api/animations`, read from the folders at each request |
-| The preview origin | the `app` container (Vite) | serves `/work` read-only to the frames (the pages' file API aside), on the page's port + 1 |
+| The preview origin | its own process in the `app` container (Vite) | serves `/work` read-only to the frames (the pages' file API aside), on the page's port + 1 |
 
 ### The data
 
@@ -57,7 +57,7 @@ one still per animation and the chosen sort. Shapes : [DATA.md](DATA.md).
 
 - `server/gallery.mjs` — `listAnimations(work)`, `listReferences(work)` (the reference videos
   for Aperçu), `handleGallery()` (the routes), `startPreview()` (the preview origin : Vite in
-  middleware mode, its headers and content security policy). `saveExport()` and the
+  middleware mode, its headers and content security policy ; run by `server/preview-child.mjs`). `saveExport()` and the
   `/vendor/mediabunny` routes there belong to `export`.
 - `web/gallery.js` — `refresh()`, the cards, `pager()`, `sorted()`, `play()` / `stop()` (one live
   frame), `remove()`, `addFiles()`. `formatLabel()` gives `16:9`, `9:16`, `1:1`, `4:3`, `3:4`.

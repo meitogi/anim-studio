@@ -42,7 +42,7 @@ Claude runs `runtime/check.mjs` : the animation must start and be placed at five
 | Aperçu | the page | the bar, the timeline, the keys, one frame per tab, « Comme la vidéo » |
 | Réglages | the page, under or beside Aperçu | the form, live values, « Enregistrer » |
 | The runtime | in the animation's frame, on the preview origin | `register()`, the messages, `params.json` read |
-| The preview server | the `app` container, Vite | serves `/work` read-only on the page's port + 1 |
+| The preview server | its own process in the `app` container (Vite under bubblewrap), never the studio server's | serves `/work` read-only on the page's port + 1 |
 | The check | a Node process Claude runs | starts the animation without a browser, places it at 0, 25, 50, 75, 100 % |
 
 ### The data
@@ -69,6 +69,9 @@ format, unsaved values) is kept by the browser with the tabs. Shapes : [DATA.md]
   1 failed, 2 not checkable without a browser (WebGL).
 - `runtime/vite.config.mjs` — `runtimes(dir)`, the plugin that serves the runtimes from the image ;
   its default export is for Claude's `vite build`.
+- `server/preview.mjs` — `startPreviewProcess()` starts the preview in its own sandboxed process,
+  restarts it when it dies and stops it with the server ; `sandboxArgs()`, `previewEnv()`.
+  `server/preview-child.mjs` — that process : Vite over `/work`, one pipe back to the server.
 - Outside the feature : `startPreview()` in `server/gallery.mjs`, motion blur in `web/blur.js`,
   the export bar in `web/export.js`, the keys in `web/shortcuts.js`.
 
@@ -85,6 +88,9 @@ format, unsaved values) is kept by the browser with the tabs. Shapes : [DATA.md]
 - `test/preview/preview-goto.test.mjs`, `preview-tabs.test.mjs` — « Aller à », the step buttons,
   one frame per tab, state after a reload, the timeline.
 - `test/preview/check.test.mjs`, `check-slow-build.test.mjs` — the check on fixtures.
+- `test/preview/process.test.mjs`, `postcss-config.test.mjs` — code from `/work` runs in the
+  preview's process, without the token ; under bubblewrap it sees no other process (skipped where
+  bubblewrap is not installed, run in the app image : [SECURITY.md](../token-pin/SECURITY.md)).
 - `test/gallery/gallery.test.mjs` — the runtime's seek and messages, the preview origin.
 - `test/export/export-preview.test.mjs` — « Comme la vidéo » with and without motion blur.
 - Not tested : Vite's reload when Claude saves a file, the check on a real animation in a browser,
@@ -92,6 +98,8 @@ format, unsaved values) is kept by the browser with the tabs. Shapes : [DATA.md]
 
 ### Invariants
 
+- Vite never runs in the studio server's process, and its own is given no token, no way to name
+  another process and nothing to read from the server : what Claude writes in `/work` runs there.
 - The animation never runs in the page : only on the preview origin, which serves `/work`
   read-only and the runtimes (no `/api`, no `..` ; the pages' file API aside).
 - Aperçu takes messages from that origin only ; the runtime only from its parent window.

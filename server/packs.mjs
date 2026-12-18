@@ -45,6 +45,7 @@ const JSON_HEADERS = {
 	'x-content-type-options': 'nosniff',
 }
 
+/** A JSON answer, never cached. */
 function json(res, status, body) {
 	res.writeHead(status, JSON_HEADERS)
 	res.end(JSON.stringify(body))
@@ -86,6 +87,7 @@ function readStamps(store) {
  */
 function sources(dir) {
 	const out = []
+	/** Collects the sources under `d`. */
 	const walk = (d) => {
 		let entries = []
 		try {
@@ -203,9 +205,9 @@ export function createPacks({
 	 */
 	const used = (pack) => {
 		const t = now()
-		if (t - (stamped[pack] || 0) < STAMP_EVERY) return
+		// The name comes from the preview's process, which runs Claude's code : only an installed pack is remembered.
+		if (!readRecord(store, pack) || t - (stamped[pack] || 0) < STAMP_EVERY) return
 		stamped[pack] = t
-		if (!readRecord(store, pack)) return
 		try {
 			writeJsonNoFollow(join(store, STAMPS), { ...readStamps(store), [pack]: new Date(t).toISOString() })
 		} catch {}

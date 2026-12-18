@@ -124,6 +124,10 @@ fichier, `test/preview/check-slow-build.test.mjs`, à côté des autres.
   cherche dans `template/examples/` un token, un nom ou un chemin de la machine qui
   les a faits ; aucun test ne lance ces 13 animations, ni l'enveloppe
   `sucre-bocaux/assets/sucre-100g.csv.js`.
+- **Le bac à sable de l'aperçu, dans `npm test`** : `test/preview/process.test.mjs` saute
+  son cas bubblewrap là où bubblewrap n'est pas installé (le conteneur de dev) ; il tourne
+  dans l'image de l'app, à la main
+  ([la commande](features/token-pin/SECURITY.md#the-previews-process--what-it-reaches-measured)).
 - **Les animations 3D** : `runtime/check.mjs` répond « non vérifiable » pour une
   animation WebGL ; seul le dessin sur canvas 2D est vérifié.
 - **Le vrai export** : l'encodage (WebCodecs), le multiplexage (mediabunny) et le
