@@ -1,5 +1,6 @@
 // anim-studio page — no framework. The token is sent once to the server and
-// never kept here : not in a variable, not in storage.
+// never kept here : not in a variable, not in storage (unlock.js may keep it
+// encrypted, behind a code the person chooses).
 
 import { markdown, parseMessage } from './messages.js'
 import { copyIcon, copyOnClick } from './copy.js'
@@ -120,6 +121,7 @@ function askToken() {
 	$('token-input').focus()
 }
 
+/** The server's token state on the badge ; asks for it on load when missing. */
 async function refreshToken() {
 	try {
 		tokenStatus = await api('/api/token')
@@ -128,7 +130,9 @@ async function refreshToken() {
 	// Asked once on load ; after « Plus tard » only the red badge reopens it.
 	if (!tokenAsked) {
 		tokenAsked = true
-		if (missing(state)) askToken()
+		// unlock.js cancels it when this browser keeps an access : « Déverrouiller le studio » instead.
+		if (missing(state) && document.dispatchEvent(new CustomEvent('anim:token-missing', { cancelable: true })))
+			askToken()
 	}
 }
 
@@ -176,9 +180,14 @@ $('token-form').addEventListener('submit', async (e) => {
 	}
 	submit.disabled = false
 	const [state, detail] = renderToken()
-	if (state === 'valid' || state === 'warn') tokenWindow.close()
-	else tokenError(detail || "Ce token n'est pas utilisable.")
+	if (state === 'valid' || state === 'warn') {
+		// unlock.js cancels it to offer keeping the access (the window stays open on that step).
+		if (document.dispatchEvent(new CustomEvent('anim:token-accepted', { cancelable: true, detail: value })))
+			tokenWindow.close()
+	} else tokenError(detail || "Ce token n'est pas utilisable.")
 })
+// An access unlocked by unlock.js was just sent : show its state now.
+document.addEventListener('anim:token-changed', refreshToken)
 refreshToken()
 setInterval(refreshToken, 60_000)
 

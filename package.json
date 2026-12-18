@@ -10,7 +10,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test test/*.test.mjs test/*/*.test.mjs",
     "format": "node tools/gate/format.mjs --all",
     "style": "node tools/gate/style-gate.mjs --all",
     "gate": "node tools/gate/gate.mjs"
