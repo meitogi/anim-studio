@@ -90,6 +90,20 @@ test('format details : ~~~ fences, hyphen between times, H:MM:SS, CRLF, sections
 	})
 })
 
+test('folder : the case is kept as written, « Dossier » and « Animations/ » included', () => {
+	const text = [
+		'## Séquences',
+		'### S01 · 0:00–0:05 · A',
+		'- DOSSIER : `Animations/Intro_V2/`',
+		'#### Prompt',
+		'```',
+		'x',
+		'```',
+		'',
+	].join('\n')
+	assert.equal(parsePlan(text).sequences[0].folder, 'Animations/Intro_V2')
+})
+
 test('malformed plans : a readable French error naming the line', () => {
 	assert.throws(() => parsePlan(MALFORMED), {
 		message: /^Ligne 13 : titre de séquence illisible, attendu « ### S01 · 00:00–00:12 · Titre »\.$/,

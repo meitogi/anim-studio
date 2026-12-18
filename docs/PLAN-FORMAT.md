@@ -56,7 +56,7 @@ A complete example : `template/examples/videos/nitrites/PLAN.md`.
 | Title | The first `# ` heading before `## Séquences`. Optional ; the folder name (`<topic>`) otherwise. |
 | Sequences section | One `## Séquences` heading (`Sequences` without accent accepted). Required. It ends at the next `## ` heading or at the end of the file. |
 | Sequence heading | `### <id> · <start>–<end> · <title>` : `<id>` is `S` + 2 or 3 digits, unique in the plan ; times are `M:SS`, `MM:SS` or `H:MM:SS` ; the separators are a middle dot `·` with spaces around it, and an en dash `–` (or `-`) between the times. Every `###` inside the section must have this shape. |
-| Folder | A list item `- Dossier : animations/<name>` (name : lowercase letters, digits, `-`, `_`). Optional. When `work/animations/<name>/index.html` exists, the sequence is shown as created. |
+| Folder | A list item `- Dossier : animations/<name>` (name : letters of either case, digits, `-`, `_` ; the case is kept as written, `Dossier` and `Animations/` are read too). Optional. When `work/animations/<name>/index.html` exists, the sequence is shown as created. |
 | Prompt | A `#### Prompt` heading, then (after blank lines) one fenced block opened with three or more backticks or tildes ; it ends at a line holding the same fence alone. The block's content, trimmed, is the prompt. Required, non-empty. Use `~~~` when the prompt contains backtick fences. |
 
 Lines between those (the other `- Clé : valeur` items, free text) are for

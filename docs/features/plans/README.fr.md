@@ -67,7 +67,7 @@ complet de `PLAN.md` dans `docs/PLAN-FORMAT.md`.
 
 - Un titre de séquence : `### S<2-3 chiffres> · <début>–<fin> · <titre>` ; heures de `m:ss` à
   `hh:mm:ss`, `–` ou `-` entre les deux (affiché `–`). Les ids sont uniques dans un plan.
-- Le dossier : `- Dossier : animations/<nom>`, `<nom>` en minuscules, chiffres, `-` et `_` ; `-` ou
+- Le dossier : `- Dossier : animations/<nom>`, `<nom>` en lettres (majuscules ou minuscules, gardées telles quelles), chiffres, `-` et `_` ; `-` ou
   `*`, accents graves et `/` final acceptés. Une ligne qui ne correspond pas est ignorée : pas de dossier.
 - Le prompt : le premier bloc de code (``` ou ~~~) après `#### Prompt`, non vide.
 - Un `PLAN.md` de plus de 1 Mio est listé avec une erreur, sans être lu.
