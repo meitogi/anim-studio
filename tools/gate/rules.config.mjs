@@ -78,6 +78,7 @@ export default {
 		// browser suites, which test/shared/browser-suites.test.mjs loads.
 		map: {
 			'test/browser': ['test/shared'],
+			'docs/atlas': ['test/shared'],
 			'runtime/check.mjs': ['test/preview'],
 			'server/preview-child.mjs': ['test/preview'],
 			'scripts/feature-map.mjs': ['test/shared'],

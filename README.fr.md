@@ -400,7 +400,8 @@ Pour travailler sur le studio lui-même : [docs/WHERE.fr.md](docs/WHERE.fr.md)
 dit où se trouve chaque chose et comment le lancer depuis les sources,
 [docs/TESTING.fr.md](docs/TESTING.fr.md) ce qui est testé et ce qui ne l'est
 pas, et [docs/features/](docs/features/README.md) (en anglais) liste les
-fonctionnalités avec leurs fichiers. Les composants, leurs versions et la
+fonctionnalités avec leurs fichiers ; les mêmes, dessinées sur l'écran du studio,
+un clic pour la page de chacune : [l'atlas](docs/WHERE.fr.md#par-fonctionnalité). Les composants, leurs versions et la
 raison de leur choix : [docs/STACK.md](docs/STACK.md) (en anglais). Les règles
 de code et le kit qui les vérifie :
 [docs/dev/rules/](docs/dev/rules/comments.fr.md). Notes de version :

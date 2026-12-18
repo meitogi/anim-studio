@@ -371,6 +371,7 @@ Working on the studio itself : [docs/WHERE.md](docs/WHERE.md) says where
 everything is and how to run it from the source,
 [docs/TESTING.md](docs/TESTING.md) what is tested and what is not, and
 [docs/features/](docs/features/README.md) lists the features with their files.
+The same features drawn on the studio's screen, a click for each one's page : [the atlas](docs/WHERE.md#by-feature).
 The pieces, their versions and why they were chosen :
 [docs/STACK.md](docs/STACK.md). The code rules and the gate that checks them :
 [docs/dev/rules/](docs/dev/rules/comments.md). Release notes :

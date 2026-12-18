@@ -1,7 +1,8 @@
 // The feature map, checked against the tree : docs/features/features.json says which feature
 // owns each file of server/, web/, runtime/, gateway/, template/ and scripts/ (an entry ending
 // in « / » owns a whole folder). This script finds what the map forgot, and which tests name
-// each feature's files.
+// each feature's files. Each feature also says where the atlas (docs/atlas/) draws it : a `zone`
+// of the map's `zones`, an `icon` of docs/atlas/icons/, a French `label`.
 //   node scripts/feature-map.mjs           the map, feature by feature, then the problems
 //   node scripts/feature-map.mjs --check   the problems only ; exit 1 when there is one
 //   node scripts/feature-map.mjs --write   rewrites docs/features/README.md from the map
@@ -19,6 +20,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const DIRS = ['server', 'web', 'runtime', 'gateway', 'template', 'scripts']
 const MAP = 'docs/features/features.json'
 const INDEX = 'docs/features/README.md'
+const ICONS = 'docs/atlas/icons'
 
 /** A file of the app, as text. */
 const read = (path) => readFileSync(join(ROOT, path), 'utf8')
@@ -117,6 +119,13 @@ function survey() {
 	const files = sourceFiles()
 	const problems = []
 
+	for (const slug in map.features) {
+		const { zone, icon, label } = map.features[slug]
+		if (!Object.hasOwn(map.zones ?? {}, zone)) problems.push(`${slug} : the zone « ${zone} » is not in zones`)
+		if (!icon || !existsSync(join(ROOT, ICONS, `${icon}.svg`))) problems.push(`${slug} : no icon ${ICONS}/${icon}.svg`)
+		if (!label) problems.push(`${slug} : no label`)
+	}
+
 	const owners = {}
 	for (const slug in groups) {
 		for (const entry of groups[slug].files) {
@@ -178,7 +187,8 @@ function indexPage({ groups, unreached }) {
 		'[features.json](features.json) is the map, `node scripts/feature-map.mjs --check` fails when a',
 		'file is in none. A feature keeps its page, schema and data model in `docs/features/<feature>/`,',
 		'and its tests in `test/<feature>/` ; the shape of a page : [PAGE-FORMAT.md](PAGE-FORMAT.md). Words of the',
-		'screens : [GLOSSARY.md](GLOSSARY.md).',
+		"screens : [GLOSSARY.md](GLOSSARY.md). The same pages drawn on the studio's screen, three levels each :",
+		"the atlas, `wtf docs atlas` (or `node scripts/atlas.mjs`) from the app's folder.",
 		'',
 		'| Feature | On screen | What it is |',
 		'|---|---|---|',
