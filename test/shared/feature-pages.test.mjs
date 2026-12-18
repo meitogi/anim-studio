@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-const FEATURES = new URL('../docs/features/', import.meta.url).pathname
+const FEATURES = new URL('../../docs/features/', import.meta.url).pathname
 const LANGS = {
 	'README.md': { other: 'README.fr.md', h2: ['How it fits', 'Technical'], flow: 'The flow' },
 	'README.fr.md': { other: 'README.md', h2: ["Comment ça s'imbrique", 'Technique'], flow: 'Le déroulé' },
