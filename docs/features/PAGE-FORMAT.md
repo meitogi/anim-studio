@@ -79,6 +79,11 @@ One Excalidraw picture per feature, 8 boxes at most, made with the diagram skill
   the licence written in the picture's corner.
 - Labels in English with the screen's French words in « » ; Latin-1 only (the PNG has no other
   glyphs).
+- A picture that is not one sequence (reasons that meet, two separate paths) leaves its arrows
+  unnumbered, and the page has no flow list.
+
+A **design page** of something not built yet (`core-split/`) is not a feature of the map : its
+`README.md` says `> Design, …` on a quote line, and the test skips it until it becomes one.
 
 ## DATA.md
 

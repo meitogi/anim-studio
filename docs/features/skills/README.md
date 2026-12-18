@@ -1,6 +1,6 @@
-# Skills
-
 > Français : [README.fr.md](README.fr.md)
+
+# Skills (`skills`)
 
 ![From the template to the Skills tab](schema.png)
 
@@ -37,6 +37,9 @@ yours is kept, you compare, then take the new one or ignore it.
 
 ## Technical
 
+<details>
+<summary>Files, functions, formats, tests</summary>
+
 | File | Role |
 |---|---|
 | [server/skills.mjs](../../../server/skills.mjs) | `/api/skills` : list, new skill, compare, take, ignore ; paths kept in `work/.claude/skills/`, links never followed out |
@@ -62,3 +65,5 @@ Tests : `node --test test/skills/*.test.mjs` — the boot contract (`bootstrap`)
 (`api`), the tab in jsdom (`tab-dom`), the diff (`diff`). The reload delay is measured, not
 tested : `node test/skills/measure-reload.mjs` runs the Claude Code binary against the mock API
 (`test/mock-api/`, no token) ; re-run it when the Claude Code version changes.
+
+</details>

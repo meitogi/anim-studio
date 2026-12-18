@@ -1,7 +1,8 @@
 // The feature pages of docs/features/<slug>/ follow docs/features/PAGE-FORMAT.md : a slug of the
 // feature map, the page in English and French, the picture first, level 1 short and unheaded,
 // the two level headings in order, level 3 folded, no emoji, and one flow step per numbered arrow
-// of the schema. A feature without a folder is not checked here (pages are being written).
+// of the schema. A feature without a folder is not checked here (pages are being written), nor is a
+// design page of something not built yet : a folder outside the map whose README.md says « > Design ».
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -38,6 +39,8 @@ function arrowSteps(scene) {
  */
 function problems(dir, slug, slugs) {
 	const out = []
+	const readme = join(dir, 'README.md')
+	if (!slugs.includes(slug) && existsSync(readme) && /^> Design\b/m.test(readFileSync(readme, 'utf8'))) return out
 	if (!slugs.includes(slug)) out.push(`${slug} is not a feature of features.json`)
 	for (const f of ['schema.excalidraw', 'schema.png']) if (!existsSync(join(dir, f))) out.push(`${slug} : no ${f}`)
 	const steps = existsSync(join(dir, 'schema.excalidraw'))
@@ -119,6 +122,9 @@ test('a page off the format is named, with what is off', () => {
 			'export : no README.fr.md',
 		])
 		assert.deepEqual(problems(page, 'exports', slugs).slice(0, 1), ['exports is not a feature of features.json'])
+		writeFileSync(join(page, 'README.md'), '# Engine\n\n> Design, not built yet.\n')
+		assert.deepEqual(problems(page, 'engine', slugs), [], 'a design page outside the map is skipped')
+		assert.equal(problems(page, 'export', slugs).length > 0, true, 'a feature folder is checked, design or not')
 	} finally {
 		rmSync(dir, { recursive: true, force: true })
 	}

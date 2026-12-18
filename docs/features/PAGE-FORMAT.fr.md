@@ -77,6 +77,12 @@ Une image Excalidraw par fonctionnalité, 8 boîtes au plus, faite avec le skill
 - **Icônes en pastille** sur le coin d'une boîte, de Lucide (ISC), Tabler (MIT) ou Simple Icons
   (CC0), la licence écrite dans un coin de l'image.
 - Textes en anglais avec les mots français de l'écran entre « » ; Latin-1 seulement.
+- Une image qui n'est pas une suite (des raisons qui se rejoignent, deux chemins séparés) laisse
+  ses flèches sans numéro, et la page n'a pas de déroulé.
+
+Une **page de conception** de ce qui n'est pas encore construit (`core-split/`) n'est pas une
+fonctionnalité de la carte : son `README.md` dit `> Design, …` sur une ligne de citation, et le
+test la saute jusqu'à ce qu'elle en devienne une.
 
 ## DATA.md
 
