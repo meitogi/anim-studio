@@ -17,7 +17,7 @@ services:
   gateway:
     build:
       context: ./gateway
-      # The repo root, for the one file the gateway needs from it : package.json (its version).
+      # The repo root, for what the gateway needs from it : core/ (its version, the update key).
       additional_contexts:
         repo: .
     restart: unless-stopped
@@ -26,9 +26,13 @@ services:
       - "127.0.0.1:${ANIM_STUDIO_PORTS:-24300-24302}:26300-26302"
     volumes:
       - gateway-data:/data
+      # The app the « Mettre à jour » button fetched (gateway/update.mjs) : written here only.
+      - app-code:/app-code
     environment:
       # The host folder the install script chose (.env) : named on the page shown while app does not start.
       ANIM_STUDIO_DIR: ${ANIM_STUDIO_DIR:-}
+      # Where the button looks for a release (default : the GitHub Release) ; its signature decides, not this.
+      ANIM_STUDIO_UPDATE_URL: ${ANIM_STUDIO_UPDATE_URL:-}
     cap_drop: [ALL]
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -60,6 +64,8 @@ services:
       # The named volume that held Claude's home before claude/ : read once,
       # copied into claude/ when claude/projects is absent. Remove after 0.2.
       - claude-home:/home/node/.claude-legacy:ro
+      # The updated app, read-only here : core/launch.mjs runs the newest of it and the image's.
+      - app-code:/opt/anim-studio/apps:ro
     cap_drop: [ALL]
     read_only: true
     # Claude Code runs every command in a bubblewrap sandbox (own PID and user
@@ -90,3 +96,4 @@ volumes:
   # Remove after 0.2 (see app's volumes).
   claude-home:
   gateway-data:
+  app-code:

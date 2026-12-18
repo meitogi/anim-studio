@@ -41,6 +41,14 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
 const WORK = process.env.WORK_DIR || '/work'
 const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).version
+// anim-studio core's version : the launcher (core/launch.mjs) names its folder ; in the repo, core/ beside the app.
+const CORE_VERSION = (() => {
+	try {
+		return readFileSync(join(process.env.ANIM_STUDIO_CORE_DIR || join(ROOT, 'core'), 'VERSION'), 'utf8').trim() || null
+	} catch {
+		return null
+	}
+})()
 const PAGE_PORT = 26300
 const PREVIEW_PORT = 26301
 
@@ -412,6 +420,8 @@ export function createServer({
 	deletion = null,
 	work = WORK,
 	dir = process.env.ANIM_STUDIO_DIR || null,
+	core = CORE_VERSION,
+	fallback = process.env.ANIM_STUDIO_FALLBACK || null,
 	libraries = listLibraries,
 	files = createFiles({ work }),
 	skills = createSkills({ work, template: join(ROOT, 'template') }),
@@ -437,7 +447,8 @@ export function createServer({
 			if (!originAllowed(req, { unsafe })) return json(res, 403, { error: 'origin refused' })
 			try {
 				// dir : the host folder the install script chose (compose passes it from .env), shown in Aide ; never a path here.
-				if (path === '/api/info' && req.method === 'GET') return json(res, 200, { version: VERSION, dir })
+				if (path === '/api/info' && req.method === 'GET')
+					return json(res, 200, { version: VERSION, core, fallback, dir })
 				if (path === '/api/token' && req.method === 'GET') return json(res, 200, tokens.status())
 				if (path === '/api/token' && req.method === 'POST') {
 					if (!(req.headers['content-type'] || '').startsWith('application/json'))

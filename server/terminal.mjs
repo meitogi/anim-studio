@@ -14,16 +14,15 @@
 
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { originAllowed, hostAllowed } from './origin.mjs'
 import { childEnv } from './chat.mjs'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-// xterm.js, served from the app's own node_modules (no CDN).
+// xterm.js, served from core's node_modules (no CDN), found by Node's own lookup :
+// the app may run from the app-code volume, below core's folder.
+const require = createRequire(import.meta.url)
 const VENDOR = {
 	'/vendor/xterm.mjs': ['@xterm/xterm/lib/xterm.mjs', 'text/javascript; charset=utf-8'],
 	'/vendor/xterm.css': ['@xterm/xterm/css/xterm.css', 'text/css; charset=utf-8'],
@@ -133,7 +132,7 @@ export function createTerminal({
 			const entry = VENDOR[path]
 			if (!entry || req.method !== 'GET' || !hostAllowed(req)) return false
 			const [file, type] = entry
-			vendorCache[path] ??= readFileSync(join(ROOT, 'node_modules', file))
+			vendorCache[path] ??= readFileSync(require.resolve(file))
 			res.writeHead(200, { 'content-type': type, 'x-content-type-options': 'nosniff', 'cache-control': 'no-store' })
 			res.end(vendorCache[path])
 			return true

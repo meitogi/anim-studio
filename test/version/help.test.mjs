@@ -251,9 +251,14 @@ test('aide : the header icon opens « Lancer / mettre à jour » ; « H » too ;
 	assert.equal(p.dialog.hasAttribute('open'), true)
 	assert.equal(p.tab(), 'launch')
 	assert.equal(p.$('help-launch').hidden, false)
-	// The install line first : copyable, and one sentence saying what it does.
-	const first = p.$('help-launch').firstElementChild
-	assert.equal(first.className, 'launch-install', 'the install line is the first thing')
+	// On top, both version numbers on one line with one Copier ; then the install line :
+	// copyable, and one sentence saying what it does.
+	const versions = p.$('help-launch').firstElementChild
+	assert.equal(versions.className, 'launch-versions', 'the two numbers come first')
+	assert.equal(versions.querySelector('span').textContent, 'anim-studio ? · anim-studio core ?')
+	assert.equal(versions.querySelector('button').textContent, 'Copier')
+	const first = versions.nextElementSibling
+	assert.equal(first.className, 'launch-install', 'then the install line')
 	assert.equal(first.querySelector('h3').textContent, 'Installer ou mettre à jour')
 	assert.equal(
 		first.querySelector('code').textContent,
@@ -315,7 +320,7 @@ test('aide : on macOS / Linux, « Lancer / mettre à jour » shows install.sh an
 	for (const platform of ['MacIntel', 'Linux x86_64']) {
 		const p = await page([], { platform })
 		p.w.document.querySelector('header.top > [data-open-help]').click()
-		const first = p.$('help-launch').firstElementChild
+		const first = p.$('help-launch').querySelector('.launch-install')
 		assert.equal(
 			first.querySelector('code').textContent,
 			'curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash',

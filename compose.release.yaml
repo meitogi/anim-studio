@@ -6,7 +6,8 @@
 # Ports : 24300 page · 24301 preview · 24302 Network page, on 127.0.0.1 (26300-26302
 # inside the containers). ANIM_STUDIO_PORTS=27000-27002 moves the three together ;
 # the dev checkout sets 26300-26302 in its own .env (git-ignored).
-# ANIM_STUDIO_VERSION=0.1.0 pins a version (default : latest).
+# ANIM_STUDIO_VERSION=0.2.0 pins the app's image, ANIM_STUDIO_CORE_VERSION=1.0.0 the
+# gateway's (part of anim-studio core, published at core's version) ; default : latest.
 # Next to this file : seccomp.json, work/ and claude/ (both must exist before `up`).
 
 # The project is anim-studio wherever the folder is and whatever its name : a
@@ -16,16 +17,20 @@ name: anim-studio
 
 services:
   gateway:
-    image: ghcr.io/meitogi/anim-studio-gateway:${ANIM_STUDIO_VERSION:-latest}
+    image: ghcr.io/meitogi/anim-studio-gateway:${ANIM_STUDIO_CORE_VERSION:-latest}
     restart: unless-stopped
     networks: [internal, external]
     ports:
       - "127.0.0.1:${ANIM_STUDIO_PORTS:-24300-24302}:26300-26302"
     volumes:
       - gateway-data:/data
+      # The app the « Mettre à jour » button fetched (gateway/update.mjs) : written here only.
+      - app-code:/app-code
     environment:
       # The host folder the install script chose (.env) : named on the page shown while app does not start.
       ANIM_STUDIO_DIR: ${ANIM_STUDIO_DIR:-}
+      # Where the button looks for a release (default : the GitHub Release) ; its signature decides, not this.
+      ANIM_STUDIO_UPDATE_URL: ${ANIM_STUDIO_UPDATE_URL:-}
     cap_drop: [ALL]
     read_only: true
     security_opt: ["no-new-privileges:true"]
@@ -53,6 +58,8 @@ services:
           create_host_path: false
       # Claude's home before claude/ : read once, copied into claude/. Remove after 0.2.
       - claude-home:/home/node/.claude-legacy:ro
+      # The updated app, read-only here : core/launch.mjs runs the newest of it and the image's.
+      - app-code:/opt/anim-studio/apps:ro
     cap_drop: [ALL]
     read_only: true
     security_opt: ["no-new-privileges:true", "seccomp=./seccomp.json", "systempaths=unconfined"]
@@ -71,3 +78,4 @@ volumes:
   # Remove after 0.2 (see app's volumes).
   claude-home:
   gateway-data:
+  app-code:

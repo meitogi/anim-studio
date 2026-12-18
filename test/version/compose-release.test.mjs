@@ -38,7 +38,7 @@ test('compose.release.yaml : pulls the published images, builds nothing', () => 
 	assert.doesNotMatch(RELEASE, /additional_contexts/)
 	const images = [...RELEASE.matchAll(/^\s+image:\s*(\S+)$/gm)].map((m) => m[1])
 	assert.deepEqual(images, [
-		'ghcr.io/meitogi/anim-studio-gateway:${ANIM_STUDIO_VERSION:-latest}',
+		'ghcr.io/meitogi/anim-studio-gateway:${ANIM_STUDIO_CORE_VERSION:-latest}',
 		'ghcr.io/meitogi/anim-studio:${ANIM_STUDIO_VERSION:-latest}',
 	])
 	// the workflow publishes exactly these two names

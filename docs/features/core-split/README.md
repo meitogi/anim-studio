@@ -1,173 +1,121 @@
-# Core and app : two parts, two version numbers
+> Français : [README.fr.md](README.fr.md)
 
-> Design, not built yet. French : [README.fr.md](README.fr.md).
+# Core and app (`core-split`)
 
-## 1. Simple
+![The page's « Mettre à jour » asks the gateway, which fetches and checks the signed app, writes it into the app-code volume ; core's launcher reads it and restarts the app server ; the page reloads](schema.png)
 
-![What is core, what is the app](boxes.png)
+anim-studio is two parts with two numbers : **anim-studio core** (Node, Claude Code, ffmpeg, the
+animation libraries, the gateway ; heavy, rarely changed) and **anim-studio** (the page, its
+server, the runtime, the template ; under 1 MB). The header shows « anim-studio 0.2.0 », core on
+hover. A new app installs from the page in two clicks, without a terminal.
 
-anim-studio is cut in two :
+## How it fits
 
-- **anim-studio core** — the engine : Node, Claude Code, ffmpeg, the animation libraries, the
-  gateway and Claude's locked settings. Heavy (about 570 MB to download), changes rarely.
-- **anim-studio** — the app : the page, its server, the animation runtime, the template. Light
-  (0.9 MB), changes at every release.
+### The flow
 
-Each has its own version number. The page shows « anim-studio 0.2.0 » ; core's number shows on
-hover. Updating the app is a button in the page : 0.9 MB, no terminal. Updating core stays the
-install command, and is rare.
+The numbers are the schema's arrows.
 
-## 2. How it fits
+1. **Click** — the header's chip « Mise à jour disponible (0.2.1) » opens a small panel : what
+   changes, the size, « le moteur ne change pas ». « Mettre à jour » asks the gateway ; while
+   Claude works, it waits for the end of its answer. The request carries nothing to choose.
+2. **Fetch and check** — the gateway reads `app.json` and its signature from the latest GitHub
+   Release, checks the signature against the key baked in core, refuses an app asking another
+   core or not newer than the installed one, then fetches the archive and checks its size,
+   sha256 and every path.
+3. **Writes** — only then, the app goes into the app-code volume as `<version>/`, and `current`
+   names it. The previous version stays beside it.
+4. **Reads** — core's launcher, in the app container, sees `current` change. The volume is
+   read-only there : Claude and its commands cannot change the app.
+5. **Restarts** — the launcher stops the app server and starts the newest valid app : the
+   volume's or the image's, whichever is newer, with core's toolkit. A new app that dies at
+   start is replaced by the previous one, and the page says so.
+6. **Reload** — the page waits for the server, reloads, and the studio asks to be unlocked
+   again (the access to Claude lives in the server's memory). Sessions and `work/` stay.
 
-### What an update downloads today (measured)
+A new core (Node, SDK, toolkit) still comes through the install command, rarely ; the panel then
+says so instead of offering the button. 0.1.4 → 0.2.0 goes through the same install command too.
 
-`node tools/measure/update-download.mjs` reads the published images' manifests on ghcr.io
-(compressed sizes : what `docker compose pull` transfers).
+### The parts
 
-| Update (amd64 ; arm64 within 2 %) | App files changed | Downloaded |
+| Part | Where it runs | What it does |
 |---|---|---|
-| 0.1.1 → 0.1.2 | 2 | 568 MB of 658 |
-| 0.1.2 → 0.1.3 | **0** | 568 MB of 658 |
-| 0.1.3 → 0.1.4 (ffmpeg replaced) | 1 | 477 MB of 567 |
+| The chip and the panel | the page (`web/version.js`, `web/update.js`) | the versions, the offer, the click, the wait |
+| The update path | the gateway (`gateway/update.mjs`) | fetch, check, write the volume |
+| The app-code volume | Docker | read-write in the gateway, read-only in the app container |
+| The launcher | the app container (`core/launch.mjs`) | runs the newest valid app, falls back |
+| The images | ghcr.io | `anim-studio-core:1.0.0` once per core version ; `anim-studio:0.2.0` = core + one thin app layer |
 
-Only the Node base (90 MB) is ever reused. The cause is not the content : the release build starts
-from nothing each time, and `npm ci` gives every file the date of the build, so each heavy layer
-gets a new identity although its bytes are the same. `bash tools/measure/repro.sh` shows it on the
-toolkit layer : 35 068 files, identical content in two builds, two different layer ids ; with every
-file set to one fixed date and the layer copied with `COPY --link`, two builds from nothing give
-**the same id**.
+### What an update downloads
 
-So today a text fix in the page costs 477 MB and a terminal. The gateway image costs nothing
-(same layers at every release).
+Measured on the published images (lane `core-split-design`, `tools/measure/update-download.mjs`) :
+0.1.1 → 0.1.4 re-downloaded 477 to 568 MB each time, even when no app file changed, because each
+rebuild gave every heavy layer a new identity. Now each core layer is built with fixed file dates
+and `COPY --link` : two builds from nothing give the same layers, all but the system packages'
+(apt, 40 MB, which dates its files) — `tools/measure/core-repro.sh`. Core is built once per core
+version anyway, and an app release reuses it by digest.
 
-### The design : a frozen core, and a button
-
-![What the update button does](update-flow.png)
-
-1. **Core is built once per core version**, as its own image (`anim-studio-core:1.0.0`, and the
-   gateway at the same number). A release that does not change core does not rebuild it.
-2. **The released image is core plus the app** in one thin layer on top
-   (`anim-studio:0.2.0`, `FROM` core by digest). A fresh install, or the install command re-run,
-   gets a studio that works with no further download.
-3. **From 0.2.0 on, the app also travels alone** : a signed archive of `server/ web/ runtime/
-   template/` (0.9 MB) attached to the GitHub Release. The « Mettre à jour » button asks the
-   gateway to fetch it, check its signature and write it into a volume. Claude's container mounts
-   that volume read-only, restarts, and runs the newest app it finds — the one in its image or
-   the one in the volume.
-
-| Change | Today | With this design | Gesture |
+| Change | 0.1 | Now | Gesture |
 |---|---|---|---|
-| `web/` or `server/` edit | 477 MB | **0.9 MB** | 2 clicks, no terminal |
-| SDK / Claude Code bump | 477 MB | 227 MB (estimated : that layer alone) | install command |
-| toolkit change | 477 MB | 122 MB (estimated) | install command |
-| new `node:26-slim` base | 567 MB | about 130 MB (estimated : base + apt) | install command |
-| 0.1.4 → 0.2.0 | — | about 480 MB, once | install command, as today |
+| `web/` or `server/` | 477 MB | 0.9 MB | 2 clicks |
+| SDK / Claude Code, toolkit, base image | 477-567 MB | that layer (227, 122, ~130 MB) | install command |
 
-« Estimated » : the layer sizes are measured, and the mechanism (independent layers that keep
-their id) is measured on the toolkit layer only.
+### The data
 
-### Who can replace the code the browser runs
+The volume holds `current` and two app folders ; core carries `core/VERSION`, the release key
+and its toolkit manifest ; the Release carries `app.json`, `app.json.sig` and the archive.
+Shapes : [DATA.md](DATA.md).
 
-The page's code (`web/`) and the server that holds the token (`server/`) become replaceable by
-the update path. What that path accepts, and from whom :
+## Technical
 
-| Who | Can replace the app ? | Why |
-|---|---|---|
-| The holder of the release signing key | yes | the gateway installs only an archive signed by it |
-| Whoever runs the install command on the PC | yes | as in 0.1 : a new image |
-| Claude, its tools, its commands | **no** | the volume is read-only in its container ; the gateway is out of its reach |
-| A web page open in the same browser | **no** | the request carries no content, and the gateway checks its origin |
-| Someone on the network path | **no** | signature checked before anything is written |
-
-`bash tools/measure/ro-volume.sh` runs the 0.1.4 image with compose's options and tries to write
-into a read-only volume — as the server, then from new user and mount namespaces with every
-capability (write, remount read-write, bind elsewhere and remount) : all refused, the file
-unchanged ; the control (mounting a tmpfs in that namespace) succeeds.
-
-Compared with 0.1 : the same party as today decides what code runs (whoever publishes the
-release), but a published update now reaches a user at their next click instead of their next
-install command. Nobody inside the containers gains anything.
-
-The update request needs no secret : the caller chooses nothing. The gateway takes the archive
-from one fixed address, refuses a version older than the running one, and refuses an app that
-asks for a core it does not have (the page then shows the install command).
-
-### The two numbers
-
-- **App** : `version` in `package.json`, as today. Tag `vX.Y.Z`.
-- **Core** : `core/VERSION`, one line, starting at `1.0.0`. Major : an app written for the
-  previous core may not run (Node major, SDK break, a tool removed). Minor : something added
-  (SDK bump, a library). Patch : a rebuild (base image, security fixes).
-- The app says which core it needs (`"core": "^1.0.0"` in `package.json`).
-- The gateway carries core's number : it is part of core. The page's « two containers from
-  different releases » note becomes « engine and gateway at different core versions ».
-
-### The toolkit and packs
-
-The toolkit stays in core for 0.2.0, as its own independent layer : changing it re-downloads
-122 MB, not the rest. Optional packs fit the same shape as the app volume : a second volume, with
-its own list of what is installed. The difference : Claude installs packs itself, so that volume
-is writable from its container — which is safe because animations run on the preview's origin
-(another port), not the page's.
-
-### The tree
-
-One folder is added, `core/` (the version, the launcher, the update key). `server/ web/ runtime/
-template/ gateway/` stay where they are : moving them changes every path in the tests and docs and
-buys nothing the split needs.
-
-## 3. Technical
+<details>
+<summary>Files, functions, formats, tests</summary>
 
 ### Files
 
-| Path | Role |
-|---|---|
-| `core/VERSION` | core's semver |
-| `core/launch.mjs` | the container's command : picks the newest valid app (image or volume), runs its `server/server.mjs`, exits when the volume's pointer changes ; falls back to the previous app when a new one dies at start |
-| `core/update.pub` | Ed25519 public key, baked in both images |
-| `gateway/update.mjs` | `GET /_gateway/update` (what is available), `POST /_gateway/update` (fetch, verify, write) |
-| `Dockerfile` | stages `deps`, `ffmpeg`, `toolkit` copied with `COPY --link` and fixed dates → target `core` ; then `FROM ${CORE} AS app` with the four app folders |
-| `compose.release.yaml` | volume `app-code` : read-write in the gateway, read-only in app ; gateway image at core's number |
+- `core/VERSION` — core's semver (1.0.0). `core/inputs.json` — the hash of every core input at
+  that version ; `scripts/core-inputs.mjs` refuses a new hash without a new version.
+- `core/launch.mjs` — the container's command : `listApps()`, `pickApp()`, `launch()` (start,
+  switch on `current`, fallback within `START_GRACE`).
+- `core/semver.mjs` (`satisfies`, `compareVersions`), `core/tar.mjs` (`pack`, `unpack` : regular
+  files only).
+- `core/update.pub` — the release key, Ed25519 PEM. **Not committed yet** : without it the
+  gateway answers `enabled: false` and the page falls back to the GitHub tags check of 0.1.
+- `gateway/update.mjs` — `createUpdater()` (`status`, `install`), `readManifest()`,
+  `checkArchive()`, `writeApp()`, `handleUpdate()` ; wired in `gateway/gateway.mjs` on the page
+  origin, `originAllowed` checked.
+- `scripts/app-archive.mjs` — builds and signs the archive (CI : secret `UPDATE_SIGNING_KEY`) ;
+  `--keygen` makes a test pair. `scripts/core-layers.mjs` — the CI check that the app image kept
+  core's layers.
+- `Dockerfile` — stages `deps`, `ffmpeg`, `toolkit`, `extras` → target `core` ; `FROM ${CORE} AS
+  app` + one `COPY --link` layer. `gateway/Dockerfile` copies `core/` to `/opt/core`.
+- `.github/workflows/image.yml` — core and gateway only when `anim-studio-core:<core/VERSION>` is
+  missing ; the app on core by digest ; the layer check ; the archive on a draft Release.
+- `compose.yaml`, `compose.release.yaml` — volume `app-code` ; gateway image at
+  `${ANIM_STUDIO_CORE_VERSION:-latest}` ; `ANIM_STUDIO_UPDATE_URL` (a local test release).
+- `server/server.mjs` — `/api/info` adds `core` and `fallback`. `server/terminal.mjs` — xterm
+  found by `require.resolve` (core's `node_modules` from either place).
 
-### The volume
+### Formats
 
-```
-app-code/
-  current            the version to run, one line
-  0.2.1/             server/ web/ runtime/ template/ package.json
-  0.2.0/             the previous one, kept for the fallback
-```
+`app.json` `{ version, core, size, sha256, notes }`, signed as bytes ; refusal codes ; the volume
+layout ; the launcher's env and log lines : [DATA.md](DATA.md).
 
-Mounted at `/opt/anim-studio/apps` in the app container, so `import 'ws'` from
-`apps/0.2.1/server/` resolves to core's `/opt/anim-studio/node_modules` by Node's own lookup.
-`server/terminal.mjs` reads xterm from `ROOT/node_modules` : it needs core's root instead.
-`template/toolkit/package.json` describes what core installed : the launcher refuses an app whose
-copy differs from core's.
+### Tests
 
-### The release
+`test/core-split/` : `archive` (tar, semver, what is archived), `update` (a test key made in the
+test : install, bad signature, wrong sha256, wrong core, truncated archive, a path outside the
+app, nothing written each time ; the Origin check), `launch` (fake apps : newest valid, toolkit
+and core refusals, switch, fallback), `core-inputs` (each kind of core change moves the hash ;
+no new record without a new version), `release` (Dockerfile targets, compose volume, CI steps,
+the layer comparison), `page` (one header line, hover, Aide line and Copier, chip → panel → wait
+while Claude works → POST, refusals). Not tested here : the CI run itself and amd64 ;
+`tools/measure/core-repro.sh` and a dind run cover the builds on arm64.
 
-- Signed manifest `app.json` (`version`, `core`, `size`, `sha256`) + `app.json.sig`, and the
-  archive, as assets of the GitHub Release. The gateway reads
-  `releases/latest/download/app.json` : a release counts once it is published, not while a draft.
-- `image.yml` on tag `vX.Y.Z` : builds core only when `anim-studio-core:<core/VERSION>` is not
-  in the registry yet ; builds the app image on it ; checks every core layer is unchanged in the
-  result ; builds, signs and attaches the archive to a draft Release.
-- A test fails when a core input (Dockerfile's core stages, the dependencies, the toolkit's
-  manifest, `gateway/`, `seccomp.json`) changed and `core/VERSION` did not.
-- The gateway fetches from github.com itself : nothing is added to the allowlist Claude's
-  container goes through.
+### Invariants
 
-### Options weighed
+- Nothing is written in the volume before every check passed ; `current` is written last.
+- The app container mounts the volume read-only ; only the gateway writes it.
+- An app release never changes core : same layer digests (CI), same inputs hash (test).
+- The image's app always remains a last resort : the studio starts even with a broken volume.
 
-| | MB per app update | Terminal | Why not alone |
-|---|---|---|---|
-| Reproducible layers, one image | about 1 | yes | holds only while every build stays reproducible ; one miss costs every user 477 MB, silently |
-| Two images, app `FROM` core | about 1 | yes | no button : a container cannot pull an image |
-| App archive only, image without app | 0.9 | no | a fresh install needs a second download before it works ; nothing to fall back on |
-| **Frozen core + app in the image + archive** | 0.9 | no | — |
-
-### Not measured
-
-- The layer ids of a full core built the new way (only the toolkit layer was built).
-- amd64 builds (the measures on images ran on arm64 ; the registry numbers cover both).
-- The restart time of the app container after an update.
+</details>

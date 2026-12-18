@@ -131,6 +131,12 @@
 			"files": ["web/version.js", "web/version.css", "web/help.js", "web/help.css"],
 			"docs": ["README.md#install", "README.md#update", "README.md#stop-logs-console"]
 		},
+		"core-split": {
+			"screen": "The update chip in the header and its « Mettre à jour » panel",
+			"line": "anim-studio core (the engine) and the app, two version numbers ; the app updated alone from the page : a signed archive the gateway checks and writes into a volume, the launcher runs the newest valid app.",
+			"files": ["web/update.js", "scripts/app-archive.mjs", "scripts/core-inputs.mjs", "scripts/core-layers.mjs"],
+			"docs": ["docs/features/core-split/README.md", "docs/features/core-split/DATA.md"]
+		},
 		"layout": {
 			"screen": "The panel and its tabs, Paramètres",
 			"line": "The page's frame : side panel, tabs, « en grand », addresses and Back / Forward, shortcuts, notifications.",

@@ -1,12 +1,16 @@
-# anim-studio gateway : reverse proxy, egress allowlist, Network page.
-# Zero npm dependencies — node itself is the whole runtime.
+# anim-studio gateway : reverse proxy, egress allowlist, Network page, and
+# the app update (update.mjs). Part of anim-studio core : published at core's
+# version. Zero npm dependencies — node itself is the whole runtime.
 FROM node:26-slim
 WORKDIR /opt/gateway
-COPY gateway.mjs allowlist.txt network.html network.js network.css ./
-# Release version : the repo's package.json, from compose's `repo` build
-# context ; gateway.mjs reads it one level up and answers /_gateway/version.
-COPY --from=repo package.json /opt/package.json
-RUN mkdir -p /data && chown node:node /data
+COPY gateway.mjs update.mjs allowlist.txt network.html network.js network.css ./
+# core/ from compose's `repo` build context, at /opt/core as in the repo
+# (one level up) : VERSION, the release key (update.pub) and the archive
+# reader the update uses.
+COPY --from=repo core/VERSION core/semver.mjs core/tar.mjs /opt/core/
+COPY --from=repo core/update.pu[b] /opt/core/
+# /app-code : the app-code volume, owned by the gateway's user.
+RUN mkdir -p /data /app-code && chown node:node /data /app-code
 USER node
 ENV GATEWAY_DATA=/data
 EXPOSE 26300 26301 26302 3128

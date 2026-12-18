@@ -1,17 +1,27 @@
 name: Images
 
-# Builds the two containers and pushes them to this repository's own container registry :
-#   ghcr.io/<owner>/anim-studio          (Dockerfile at the root : server + Claude Code)
-#   ghcr.io/<owner>/anim-studio-gateway  (gateway/Dockerfile, plus package.json from the root)
-# for amd64 and arm64 (a Windows PC, an Apple-silicon Mac), tagged `latest`, `sha-<short>` and the
-# version (tag v0.1.0 → 0.1.0). compose.release.yaml and install.ps1 pull these.
+# Builds anim-studio's images and pushes them to this repository's own container registry :
+#   ghcr.io/<owner>/anim-studio-core     (Dockerfile, target core : the engine — Node, Claude Code,
+#                                         ffmpeg, the toolkit, the launcher ; tagged core/VERSION)
+#   ghcr.io/<owner>/anim-studio          (Dockerfile, target app : core by digest + the app's thin layer)
+#   ghcr.io/<owner>/anim-studio-gateway  (gateway/Dockerfile, plus core/ from the root : part of core,
+#                                         tagged core/VERSION)
+# for amd64 and arm64 (a Windows PC, an Apple-silicon Mac). The app is tagged `latest`, `sha-<short>`
+# and its version (tag v0.2.0 → 0.2.0). compose.release.yaml and the install scripts pull these.
+#
+# Core is built once per core version : when `anim-studio-core:<core/VERSION>` is already in the
+# registry, this run reuses it by digest, and checks that the app image kept its layers. Changing a
+# core input without bumping core/VERSION fails here (scripts/core-inputs.mjs) and in `npm test`.
 #
 # A release : set `version` in package.json, commit, then push the tag `v<that version>`. The run
-# refuses a tag that differs from package.json (the page shows package.json's version).
+# refuses a tag that differs from package.json (the page shows package.json's version). It also
+# builds the app alone for the page's « Mettre à jour » button (scripts/app-archive.mjs), signed
+# with the secret UPDATE_SIGNING_KEY, and attaches it to a draft Release : nothing reaches anyone
+# before the Release is published. Without the secret, no archive (the button offers nothing).
 # Run by hand (Actions › Images › Run workflow) on a tag : the same as a push of that tag ; on a
 # branch : `sha-<short>` only, a test build that moves nothing people pull.
 #
-# Once, after the first run : both packages start private on GitHub. Make each one public (the
+# Once, after the first run : the packages start private on GitHub. Make each one public (the
 # package's settings, « Change visibility » → Public), or `docker compose pull` asks for a login.
 
 on:
@@ -20,7 +30,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 concurrency:
@@ -34,14 +44,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # the registry wants a lower-case name ; a fork's owner may not be
-      - name: Image names and version
+      - name: Image names and versions
         id: name
         run: |
           owner="${GITHUB_REPOSITORY_OWNER,,}"
           echo "app=ghcr.io/$owner/anim-studio" >> "$GITHUB_OUTPUT"
+          echo "core=ghcr.io/$owner/anim-studio-core" >> "$GITHUB_OUTPUT"
           echo "gateway=ghcr.io/$owner/anim-studio-gateway" >> "$GITHUB_OUTPUT"
           v=$(node -p "require('./package.json').version")
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "core_version=$(cat core/VERSION)" >> "$GITHUB_OUTPUT"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
             if [ "$GITHUB_REF_NAME" != "v$v" ]; then
               echo "::error::Tag $GITHUB_REF_NAME but package.json says $v : tag v$v, or set the version in package.json first."
@@ -52,6 +64,9 @@ jobs:
             echo "release=false" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Core inputs match core/VERSION
+        run: node scripts/core-inputs.mjs
+
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -61,6 +76,54 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Core and the gateway are published once per core version : an existing tag is reused as is.
+      - name: Is this core version published
+        id: published
+        run: |
+          ref="${{ steps.name.outputs.core }}:${{ steps.name.outputs.core_version }}"
+          if digest=$(docker buildx imagetools inspect "$ref" --format '{{json .Manifest}}' 2> /dev/null | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).digest"); then
+            echo "core=true" >> "$GITHUB_OUTPUT"
+            echo "ref=${{ steps.name.outputs.core }}@$digest" >> "$GITHUB_OUTPUT"
+            echo "core ${{ steps.name.outputs.core_version }} is published ($digest) : reused"
+          else
+            echo "core=false" >> "$GITHUB_OUTPUT"
+            echo "core ${{ steps.name.outputs.core_version }} is not published : built in this run"
+          fi
+
+      - name: Tags and labels (core)
+        id: coretags
+        if: steps.published.outputs.core != 'true'
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.name.outputs.core }}
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=${{ steps.name.outputs.core_version }},enable=${{ steps.name.outputs.release }}
+          labels: |
+            org.opencontainers.image.title=anim-studio-core
+            org.opencontainers.image.version=${{ steps.name.outputs.core_version }}
+            org.opencontainers.image.description=anim-studio core : Node, Claude Code, ffmpeg, the animation toolkit and the app launcher
+
+      - name: Build and push (core)
+        id: corebuild
+        if: steps.published.outputs.core != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: core
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.coretags.outputs.tags }}
+          labels: ${{ steps.coretags.outputs.labels }}
+
+      - name: Core by digest
+        id: core
+        run: |
+          if [ "${{ steps.published.outputs.core }}" = true ]; then ref="${{ steps.published.outputs.ref }}"
+          else ref="${{ steps.name.outputs.core }}@${{ steps.corebuild.outputs.digest }}"; fi
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "app built on $ref"
 
       - name: Tags and labels (app)
         id: app
@@ -76,31 +139,40 @@ jobs:
             org.opencontainers.image.version=${{ steps.name.outputs.version }}
             org.opencontainers.image.description=Claude Code in an isolated container, driven from a local web page
 
+      - name: Build and push (app)
+        id: appbuild
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: app
+          build-args: CORE=${{ steps.core.outputs.ref }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.app.outputs.tags }}
+          labels: ${{ steps.app.outputs.labels }}
+
+      # An app release must leave core alone : the same layer digests, every platform.
+      - name: Core's layers unchanged in the app image
+        run: node scripts/core-layers.mjs "${{ steps.core.outputs.ref }}" "${{ steps.name.outputs.app }}@${{ steps.appbuild.outputs.digest }}"
+
       - name: Tags and labels (gateway)
         id: gateway
+        if: steps.published.outputs.core != 'true'
         uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ steps.name.outputs.gateway }}
           tags: |
             type=raw,value=latest,enable=${{ steps.name.outputs.release }}
             type=sha,prefix=sha-
-            type=raw,value=${{ steps.name.outputs.version }},enable=${{ steps.name.outputs.release }}
+            type=raw,value=${{ steps.name.outputs.core_version }},enable=${{ steps.name.outputs.release }}
           labels: |
             org.opencontainers.image.title=anim-studio-gateway
-            org.opencontainers.image.version=${{ steps.name.outputs.version }}
-            org.opencontainers.image.description=anim-studio's gateway : page reverse proxy, egress allowlist, Network page
+            org.opencontainers.image.version=${{ steps.name.outputs.core_version }}
+            org.opencontainers.image.description=anim-studio's gateway : page reverse proxy, egress allowlist, Network page, app update
 
-      - name: Build and push (app)
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.app.outputs.tags }}
-          labels: ${{ steps.app.outputs.labels }}
-
-      # the gateway reads its version from the root's package.json (compose's `repo` context)
+      # the gateway reads core/ from the root (compose's `repo` context) ; published with core
       - name: Build and push (gateway)
+        if: steps.published.outputs.core != 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: gateway
@@ -110,10 +182,29 @@ jobs:
           tags: ${{ steps.gateway.outputs.tags }}
           labels: ${{ steps.gateway.outputs.labels }}
 
+      # The app alone, signed, on a draft Release : the page's button installs it once published.
+      - name: App archive on a draft Release
+        if: steps.name.outputs.release == 'true'
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::warning::No UPDATE_SIGNING_KEY secret : no app archive, the « Mettre à jour » button offers nothing for this release."
+            exit 0
+          fi
+          node scripts/app-archive.mjs --out dist
+          tag="v${{ steps.name.outputs.version }}"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            gh release create "$tag" --draft --title "anim-studio ${{ steps.name.outputs.version }}" --notes-file <(node -e "import('./scripts/app-archive.mjs').then(m => process.stdout.write(m.notesFor(require('fs').readFileSync('CHANGELOG.md', 'utf8'), '${{ steps.name.outputs.version }}')))")
+          fi
+          gh release upload "$tag" dist/* --clobber
+
       - name: Say what was published
         run: |
           {
-            echo "### anim-studio ${{ steps.name.outputs.version }}${{ steps.name.outputs.release != 'true' && ' (test build : sha- only)' || '' }}"
+            echo "### anim-studio ${{ steps.name.outputs.version }} on core ${{ steps.name.outputs.core_version }}${{ steps.name.outputs.release != 'true' && ' (test build : sha- only)' || '' }}"
+            echo "core : ${{ steps.published.outputs.core == 'true' && 'reused' || 'built' }} — ${{ steps.core.outputs.ref }}"
             echo '```'
             echo "${{ steps.app.outputs.tags }}"
             echo "${{ steps.gateway.outputs.tags }}"
