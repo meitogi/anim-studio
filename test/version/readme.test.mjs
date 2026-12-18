@@ -60,10 +60,14 @@ test('relative links of the READMEs and docs/*.md resolve', () => {
 	assert.deepEqual(missing, [])
 })
 
-test('docs/EXAMPLES.md keeps the French prompts of EXAMPLES.fr.md, verbatim and in order', () => {
-	const prompts = (file) =>
-		[...readFileSync(join(ROOT, 'docs', file), 'utf8').matchAll(/^```\n([\s\S]*?)\n```$/gm)].map((m) => m[1])
-	const fr = prompts('EXAMPLES.fr.md')
+test('the English example files keep the French prompts of the French ones, verbatim and in order', () => {
+	const parts = ['EXAMPLES', 'EXAMPLES-SIX', 'EXAMPLES-SHOWCASE']
+	const prompts = (suffix) =>
+		parts.flatMap((part) => {
+			const text = readFileSync(join(ROOT, 'docs', part + suffix), 'utf8')
+			return [...text.matchAll(/^```\n([\s\S]*?)\n```$/gm)].map((m) => m[1])
+		})
+	const fr = prompts('.fr.md')
 	assert.equal(fr.length, 18, 'prompt 0, the six examples, the eight of the showcase, the three messages of V9')
-	assert.deepEqual(prompts('EXAMPLES.md'), fr)
+	assert.deepEqual(prompts('.md'), fr)
 })

@@ -13,7 +13,7 @@ personal use, with your own Claude subscription and your own token.
 
 The studio's interface is in French. Examples of prompts to try first :
 [docs/EXAMPLES.md](docs/EXAMPLES.md).
-A fresh studio already holds nine showcase animations and the conversations
+A fresh studio already holds thirteen showcase animations and the conversations
 that made them, in the project « Exemples » (readable without a token,
 deletable).
 
@@ -235,8 +235,8 @@ volume (`gateway-data`), which `down` keeps too.
   motion blur ; exports queue up and land in `work\exports\` (or download
   straight away with « Exporter et télécharger »). « Exports » at the top
   lists them with their progress.
-- **Fichiers** : browse, edit, upload and download (`.zip`) in `work\` and in
-  Claude's home.
+- **Fichiers** : browse, edit and download in `work\` and in Claude's home ;
+  upload and `.zip` download only in `work\`.
 - **Vidéos** : the plans written by the video planner — each sequence with
   its timecodes and a « Créer cette animation » button that starts a session
   with its prompt.
@@ -251,14 +251,15 @@ volume (`gateway-data`), which `down` keeps too.
   and was refused, with « Autoriser » (for this session or always).
 - **Aide** (?) : the install, stop and logs commands, the animation libraries
   installed, useful links. **Paramètres** (⚙) : the token, keyboard shortcuts
-  (all can be changed), desktop notifications.
+  (all can be changed except Alt+← / Alt+→), desktop notifications.
 - **Shortcuts** : one key each, outside text fields — `N` new session, `C`
   write, `G` Galerie, `F` Fichiers, `V` Vidéos, `P` Pages, `E` panel wide,
   `X` close the panel, `W` close the tab, `/` search, `H` Aide, `,`
   Paramètres, `?` the list ; in Aperçu `Space` play/pause, `R` replay,
   `Shift+E` export.
-- **Back / Forward** : the ← → at the top left (and Alt+← / Alt+→, the
-  browser's own buttons, the mouse's side buttons) walk through where you
+- **Back / Forward** : the ← → at the top left (and Alt+← / Alt+→, which
+  cannot be changed, and the browser's own history buttons, which a mouse's
+  side buttons may drive) walk through where you
   have been, closed tabs included. Every place has its own address, so a
   reload or a bookmark comes back to it.
 
@@ -287,7 +288,8 @@ reach, read from the code :
   `gateway`'s proxy, which forwards port 443 to a list of allowed hosts
   (Anthropic's API, npm, a few free asset libraries) and refuses private
   addresses. Anything else is refused and shown on the « Sites autorisés »
-  page, where you can allow it. That page is served by the gateway on a port
+  page, where you can allow a host that is only missing from the list ; another
+  port, a private address and plain HTTP are never allowed. That page is served by the gateway on a port
   Claude cannot reach. Both containers run without capabilities, with a
   read-only root and `no-new-privileges`.
 - **Ports on 127.0.0.1 only, with Origin checks.** The ports are published on
@@ -311,8 +313,11 @@ reach, read from the code :
   config that another tool would run. The page hides them.
 - **Animations and pages run on a separate origin** (port 24301), under a
   content security policy that lets them send nothing out of the browser.
-  A page may write only inside its own folder `work\pages\<name>\`, and cannot
-  touch the token or the protected files above.
+  A page keeps its own files in `work\pages\<name>\`, but through the
+  studio it may also write any file of `work\` that is not protected, change
+  any animation's Réglages and write in another page's folder ; some of its
+  deletions ask you first, a page's `deleteFile()` does not. It cannot touch the
+  token, the protected files above or Claude's home.
 
 What it does **not** protect against :
 
@@ -326,8 +331,8 @@ What it does **not** protect against :
   requests a browser could not (the Origin check stops websites, not local
   programs). Anything already running on your computer is trusted.
 - **Pages can read one another.** All animations and pages share the preview
-  origin, so a page can script another one ; the folder limit applies to
-  writes only.
+  origin, so a page can script another one, and can write in another one's
+  folder.
 - **Docker itself** : a flaw in Docker Desktop, WSL or the Linux kernel that
   lets a process leave its container is outside what the studio controls.
   Keep Docker Desktop up to date.
@@ -351,8 +356,9 @@ usage on claude.ai for consumption you do not recognise.
 - **Three sessions working at once, at most.** A message that would start a
   fourth waits in the box until one of them ends. Two browser tabs on the
   same session both show it ; a tab on another session sees nothing of it.
-- **Sandbox stubs are visible in Explorer.** The page hides the empty files
-  the sandbox leaves at the top of `work\`, Windows Explorer does not. Leave
+- **Sandbox stubs are visible in Explorer.** The page hides the files the
+  sandbox leaves at the top of `work\` (by name : a non-empty `package.json`
+  there is hidden too), Windows Explorer does not. Leave
   them : they come back at each session.
 - **The token is pasted again after each update** (and after each restart of
   the containers or of Docker Desktop), since it is never stored.

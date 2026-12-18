@@ -84,5 +84,5 @@ per `work/videos/<topic>/PLAN.md`, sorted by topic :
 
 A plan that does not parse keeps its place in the list with `error` (a
 French sentence naming the line), so one broken file never hides the
-others. Files over 1 MB are not read. `timecode` is normalised with an en
+others. A file over 1 MB is not read : the plan is listed with an `error` saying so. `timecode` is normalised with an en
 dash ; `folder` is `null` when the sequence has none.

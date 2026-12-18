@@ -82,8 +82,10 @@ fichier temporaire renommé, et ne garde aucun état. Formes : [DATA.md](DATA.md
 - `test/files/files-search.test.mjs` — le classement de la recherche, les limites, la troncature.
 - `test/chat/mentions.test.mjs`, `test/projects/projects-dom.test.mjs` — les fichiers cachés de
   l'onglet, la marque non enregistré de l'éditeur, Ctrl+S, les conflits, la fermeture.
+- `test/files/upload-overwrite.test.mjs` — la question de remplacement : une boîte, Annuler n'envoie
+  rien, Remplacer envoie avec `overwrite`.
 - Pas testé : le zip au-delà de ses limites, les pastilles du dépôt du chat, un dossier déposé
-  refusé, la question de remplacement.
+  refusé.
 
 ### Invariants
 
