@@ -260,6 +260,9 @@ for the common cases ; `registry.npmjs.org` stays allowed for anything else.
 | Fonts (`@fontsource`) | `inter`, `montserrat`, `poppins`, `bebas-neue`, `oswald`, `playfair-display`, `roboto-mono`, `permanent-marker`, `noto-sans` 5.3.1 ; `noto-color-emoji` 5.3.4 |
 | Build / preview | `vite` 8.4.1 |
 
+Why these libraries, what each costs, which ones the examples use, and the alternatives :
+[LIBRARIES.md](LIBRARIES.md).
+
 ### ffmpeg
 
 - **Version** : 9.1 (release branch, `n9.1-7-gb19b76de55`), GPL build with

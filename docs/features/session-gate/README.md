@@ -1,8 +1,6 @@
 > Français : [README.fr.md](README.fr.md)
 
-# Session gate
-
-## In short
+# Session gate (`session-gate`)
 
 ![Three reasons lead to the notice, two clicks lead out](schema.png)
 
@@ -35,6 +33,9 @@ opens Aide › « Contexte, limites, cache » at that chip's section.
 
 ## Technical
 
+<details>
+<summary>Files, functions, formats, tests</summary>
+
 | File | Role |
 |---|---|
 | [web/gate-rule.js](../../../web/gate-rule.js) | `gateReason()` — `example`, `cold`, `long` or null ; `GATE_CONTEXT_AT` (60), `CACHE_TTL_DEFAULT` (60 min) |
@@ -54,3 +55,5 @@ reply. The summary is app.js's existing `handoff`.
 Stored data : [DATA.md](DATA.md). Tests : `node --test test/session-gate/*.test.mjs` —
 the rule's edges, drafts, the notice in jsdom, the Aide sections. The schema's source is
 [schema.excalidraw](schema.excalidraw) (excalidraw.com or the app ; export dark, 2×).
+
+</details>

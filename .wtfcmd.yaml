@@ -1,0 +1,35 @@
+# anim-studio — wtf commands, run from apps/anim-studio/ (or one of its worktrees).
+# The test view is the devcontainer's shared tool : .devcontainer/skills/test-view/.
+
+- group: test
+  name: run
+  cwd: .
+  desc: |
+    Lance tous les tests, avec une ligne qui dit où en est le passage :
+      [23/55] chat-projects.test.mjs · 312 ok · 0 échec · 14 s / ~26 s
+    les échecs dès qu'ils arrivent, un fichier bloqué nommé après 30 s,
+    les plus lents à la fin. Le même passage s'écrit dans un journal que
+    « wtf test watch » suit depuis un autre terminal.
+      wtf test run
+  cmd: npm run test:view
+
+- group: test
+  name: watch
+  desc: |
+    Suit le dernier passage des tests d'anim-studio lancé par
+    « wtf test run » ou « npm run test:view », ailleurs (un chantier dans
+    son worktree, un autre terminal) : sa ligne de progression, ses
+    échecs, sa fin. Attend un passage s'il n'y en a pas encore (Ctrl-C
+    pour quitter). Le hook de commit, lui, n'écrit pas encore ce journal.
+      wtf test watch
+  cmd: node /workspace/.devcontainer/skills/test-view/test-view.mjs watch anim-studio
+
+- group: test
+  name: map
+  cwd: .
+  desc: |
+    Ce qui est testé, par fonctionnalité (docs/features/features.json) :
+    une barre par fonctionnalité, les fichiers qu'aucun test n'atteint,
+    puis ce que docs/TESTING.md dit « non testé ». Un écran.
+      wtf test map
+  cmd: node /workspace/.devcontainer/skills/test-view/test-view.mjs map .
