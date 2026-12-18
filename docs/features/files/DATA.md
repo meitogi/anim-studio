@@ -39,6 +39,13 @@ no sentence) : 400 `bad-path`, 403 `outside-work`, 404 `not-found`, 500 `failed`
 | `GET /api/files/text?path=<rel>` | `{ path, text, mtime }` ; 415 `not-text`, 413 over 1 MiB |
 | `PUT /api/files/text?path=<rel>[&mtime=<ms>][&force=1]` (body : the text) | `{ path, mtime, size }` ; 409 `conflict` with the current `mtime` (or null when deleted meanwhile) |
 
+Every write route (upload, delete, text) answers **403 `protected`**, whoever asks, when its
+target is one of the files that decide what `claude` runs (`server/page-guard.mjs`'s `RUNS_CODE` :
+the settings, agents, MCP servers, commands, hooks and plugins of `/work`, and `/work/.git`) or,
+with `?root=claude`, anything but `CLAUDE.md` and `memory/<file>`. The check runs twice : on the
+path the request names, and on the real target just before the write, so a folder turned into a
+link meanwhile changes nothing. Reads are untouched.
+
 ```json
 { "root": "work", "dir": "animations", "entries": [{ "name": "ouverture-3d", "kind": "dir", "size": null, "mtime": 1765000000000, "deletable": true }] }
 ```

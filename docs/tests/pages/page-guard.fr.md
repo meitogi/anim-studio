@@ -21,10 +21,18 @@ serait un moyen de contourner les règles de Claude.
   `Edit(//chemin)` ; chaque chemin (un motif changé en un nom concret) est `isProtected` ; aucun
   n'est sous `/home/node/.claude/memory` ni un `/home/node/.claude/**` global ; `CLAUDE.md`, `settings.json`, `.claude.json`,
   `skills/**`, `projects/**` du dossier de Claude en font partie ; `PROTECTED` n'est pas plus long
-  que les interdictions.
-- **Données** — le `Dockerfile` du dépôt, lu pendant le test.
+  que les interdictions. La liste plus étroite `RUNS_CODE` (ce que le studio refuse à tout le
+  monde) : chaque entrée est aussi interdite par l'image, sauf sept que le studio ajoute lui-même
+  (dans `/work/.claude/` : `commands`, `hooks`, `plugins`, `rules`, `output-styles`, `workflows`, et
+  `/work/.git`), qui doivent toutes figurer dans la liste ; chacune des autres, rendue concrète, est
+  `isProtected`. `runsCode` est faux pour le `CLAUDE.md` de `/work/.claude` et celui du dossier de
+  Claude, le `memory/a.md` de Claude, le `SKILL.md` d'un skill et un `params.json`, et vrai pour
+  `/work/.claude/settings.json`, `/work/.mcp.json` et le `settings.local.json` de Claude.
+- **Données** — le `Dockerfile` du dépôt, lu pendant le test ; la liste des sept chemins propres au
+  studio, écrite dans le test.
 - **Limites** — le motif est rendu concret grossièrement (premier `/**`, premier `*`) ; seul le sens
-  interdiction → protégé est vérifié, pas l'inverse.
+  interdiction → protégé est vérifié, pas l'inverse ; les sept chemins propres au studio ne sont
+  pas comparés à l'image ni passés dans `isProtected`.
 </details>
 
 ### `page-guard : a page reads Claude's home, never writes it`
@@ -56,18 +64,21 @@ seulement.
 - **Limites** — la règle seule : ni système de fichiers ni lien (les tests suivants s'en chargent).
 </details>
 
-### `page-guard : a protected write from a page is refused ; the same from the person goes through`
+### `page-guard : a write of the settings is refused to a page, and to the person too`
 
-La garde doit bloquer la page, pas vous : vous pouvez toujours changer les réglages de Claude
-vous-même.
+Personne ne doit pouvoir réécrire les réglages de Claude par le studio : ce que `claude` exécute ne
+doit pas venir d'une requête que tout ce qui tourne sur le conteneur peut forger, la vôtre comme
+celle d'une page.
 
 <details><summary>Vérifie, données, limites</summary>
 
 - **Vérifie** — depuis une page, un envoi par-dessus `.claude/settings.json` → 403,
   `règle ce que Claude a le droit de faire`, fichier toujours `{}` ; la même requête sans l'en-tête
-  de page → 201, fichier `{"mine":1}`.
+  de page → 403 aussi, erreur `protected`, fichier toujours `{}` ; un envoi de `.claude/CLAUDE.md`
+  sans l'en-tête de page → 201.
 - **Données** — `work/.claude/settings.json` qui contient `{}`.
-- **Limites** — la route d'envoi seulement.
+- **Limites** — la route d'envoi seulement ; le `CLAUDE.md` de la personne n'est vérifié que par le
+  statut, pas par son contenu.
 </details>
 
 ### `page-guard : path spellings — ./, %2e, double slash, case, trailing dot, a link, a folder — refused`

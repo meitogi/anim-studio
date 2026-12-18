@@ -50,12 +50,13 @@ conversations, ou envoyer des fichiers chez lui, doit rester impossible.
 <details><summary>Vérifie, données, limites</summary>
 
 - **Vérifie** — DELETE de `CLAUDE.md`, `settings.json`, `memory`, `projects/-work/s1.jsonl`,
-  `projects` → 403, un message qui contient `memory`, chacun toujours là ; `memory/couleurs.md` →
+  `projects` → 403, chacun toujours là, le message contenant `memory` pour `CLAUDE.md` et `memory`
+  et `ne s'écrit pas depuis le studio` pour les autres ; `memory/couleurs.md` →
   200 et disparu ; un envoi dans `memory` → 403, rien d'écrit ; `claudeDeleteRefusal` vaut `''`
   pour `memory/a.md` et n'est pas vide pour les dossiers `memory` et `memory/sub`.
 - **Données** — le dossier du test ; corps d'envoi `x`.
-- **Limites** — un dossier dans `memory/` n'est refusé que par la fonction, pas en HTTP ; le message
-  est comparé de façon lâche.
+- **Limites** — un dossier dans `memory/` n'est refusé que par la fonction, pas en HTTP ; les messages
+  sont comparés de façon lâche.
 </details>
 
 ### `the @ search stays on /work, whatever the root asked`

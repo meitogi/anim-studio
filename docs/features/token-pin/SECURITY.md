@@ -27,6 +27,20 @@ qu'un code ».
   container, it is given no token, nothing is ever sent to it, and of `/work` it writes only
   `pages/`. Measured below
   ([the preview's process](#the-previews-process--what-it-reaches-measured)).
+- **A settings file written through the studio** — **no**, from 0.2.0. `claude` runs with the
+  token in its env and loads its settings from `/work/.claude/`, `/work/.mcp.json` and Claude's
+  home : an `apiKeyHelper`, an `env` block, a `statusLine` or an MCP server written there is what
+  it then starts, outside the sandbox (a `hooks` command is the one vector the image already
+  neutralises : `allowManagedHooksOnly` ignores hooks from anywhere but the managed file). The
+  image denies those files to Claude's own Edit, but the studio's editor accepted a `.json`
+  anywhere in `/work`, and its API answers anything on the container's loopback with an `Origin`
+  it writes itself — the preview's process included. The studio now refuses every write (save,
+  upload, delete) on them, Files API and Skills tab alike : `server/page-guard.mjs`'s `RUNS_CODE`
+  (the settings, agents, MCP servers, commands, hooks and plugins of `/work`, and `/work/.git`,
+  whose config `git` runs) and, in Claude's home, **everything but your `CLAUDE.md` and its
+  memory** — an allowlist, so a later name starts closed
+  (`test/files/protected-writes.test.mjs`). Reading them stays open, the Skills tab's own files keep
+  being written, and they stay editable in the `work/` and `claude/` folders on your PC.
 - **Claude's pages** (`:26301`, the Pages tab) — **no**. Another origin, so another IndexedDB.
   The page bridge offers no function near the vault, and the server refuses `/api/token` to a
   page (`server/page-guard.mjs`, tested in `test/page-guard.test.mjs`). A page could draw a fake
@@ -158,11 +172,22 @@ docker run --rm --init --cap-drop ALL --read-only --security-opt no-new-privileg
   --entrypoint node anim-studio-app:latest --test test/preview/process.test.mjs
 ```
 
+### What `claude` runs, and who may write it
+
+The files `claude` loads at start are denied to Claude's Edit and to its commands by the image's
+managed settings, and refused to everyone by the studio's own routes (above), against Claude Code
+2.1.337, the version the image installs. **Stated, not measured : the audit's dynamic measure — a
+trap command started from a settings file, reporting what it sees of the token — was stopped by a
+safety classifier and was not run.** The refusals are written as if such a command saw the token.
+
 Not covered : a kernel flaw that crosses a PID namespace ; the studio's `/api` and chat called
 from inside the container with a forged `Origin` (no route gives the token, but it is the
 page's API : it can send a message to Claude or replace the token) ; the preview's process
-filling the container's memory or its log ; what `claude` itself runs from files Claude can
-write in `/work`.
+filling the container's memory or its log ; what `claude` runs from a **skill** it follows, which
+the Skills tab writes by design ; a `/work` name a later Claude Code reads that `RUNS_CODE` does
+not list yet ; and,
+unmeasured, whether a settings file would really put the token in reach of what it starts — the
+refusals are written as if it would.
 
 In the browser (Chrome 124, real build, fake tokens) : the stored record holds an `ArrayBuffer`
 of 94 bytes, salt 16, IV 12, 600 000 iterations, and no `sk-ant` in clear ; after a restart the

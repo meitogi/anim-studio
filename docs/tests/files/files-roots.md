@@ -48,12 +48,13 @@ into its home, must stay impossible.
 <details><summary>Checks, data, limits</summary>
 
 - **Checks** — DELETE of `CLAUDE.md`, `settings.json`, `memory`, `projects/-work/s1.jsonl`,
-  `projects` → 403, a message matching `/memory/`, each still there ; `memory/couleurs.md` → 200
+  `projects` → 403, each still there, the message matching `/memory/` for `CLAUDE.md` and `memory` and
+  `ne s'écrit pas depuis le studio` for the others ; `memory/couleurs.md` → 200
   and gone ; an upload into `memory` → 403, nothing written ; `claudeDeleteRefusal` is `''` for
   `memory/a.md` and not empty for the folders `memory` and `memory/sub`.
 - **Data** — the fixture ; upload body `x`.
 - **Limits** — a folder inside `memory/` is refused through the helper only, not over HTTP ; the
-  message is matched loosely.
+  messages are matched loosely.
 </details>
 
 ### `the @ search stays on /work, whatever the root asked`

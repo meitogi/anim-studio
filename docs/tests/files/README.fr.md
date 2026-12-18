@@ -18,5 +18,8 @@ Page de la fonctionnalité : [files](../../features/files/README.fr.md) · Le ca
   derrière la liste @, contre le vrai serveur (8 tests).
 - [files-text.fr.md](files-text.fr.md) — `test/files/files-text.test.mjs` : les routes de lecture
   et d'enregistrement de l'éditeur, contre le vrai serveur (4 tests).
+- [protected-writes.fr.md](protected-writes.fr.md) — `test/files/protected-writes.test.mjs` : les
+  fichiers qui décident de ce que `claude` exécute ne sont jamais écrits par le studio, contre le vrai
+  serveur (8 tests).
 - [upload-overwrite.fr.md](upload-overwrite.fr.md) — `test/files/upload-overwrite.test.mjs` :
   envoyer un fichier dont le nom est pris, écran dans jsdom (3 tests).

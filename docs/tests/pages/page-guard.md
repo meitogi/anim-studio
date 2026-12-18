@@ -20,10 +20,18 @@ around Claude's rules.
 - **Checks** — the managed settings in the `Dockerfile` are found ; each deny is `Edit(//path)` ;
   each path (a glob turned into one concrete name) is `isProtected` ; none is under
   `/home/node/.claude/memory` nor a blanket `/home/node/.claude/**` ; `CLAUDE.md`, `settings.json`, `.claude.json`, `skills/**`,
-  `projects/**` of Claude's home are among them ; `PROTECTED` is no longer than the denies.
-- **Data** — the repository's `Dockerfile`, read at test time.
+  `projects/**` of Claude's home are among them ; `PROTECTED` is no longer than the denies. The
+  narrower list `RUNS_CODE` (what the studio refuses to everyone) : each entry is denied by the image
+  too, except seven the studio adds itself (`/work/.claude/` `commands`, `hooks`, `plugins`, `rules`,
+  `output-styles`, `workflows`, and `/work/.git`), which must all be in the list ; each of the others,
+  made concrete, is `isProtected`. `runsCode` is false for the `CLAUDE.md` of `/work/.claude` and of
+  Claude's home, Claude's `memory/a.md`, a skill's `SKILL.md` and a `params.json`, and true for
+  `/work/.claude/settings.json`, `/work/.mcp.json` and Claude's `settings.local.json`.
+- **Data** — the repository's `Dockerfile`, read at test time ; the list of the seven studio-only
+  paths, written in the test.
 - **Limits** — the glob is made concrete crudely (first `/**`, first `*`) ; only deny → protected
-  is checked, not the other way.
+  is checked, not the other way ; the seven studio-only paths are not compared to the image, and
+  not run through `isProtected`.
 </details>
 
 ### `page-guard : a page reads Claude's home, never writes it`
@@ -54,17 +62,19 @@ The rule must catch every spelling of a protected file, and nothing that only lo
 - **Limits** — the matcher alone : no file system, no link (the next tests do).
 </details>
 
-### `page-guard : a protected write from a page is refused ; the same from the person goes through`
+### `page-guard : a write of the settings is refused to a page, and to the person too`
 
-The guard must block the page, not you : you can still change Claude's settings yourself.
+Nobody may rewrite Claude's settings through the studio : what `claude` runs must not come from a
+request that anything on the container could forge, yours or a page's.
 
 <details><summary>Checks, data, limits</summary>
 
 - **Checks** — from a page, an upload over `.claude/settings.json` → 403, `règle ce que Claude a le
-  droit de faire`, file still `{}` ; the same request without the page header → 201, file
-  `{"mine":1}`.
+  droit de faire`, file still `{}` ; the same request without the page header → 403 too, error
+  `protected`, file still `{}` ; an upload of `.claude/CLAUDE.md` without the page header → 201.
 - **Data** — `work/.claude/settings.json` holding `{}`.
-- **Limits** — the upload route only.
+- **Limits** — the upload route only ; the person's `CLAUDE.md` is only checked by its status, not
+  its content.
 </details>
 
 ### `page-guard : path spellings — ./, %2e, double slash, case, trailing dot, a link, a folder — refused`

@@ -17,5 +17,7 @@ Feature page : [files](../../features/files/README.md) · The book : [README.md]
   @ list, against the real server (8 tests).
 - [files-text.md](files-text.md) — `test/files/files-text.test.mjs` : the editor's read and save
   routes, against the real server (4 tests).
+- [protected-writes.md](protected-writes.md) — `test/files/protected-writes.test.mjs` : the files that
+  decide what `claude` runs are never written by the studio, against the real server (8 tests).
 - [upload-overwrite.md](upload-overwrite.md) — `test/files/upload-overwrite.test.mjs` : sending a
   file whose name is taken, screen in jsdom (3 tests).
