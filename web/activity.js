@@ -1,21 +1,24 @@
 // Above the composer : the context gauge, the red « arrête-toi ici » warning
 // from WARN_AT %, and the Activité strip (sub-agents and background tasks).
 // In the composer's action row, beside the gauge : the account's 5-hour and
-// weekly limits and the prompt cache's timer, each an icon and a number whose
-// words are in its bubble (hover, focus, click) and its aria-label.
+// weekly limits and the prompt cache's timer, each an icon and a number with a
+// short detail in its bubble (hover, focus) and its aria-label ; a click opens
+// the Aide at its section (usage-help.js).
 // app.js's receive() passes every server message on as `anim:server` ; the
 // two actions go back through app.js as `anim:handoff` / `anim:compact`.
 
 import { confirmBox } from './confirm.js'
+import { CACHE_TTL_DEFAULT, GATE_CONTEXT_AT } from './gate-rule.js'
 
 /** From this share of the context window, the page asks to stop here. */
 export const WARN_AT = 80
 /** From this share of a 5-hour or weekly window, its number turns orange. */
 export const LIMIT_WARN_AT = 80
-/** The cache's lifetime when the replies do not say it : the CLI asks for 1 h. */
-export const CACHE_TTL_DEFAULT = 60
 
+/** The element of id `id`. */
 const $ = (id) => document.getElementById(id)
+/** Every chip's bubble ends with where the explanation is. */
+const MORE = 'Clic : l’explication complète.'
 const STATE_FR = { running: 'en cours', done: 'terminé', failed: 'échoué' }
 
 let busy = false
@@ -24,6 +27,7 @@ let rows = []
 let turnOver = false
 let timer = null
 
+/** A `tag` element with class `cls` and text `text`. */
 function el(tag, cls, text) {
 	const e = document.createElement(tag)
 	if (cls) e.className = cls
@@ -39,8 +43,10 @@ function note(text) {
 	if (atBottom) list.scrollTop = list.scrollHeight
 }
 
+/** « 1 agent », « 2 agents ». */
 const count = (n, one, many) => `${n} ${n > 1 ? many : one}`
 
+/** How long row `row` ran or has been running : « 42 s », « 1 min 05 ». */
 function elapsed(row, now = Date.now()) {
 	const s = Math.max(0, Math.round(((row.ended ?? now) - row.started) / 1000))
 	return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')}`
@@ -61,6 +67,7 @@ function stripText(list) {
 	return parts.length ? parts.join(' · ') : `Activité : ${count(list.length, 'terminée', 'terminées')}`
 }
 
+/** The Activité list, one line per row. */
 function renderList() {
 	const now = Date.now()
 	const items = []
@@ -82,6 +89,7 @@ function renderList() {
 	$('activity-rows').replaceChildren(...items)
 }
 
+/** The Activité strip and list ; the elapsed times tick while something runs. */
 function render() {
 	const box = $('activity')
 	box.hidden = !rows.length
@@ -98,6 +106,7 @@ function render() {
 	}
 }
 
+/** Opens or closes the Activité list. */
 function openList(open) {
 	$('activity-list').hidden = !open
 	$('activity-strip').setAttribute('aria-expanded', String(open))
@@ -114,6 +123,7 @@ const ICONS = {
 const SVG =
 	'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
 
+/** An SVG element from its markup. */
 function svg(markup) {
 	const t = document.createElement('template')
 	t.innerHTML = markup
@@ -129,7 +139,10 @@ function ring(percent) {
 	)
 }
 
-/** A chip's content : its icon and its number ; the words go to the bubble and the aria-label. */
+/**
+ * A chip's content : its icon and its number ; the words go to the bubble
+ * and the aria-label.
+ */
 function chip(id, icon, number, label, tip) {
 	const g = $(id)
 	g.hidden = false
@@ -139,15 +152,15 @@ function chip(id, icon, number, label, tip) {
 	return g
 }
 
+/** The context chip and the 80 % band, from a `context` message. */
 function gauge(m) {
 	const danger = m.percent >= WARN_AT
-	// Shown on hover and keyboard focus (activity.css, ::after) : what the
-	// number means and what to do about it.
+	// Shown on hover and keyboard focus (activity.css, ::after) : the numbers
+	// and the thresholds ; the explanation is the Aide's, on click.
 	const tip =
 		`Mémoire de la conversation : ${m.used.toLocaleString('fr-FR')} tokens sur ${m.max.toLocaleString('fr-FR')}.\n` +
-		"Tout ce qui a été dit, lu et fait dans cette session y compte. Plus elle est pleine, plus Claude est lent et risque d'oublier des détails du début.\n" +
-		`À ${WARN_AT} % : passe à une nouvelle session (tes fichiers restent dans /work) ou fais résumer la conversation. Sinon Claude la résume tout seul quand elle est pleine.\n` +
-		"C'est la mémoire de cette conversation-ci ; les limites 5 h et semaine, elles, sont celles de ton compte."
+		`À ${GATE_CONTEXT_AT} %, le studio propose une nouvelle session ; à ${WARN_AT} %, il demande de s'arrêter.\n` +
+		MORE
 	const g = chip('context-gauge', ring(m.percent), `${m.percent} %`, `Contexte : ${m.percent} %`, tip)
 	g.classList.toggle('danger', danger)
 	$('context-warning').hidden = !danger
@@ -168,6 +181,7 @@ export function resetFr(ms, now = Date.now()) {
 	const d = new Date(ms)
 	const minutes = d.getMinutes()
 	const time = `${d.getHours()} h${minutes ? ` ${String(minutes).padStart(2, '0')}` : ''}`
+	/** Midnight UTC of `t`'s local day, to count days. */
 	const day = (t) => {
 		const x = new Date(t)
 		return Date.UTC(x.getFullYear(), x.getMonth(), x.getDate())
@@ -178,13 +192,15 @@ export function resetFr(ms, now = Date.now()) {
 	return `${d.toLocaleDateString('fr-FR', { weekday: 'long' })} à ${time}`
 }
 
-/** A window still current : once its reset time has passed, its number is unknown again. */
+/**
+ * A window still current : once its reset time has passed, its number is
+ * unknown again.
+ */
 const live = (w, now) => w && !(w.resetsAt && w.resetsAt <= now)
 
+/** The limits chips' bubble : each window known, and its reset time. */
 function limitsTip(now) {
-	const lines = [
-		"Ton abonnement Claude (Pro, Max) limite l'usage sur 5 heures glissantes et sur 7 jours ; tout ce que Claude fait ici compte, comme dans Claude Code ou claude.ai.",
-	]
+	const lines = ['Les limites de ton abonnement Claude, pour tout ton compte.']
 	for (const key in LIMIT_NAMES) {
 		const w = limits[key]
 		if (!live(w, now)) continue
@@ -193,13 +209,12 @@ function limitsTip(now) {
 			`${LIMIT_NAMES[key]} : ${w.percent} % utilisés${w.status === 'rejected' ? ' (limite atteinte)' : ''}${reset}.`,
 		)
 	}
-	lines.push(
-		"Si une limite est atteinte : attends sa réinitialisation, rien n'est perdu ; la conversation reprend là où elle en était.",
-	)
 	if (limits.source !== 'usage') lines.push('Ces valeurs se mettent à jour après chaque réponse de Claude.')
+	lines.push(MORE)
 	return lines.join('\n')
 }
 
+/** The 5 h and week chips, orange from LIMIT_WARN_AT, red when rejected. */
 function renderLimits(now = Date.now()) {
 	if (!limits) return
 	const tip = limitsTip(now)
@@ -224,6 +239,7 @@ function renderLimits(now = Date.now()) {
 let cacheAt = null
 let cacheTtl = null
 
+/** The cache chip, red past its lifetime, and « Reprendre en nouvelle session ». */
 function renderCache(now = Date.now()) {
 	const g = $('cache-chip')
 	if (cacheAt === null) {
@@ -236,13 +252,12 @@ function renderCache(now = Date.now()) {
 	const expired = minutes >= ttl
 	const tip =
 		(expired
-			? `Cache expiré : plus de ${ttl} min sans réponse de Claude.\n`
-			: `Dernière réponse de Claude il y a ${minutes} min.\n`) +
-		`La conversation est gardée en cache pendant que tu travailles ; après ${ttl} min sans réponse, il expire et le prochain message relit toute la conversation : c'est plus lent et ça compte davantage dans les limites 5 h et semaine.\n` +
+			? `Cache expiré : plus de ${ttl} min sans réponse de Claude, le prochain message relit toute la conversation.\n`
+			: `Dernière réponse de Claude il y a ${minutes} min ; le cache dure ${ttl} min.\n`) +
 		(cacheTtl === null
 			? `(Durée du cache non indiquée par les réponses : ${CACHE_TTL_DEFAULT} min supposées.)\n`
 			: '') +
-		"Une longue pause est un bon moment pour repartir sur une nouvelle session : « Reprendre en nouvelle session » la prépare sans relire l'ancienne."
+		MORE
 	chip(
 		'cache-chip',
 		svg(`${SVG}${ICONS.clock}</svg>`),
@@ -250,10 +265,13 @@ function renderCache(now = Date.now()) {
 		`Cache : ${minutes} min${expired ? ', expiré' : ''}`,
 		tip,
 	).classList.toggle('danger', expired)
-	$('cache-resume').hidden = !(expired || g.classList.contains('open'))
+	$('cache-resume').hidden = !expired
 }
 
-/** What the new session resumes : the last animation or plan card, else the session's title. */
+/**
+ * What the new session resumes : the last animation or plan card, else the
+ * session's title.
+ */
 function resumeWhat() {
 	const cards = $('messages').querySelectorAll('.result-card')
 	for (let i = cards.length - 1; i >= 0; i--) {
@@ -270,14 +288,12 @@ function resumeWhat() {
 
 // The cheap way back after a long pause : the old session is not asked
 // anything (its cache is gone, that would re-read it all). A new session, the
-// composer pre-filled, not sent, the caret on the empty line below.
+// composer pre-filled by drafts.js once the server shows it, not sent, the
+// caret on the empty line below.
 $('cache-resume').addEventListener('click', () => {
 	const text = `Reprends : ${resumeWhat()}\n`
+	document.dispatchEvent(new CustomEvent('anim:carry', { detail: { text, from: null } }))
 	$('new-session').click()
-	const prompt = $('prompt')
-	prompt.value = text
-	prompt.focus()
-	prompt.setSelectionRange(text.length, text.length)
 })
 
 // Minutes tick, and a window whose reset time passes is hidden.
@@ -287,30 +303,24 @@ setInterval(() => {
 	renderLimits(now)
 }, 30_000)
 
-// A click (or Enter / Space) pins a chip's explanation ; a second click,
-// Escape or a click elsewhere closes it.
-const CHIPS = ['context-gauge', 'limit-5h', 'limit-week', 'cache-chip']
-function pinTip(target) {
-	for (const id of CHIPS) {
-		const g = $(id)
-		const open = g === target && !g.classList.contains('open')
-		g.classList.toggle('open', open)
-		g.setAttribute('aria-expanded', String(open))
-	}
-	renderCache()
+// A click (or Enter / Space) on a chip opens the Aide at its section (help.js).
+const HELP_OF = { 'context-gauge': 'context', 'limit-5h': 'limits', 'limit-week': 'limits', 'cache-chip': 'cache' }
+/** Opens Aide › Contexte, limites, cache at chip `g`'s section. */
+function openHelp(g) {
+	document.dispatchEvent(new CustomEvent('anim:help', { detail: `usage#${HELP_OF[g.id]}` }))
 }
 document.addEventListener('click', (e) => {
-	if (e.target.closest?.('#cache-resume')) return
-	pinTip(e.target.closest?.('.usage-chip'))
+	const g = e.target.closest?.('.usage-chip')
+	if (g) openHelp(g)
 })
 document.addEventListener('keydown', (e) => {
-	if (e.key === 'Escape') pinTip(null)
-	else if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('usage-chip')) {
+	if ((e.key === 'Enter' || e.key === ' ') && e.target.classList?.contains('usage-chip')) {
 		e.preventDefault()
-		pinTip(e.target)
+		openHelp(e.target)
 	}
 })
 
+/** A turn runs : the warning's two actions wait. */
 function setBusy(value) {
 	busy = value
 	$('handoff').disabled = $('compact-now').disabled = busy

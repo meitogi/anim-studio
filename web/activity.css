@@ -39,7 +39,7 @@
 /* The bubbles hang from the action row, not from their chip : at any width
    they stay inside the row, so inside the window. */
 #composer .composer-actions { position: relative; }
-.usage-chip:hover::after, .usage-chip:focus-visible::after, .usage-chip.open::after {
+.usage-chip:hover::after, .usage-chip:focus-visible::after {
   content: attr(data-tip); position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 20;
   box-sizing: border-box; width: min(20rem, 100%); white-space: pre-line; padding: .5rem .65rem; border-radius: var(--radius-ctl);
   background: var(--panel); color: var(--fg); border: 1px solid var(--line); box-shadow: 0 4px 16px rgb(0 0 0 / .18);

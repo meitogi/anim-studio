@@ -38,6 +38,9 @@
 <script src="/settings.js" type="module"></script>
 <link rel="stylesheet" href="/help.css">
 <script src="/help.js" type="module"></script>
+<link rel="stylesheet" href="/gate.css">
+<script src="/drafts.js" type="module"></script>
+<script src="/gate.js" type="module"></script>
 <script src="/router.js" type="module"></script>
 </head>
 <body>
@@ -117,15 +120,16 @@
         <button id="compact-now" type="button">Résumer maintenant</button>
       </div>
       <form id="composer" class="composer">
+        <div id="gate" class="gate" role="group" aria-label="Avant de continuer" hidden></div>
         <textarea id="prompt" rows="2" placeholder="Décris l'animation que tu veux, ou demande une modification…"></textarea>
         <div class="composer-actions">
           <label class="button attach" title="Envoie des fichiers dans work/uploads et les cite dans le message">Joindre<input id="chat-pick" type="file" multiple hidden></label>
           <span class="muted small hint">ou glisse des fichiers ici</span>
           <span class="spacer"></span>
-          <span id="context-gauge" class="usage-chip" role="button" tabindex="0" aria-expanded="false" hidden></span>
-          <span id="limit-5h" class="usage-chip" role="button" tabindex="0" aria-expanded="false" hidden></span>
-          <span id="limit-week" class="usage-chip" role="button" tabindex="0" aria-expanded="false" hidden></span>
-          <span id="cache-chip" class="usage-chip" role="button" tabindex="0" aria-expanded="false" hidden></span>
+          <span id="context-gauge" class="usage-chip" role="button" tabindex="0" aria-haspopup="dialog" hidden></span>
+          <span id="limit-5h" class="usage-chip" role="button" tabindex="0" aria-haspopup="dialog" hidden></span>
+          <span id="limit-week" class="usage-chip" role="button" tabindex="0" aria-haspopup="dialog" hidden></span>
+          <span id="cache-chip" class="usage-chip" role="button" tabindex="0" aria-haspopup="dialog" hidden></span>
           <button id="cache-resume" type="button" hidden>Reprendre en nouvelle session</button>
           <button id="stop" type="button" class="danger" hidden>Stop</button>
           <button id="send" type="submit" class="primary">Envoyer</button>
@@ -369,6 +373,7 @@
     <button type="button" role="tab" data-tab="launch" aria-selected="true">Lancer / mettre à jour</button>
     <button type="button" role="tab" data-tab="libraries" aria-selected="false">Bibliothèques</button>
     <button type="button" role="tab" data-tab="links" aria-selected="false">Liens utiles</button>
+    <button type="button" role="tab" data-tab="usage" aria-selected="false">Contexte, limites, cache</button>
   </nav>
   <section id="help-launch" class="help-launch" role="tabpanel" data-tab="launch" aria-label="Lancer / mettre à jour"></section>
   <section role="tabpanel" data-tab="libraries" aria-label="Bibliothèques" hidden>
@@ -382,6 +387,7 @@
   <section role="tabpanel" data-tab="links" aria-label="Liens utiles" hidden>
     <ul id="help-links-list" class="help-links"></ul>
   </section>
+  <section id="help-usage" class="help-usage" role="tabpanel" data-tab="usage" aria-label="Contexte, limites, cache" hidden></section>
 </dialog>
 </body>
 </html>
