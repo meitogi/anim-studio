@@ -91,6 +91,8 @@ export async function startPreview({
 		configFile: false,
 		root: work,
 		cacheDir: '/tmp/anim-studio-vite',
+		// Inline, so Vite never looks for a postcss.config.* in /work : Claude writes there, and this process holds the token.
+		css: { postcss: {} },
 		appType: 'mpa',
 		logLevel: 'warn',
 		clearScreen: false,
