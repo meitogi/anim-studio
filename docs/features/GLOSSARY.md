@@ -57,8 +57,8 @@ interface is in French, so the screen words are kept as the page writes them.
 | Word | What it is | Where it shows | Feature |
 |---|---|---|---|
 | **guide** | `work/.claude/CLAUDE.md` : what the studio tells Claude about making an animation. | Fichiers (hidden files). | skills |
-| **skill** | A recipe Claude follows, one folder in `work/.claude/skills/` (`planifier-video`, for one). | Fichiers (hidden files). | skills |
-| **stamp** | The hash of each file the studio copied into `work/` (`work/.anim-studio/stamp.json`). At start, a file still equal to its stamp is updated ; an edited one is kept. | Nowhere on screen. | skills |
+| **skill** | A recipe Claude follows, one folder in `work/.claude/skills/` (`planifier-video`, for one). | The Skills tab ; also Fichiers (hidden files). | skills |
+| **stamp** | The hash of each file the studio copied into `work/` (`work/.anim-studio/stamp.json`). At start, a file still equal to its stamp is updated ; an edited one is kept, and a newer studio version is put beside it (`work/.anim-studio/new/`). | The Skills tab : « nouvelle version disponible ». | skills |
 | **`bootstrapWork`** | The server function that fills and updates `work/` at start. | In the code : `server/server.mjs`. | shared |
 | **toolkit** | The animation libraries installed in the image (GSAP, three.js, PixiJS…), ready without a download. | Aide › Bibliothèques. | shared |
 | **runtime** | The small file an animation imports (`/anim-runtime.js`) so the studio can play it, place it at a time and export it. Pages have their own. | Nowhere on screen. | preview, pages |
