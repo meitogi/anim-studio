@@ -57,8 +57,8 @@ ligne chacun, où on le voit, et la fonctionnalité qui le porte (la liste :
 | Mot | Ce que c'est | Où on le voit | Fonctionnalité |
 |---|---|---|---|
 | **guide** | `work/.claude/CLAUDE.md` : ce que le studio explique à Claude sur la façon de faire une animation. | Fichiers (fichiers cachés). | skills |
-| **skill** | Une recette que Claude suit, un dossier dans `work/.claude/skills/` (par exemple `planifier-video`). | Fichiers (fichiers cachés). | skills |
-| **stamp**, empreinte | L'empreinte de chaque fichier que le studio a copié dans `work/` (`work/.anim-studio/stamp.json`). Au démarrage, un fichier resté identique à son empreinte est mis à jour ; un fichier modifié est gardé. | Nulle part à l'écran. | skills |
+| **skill** | Une recette que Claude suit, un dossier dans `work/.claude/skills/` (par exemple `planifier-video`). | L'onglet Skills ; aussi Fichiers (fichiers cachés). | skills |
+| **stamp**, empreinte | L'empreinte de chaque fichier que le studio a copié dans `work/` (`work/.anim-studio/stamp.json`). Au démarrage, un fichier resté identique à son empreinte est mis à jour ; un fichier modifié est gardé, et une nouvelle version du studio est posée à côté (`work/.anim-studio/new/`). | L'onglet Skills : « nouvelle version disponible ». | skills |
 | **`bootstrapWork`** | La fonction du serveur qui remplit et met à jour `work/` au démarrage. | Dans le code : `server/server.mjs`. | shared |
 | **toolkit**, boîte à outils | Les bibliothèques d'animation installées dans l'image (GSAP, three.js, PixiJS…), prêtes sans téléchargement. | Aide › Bibliothèques. | shared |
 | **runtime** | Le petit fichier qu'une animation importe (`/anim-runtime.js`) pour que le studio puisse la jouer, la placer à un instant et l'exporter. Les pages ont le leur. | Nulle part à l'écran. | preview, pages |

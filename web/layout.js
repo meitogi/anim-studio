@@ -44,7 +44,14 @@ const store = {
 // ── side panel ───────────────────────────────────────────────────────────
 
 /** The kind of tab a menu entry (`data-open`) opens. */
-const KIND_OF = { gallery: 'gallery', files: 'files', videos: 'videos', terminal: 'terminal', pages: 'pages' }
+const KIND_OF = {
+	gallery: 'gallery',
+	files: 'files',
+	videos: 'videos',
+	terminal: 'terminal',
+	pages: 'pages',
+	skills: 'skills',
+}
 
 /** Shows the panel on its tabs as they are. */
 export function showPanel() {

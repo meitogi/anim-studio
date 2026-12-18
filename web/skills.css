@@ -1,0 +1,43 @@
+/* « Skills » tabs : the list of Claude's skills on the left, the shown one's file on the right. */
+[data-panel="skills"] { display: flex; flex-direction: column; min-height: 0; height: 100%; }
+[data-panel="skills"][hidden] { display: none; }
+.skills-split { display: flex; flex-wrap: wrap; flex: 1; min-height: 0; }
+.skills-split[hidden] { display: none; }
+.skills-side { flex: 0 0 13rem; display: flex; flex-direction: column; gap: .5rem; padding: .6rem; border-right: 1px solid var(--line); overflow-y: auto; }
+.skills-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .2rem; }
+.skill-item { display: grid; justify-items: start; gap: .15rem; width: 100%; min-height: 0; padding: .35rem .5rem; text-align: left; border-color: transparent; background: transparent; border-radius: var(--radius-ctl); }
+.skill-item[aria-current="true"] { background: var(--hover); border-color: var(--line); }
+.skill-title { font-weight: 600; overflow-wrap: anywhere; }
+.skill-chip { font-size: 11px; line-height: 1.3; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 0 .45rem; }
+.skill-chip.edited { color: var(--fg); border-color: var(--line-strong); }
+.skill-chip.added { color: var(--ok); border-color: var(--ok); }
+.skill-chip.update { color: var(--warn); border-color: var(--warn); }
+.skills-add { align-self: start; border: 0; background: transparent; color: var(--muted); padding: 0 .5rem; }
+.skills-add:hover { color: var(--fg); background: transparent; }
+.skills-new { display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
+.skills-new[hidden] { display: none; }
+.skills-new input { flex: 1 1 8rem; min-width: 0; }
+.skills-main { flex: 1 1 20rem; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: .5rem; padding: .6rem .75rem; }
+.skills-head { display: flex; align-items: baseline; gap: .6rem; min-width: 0; }
+.skills-head .spacer, .skills-diff-head .spacer { flex: 1; }
+.skills-description { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skills-files { display: flex; flex-wrap: wrap; gap: .3rem; }
+.skills-files[hidden] { display: none; }
+.skills-file { min-height: 0; padding: .1rem .5rem; font-size: var(--fs-small); border-color: transparent; background: transparent; }
+.skills-file[aria-current="true"] { border-color: var(--line); background: var(--hover); }
+.skills-dot { color: var(--warn); }
+.skills-notice { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .45rem .6rem; border: 1px solid var(--warn); border-radius: var(--radius-ctl); background: color-mix(in srgb, var(--warn) 10%, var(--panel)); font-size: var(--fs-ui); }
+.skills-notice[hidden] { display: none; }
+.skills-notice > span { flex: 1 1 16rem; }
+.skills-notice .row { display: flex; gap: .35rem; }
+.skills-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .4rem; }
+.skills-kept { margin: 0; }
+.skills-diff { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .4rem; }
+.skills-diff-head { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
+.skills-diff-lines { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: .5rem .6rem; border: 1px solid var(--line); border-radius: var(--radius-ctl); background: var(--panel); font: var(--fs-small)/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.skills-diff-lines .add { display: block; background: color-mix(in srgb, var(--ok) 16%, transparent); }
+.skills-diff-lines .del { display: block; background: color-mix(in srgb, var(--danger) 16%, transparent); }
+.skills-diff-lines .same, .skills-diff-lines .fold { display: block; }
+.skills-diff-lines span { white-space: pre-wrap; }
+@media (max-width: 640px) { .skills-side { flex-basis: 100%; border-right: 0; border-bottom: 1px solid var(--line); } }
+.skills-failed { margin: 0; color: var(--danger); }
