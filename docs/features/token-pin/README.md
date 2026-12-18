@@ -48,7 +48,8 @@ vault : the three events link them, and its tests (which run app.js without its 
 as they were.
 
 Stored data : [DATA.md](DATA.md). Tests : `node --test test/token-pin/*.test.mjs` — the vault on
-Node's WebCrypto (round trip, wrong code, erase at 5, the try spent first, the record holds no
-clear text) and the screens in jsdom against the real index.html (what reaches `/api/token`,
-the countdown, the erase, change, forget, no « token » on the unlock screen). The schema's
+Node's WebCrypto (round trip, wrong code, erase at 5, the try spent first, two checks at once,
+an altered record, the record holds no clear text) and the screens in jsdom against the real index.html (what reaches `/api/token`,
+the countdown, the erase, a double submit, change, forget, no « token » on the unlock screen).
+IndexedDB itself (`idbStore`) is exercised in a real browser only. The schema's
 source is [schema.excalidraw](schema.excalidraw).

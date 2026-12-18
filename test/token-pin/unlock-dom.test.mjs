@@ -33,6 +33,11 @@ function memoryStore() {
 		get: async () => record && structuredClone(record),
 		put: async (r) => void (record = structuredClone(r)),
 		del: async () => void (record = undefined),
+		spend: async () => {
+			if (!record) return undefined
+			record.triesLeft -= 1
+			return structuredClone(record)
+		},
 		peek: () => record,
 	}
 }
@@ -217,6 +222,19 @@ test('wrong code ×5 : the tries counted down on screen, then the access erased 
 	assert.deepEqual(p.posted, [], 'nothing reached the server')
 })
 
+test('Enter on top of the 6-digit auto-submit runs one check : one try spent ; the field is empty once closed', async () => {
+	const p = await page({ store: await sealed() })
+	const input = p.$('unlock-code').querySelector('input')
+	p.type(input, '000000')
+	p.$('unlock-form').requestSubmit()
+	await settle(150)
+	assert.equal(p.store.peek().triesLeft, 4)
+	assert.equal(p.$('unlock-error').textContent, 'Code faux. Encore 4 essais.')
+	p.type(input, '482')
+	p.$('unlock').close()
+	assert.equal(input.value, '')
+})
+
 test('a wrong code after a reload still counts : the count lives with the record', async () => {
 	const store = await sealed()
 	const p = await page({ store })
@@ -290,7 +308,7 @@ test('the unlock screen never says « token »', async () => {
 	assert.doesNotMatch(dialog.textContent, /token/i)
 })
 
-test('a page (page-bridge.js) has no way to the vault : no import, and /api/token stays refused to it', () => {
+test('page-bridge.js names nothing of the vault ; page-guard.mjs still refuses /api/token (its behaviour : test/page-guard.test.mjs)', () => {
 	const bridge = readFileSync(new URL('page-bridge.js', web), 'utf8')
 	assert.doesNotMatch(bridge, /vault|unlock|indexedDB/)
 	const guard = readFileSync(new URL('../server/page-guard.mjs', web), 'utf8')

@@ -15,6 +15,11 @@ function memoryStore() {
 		get: async () => record && structuredClone(record),
 		put: async (r) => void (record = structuredClone(r)),
 		del: async () => void (record = undefined),
+		spend: async () => {
+			if (!record) return undefined
+			record.triesLeft -= 1
+			return structuredClone(record)
+		},
 		peek: () => record,
 	}
 }
@@ -82,13 +87,28 @@ test('the try is spent before the derivation : a check that never finishes still
 	assert.equal(store.peek().triesLeft, 4)
 })
 
-test('a passphrase vault : the phrase opens it, the same words with another spacing do not', async () => {
+test('a passphrase vault : the phrase opens it, typed with other spaces or composed accents too ; another phrase does not', async () => {
 	const { v } = vault()
-	const phrase = 'cheval correct pile agrafe'
+	const phrase = 'cheval correct pile agrafe été'
 	await v.seal(TOKEN, phrase, 'phrase')
 	assert.deepEqual(await v.info(), { kind: 'phrase', triesLeft: 5 })
-	assert.deepEqual(await v.unseal('cheval  correct pile agrafe'), { ok: false, triesLeft: 4 })
-	assert.deepEqual(await v.unseal(phrase), { ok: true, token: TOKEN })
+	assert.deepEqual(await v.unseal('cheval correct pile agrafe ete'), { ok: false, triesLeft: 4 })
+	assert.deepEqual(await v.unseal('  cheval  correct pile agrafe e\u0301te\u0301 '), { ok: true, token: TOKEN })
+})
+
+test('two checks at once spend two tries : the counter is read and lowered in one step', async () => {
+	const { store, v } = vault()
+	await v.seal(TOKEN, '482913', 'pin')
+	const both = await Promise.all([v.unseal('000000'), v.unseal('000001')])
+	assert.deepEqual(both.map((r) => r.triesLeft).sort(), [3, 4])
+	assert.equal(store.peek().triesLeft, 3)
+})
+
+test('a record whose kind was changed does not open, even with the right code', async () => {
+	const { store, v } = vault()
+	await v.seal(TOKEN, '482913', 'pin')
+	await store.put({ ...store.peek(), kind: 'phrase' })
+	assert.deepEqual(await v.unseal('482913'), { ok: false, triesLeft: 4 })
 })
 
 test('codes and phrases too weak are refused before anything is stored', async () => {
@@ -96,6 +116,8 @@ test('codes and phrases too weak are refused before anything is stored', async (
 	assert.equal(secretProblem('12345a', 'pin'), 'Le code fait 6 chiffres.')
 	assert.equal(secretProblem('482913', 'pin'), '')
 	assert.equal(secretProblem('trois mots seulement', 'phrase'), 'Au moins 4 mots, séparés par des espaces.')
+	assert.match(secretProblem('a b c d', 'phrase'), /Au moins 16 lettres/)
+	assert.equal(secretProblem('cheval correct pile agrafe', 'phrase'), '')
 	const { store, v } = vault()
 	await assert.rejects(v.seal(TOKEN, '123', 'pin'), /6 chiffres/)
 	assert.equal(store.peek(), undefined)

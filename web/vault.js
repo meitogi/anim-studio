@@ -11,14 +11,18 @@
 
 export const ITERATIONS = 600_000
 export const TRIES = 5
-const AAD = new TextEncoder().encode('anim-studio vault v1')
+/**
+ * The data bound to the ciphertext : a record whose kind or iteration count
+ * was changed does not open.
+ */
+const aad = (kind, iterations) => new TextEncoder().encode(`anim-studio vault v1|${kind}|${iterations}`)
 const DB = 'anim-studio'
 const STORE = 'vault'
 const KEY = 'access'
 
 /**
- * The IndexedDB store : get / put / del of one record. Tests pass a memory
- * one with the same three methods.
+ * The IndexedDB store : get / put / del / spend of one record. Tests pass a
+ * memory one with the same four methods.
  */
 export function idbStore(idb = globalThis.indexedDB) {
 	/** The database, created on first use. */
@@ -38,6 +42,7 @@ export function idbStore(idb = globalThis.indexedDB) {
 				const req = fn(tx.objectStore(STORE))
 				tx.oncomplete = () => resolve(req.result)
 				tx.onerror = () => reject(tx.error)
+				tx.onabort = () => reject(tx.error || new Error('transaction aborted'))
 			})
 		} finally {
 			db.close()
@@ -47,12 +52,31 @@ export function idbStore(idb = globalThis.indexedDB) {
 		get: () => run('readonly', (s) => s.get(KEY)),
 		put: (record) => run('readwrite', (s) => s.put(record, KEY)),
 		del: () => run('readwrite', (s) => s.delete(KEY)),
+		/**
+		 * One try spent in a single transaction : the record as it is after the
+		 * decrement (undefined when none), so two checks at once spend two tries.
+		 */
+		spend: () =>
+			run('readwrite', (s) => {
+				const out = { result: undefined }
+				const req = s.get(KEY)
+				req.onsuccess = () => {
+					if (!req.result) return
+					out.result = { ...req.result, triesLeft: req.result.triesLeft - 1 }
+					s.put(out.result, KEY)
+				}
+				return out
+			}),
 	}
 }
 
+/** A typed secret as keyed : NFKC, trimmed, single spaces between words. */
+export const normalize = (secret) => secret.normalize('NFKC').trim().split(/\s+/).join(' ')
+
 /** The AES-GCM key from `secret` and `salt` : derived, never extractable. */
 async function keyFrom(secret, salt, iterations, subtle) {
-	const base = await subtle.importKey('raw', new TextEncoder().encode(secret), 'PBKDF2', false, ['deriveKey'])
+	const raw = new TextEncoder().encode(normalize(secret))
+	const base = await subtle.importKey('raw', raw, 'PBKDF2', false, ['deriveKey'])
 	return subtle.deriveKey(
 		{ name: 'PBKDF2', hash: 'SHA-256', salt, iterations },
 		base,
@@ -67,8 +91,10 @@ async function keyFrom(secret, salt, iterations, subtle) {
  * the reason (French, shown as is).
  */
 export function secretProblem(secret, kind) {
-	if (kind === 'pin') return /^\d{6}$/.test(secret) ? '' : 'Le code fait 6 chiffres.'
-	return secret.trim().split(/\s+/).length >= 4 ? '' : 'Au moins 4 mots, séparés par des espaces.'
+	const s = normalize(secret)
+	if (kind === 'pin') return /^\d{6}$/.test(s) ? '' : 'Le code fait 6 chiffres.'
+	if (s.split(' ').length < 4) return 'Au moins 4 mots, séparés par des espaces.'
+	return s.length >= 16 ? '' : 'Au moins 16 lettres en tout : des mots au hasard, pas « a b c d ».'
 }
 
 /**
@@ -93,7 +119,7 @@ export function createVault({ store = idbStore(), subtle = globalThis.crypto.sub
 			const iv = random(12)
 			const key = await keyFrom(secret, salt, iterations, subtle)
 			const data = await subtle.encrypt(
-				{ name: 'AES-GCM', iv, additionalData: AAD },
+				{ name: 'AES-GCM', iv, additionalData: aad(kind, iterations) },
 				key,
 				new TextEncoder().encode(token),
 			)
@@ -101,19 +127,19 @@ export function createVault({ store = idbStore(), subtle = globalThis.crypto.sub
 		},
 		/** { ok: true, token }, { ok: false, triesLeft } or { ok: false, absent: true }. */
 		async unseal(secret) {
-			const r = await store.get()
+			const r = await store.spend()
 			if (!r) return { ok: false, absent: true }
-			const triesLeft = r.triesLeft - 1
-			await store.put({ ...r, triesLeft })
+			let plain
 			try {
 				const key = await keyFrom(secret, r.salt, r.iterations, subtle)
-				const plain = await subtle.decrypt({ name: 'AES-GCM', iv: r.iv, additionalData: AAD }, key, r.data)
-				await store.put({ ...r, triesLeft: TRIES })
-				return { ok: true, token: new TextDecoder().decode(plain) }
+				const additionalData = aad(r.kind, r.iterations)
+				plain = await subtle.decrypt({ name: 'AES-GCM', iv: r.iv, additionalData }, key, r.data)
 			} catch {
-				if (triesLeft <= 0) await store.del()
-				return { ok: false, triesLeft: Math.max(0, triesLeft) }
+				if (r.triesLeft <= 0) await store.del()
+				return { ok: false, triesLeft: Math.max(0, r.triesLeft) }
 			}
+			await store.put({ ...r, triesLeft: TRIES })
+			return { ok: true, token: new TextDecoder().decode(plain) }
 		},
 		/** Erases the record. */
 		forget: () => store.del(),

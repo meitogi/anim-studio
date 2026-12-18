@@ -94,6 +94,8 @@ function newSecret(host) {
 			'link small',
 		)
 		swap.dataset.role = 'swap'
+		swap.title =
+			'Un code à 6 chiffres arrête quelqu’un devant l’écran, pas quelqu’un qui copie les données de ce navigateur. Une phrase de passe de mots au hasard, si.'
 		swap.addEventListener('click', () => {
 			kind = kind === 'pin' ? 'phrase' : 'pin'
 			draw()
@@ -186,20 +188,31 @@ function closeUnlock() {
 let busy = false
 $('unlock-form').addEventListener('submit', async (e) => {
 	e.preventDefault()
+	// Set before any await : the auto-submit at 6 digits and Enter never run two checks.
 	if (busy) return
+	busy = true
+	const submit = $('unlock-form').querySelector('[type="submit"]')
+	try {
+		await check(submit)
+	} catch {
+		say($('unlock-error'), 'Le navigateur n’a pas pu lire ton accès gardé. Réessaie, ou recolle-le.')
+	} finally {
+		busy = false
+		submit.disabled = false
+		submit.textContent = 'Déverrouiller'
+	}
+})
+
+/** One unlock attempt from the dialog's field. */
+async function check(submit) {
 	const info = await vault.info()
 	if (!info) return (closeUnlock(), askToken(ERASED))
 	const secret = field.value()
 	const problem = secretProblem(secret, info.kind)
 	if (problem) return say($('unlock-error'), problem)
-	busy = true
-	const submit = $('unlock-form').querySelector('[type="submit"]')
 	submit.disabled = true
 	submit.textContent = 'Vérification…'
 	const r = await vault.unseal(secret)
-	busy = false
-	submit.disabled = false
-	submit.textContent = 'Déverrouiller'
 	if (!r.ok && !r.triesLeft) return (closeUnlock(), askToken(ERASED))
 	if (!r.ok) {
 		field.clear()
@@ -207,13 +220,16 @@ $('unlock-form').addEventListener('submit', async (e) => {
 		return say($('unlock-error'), wrongText(info.kind, r.triesLeft))
 	}
 	const status = await post(r.token)
+	if (!status) return say($('unlock-error'), 'Le studio ne répond pas. Réessaie dans un instant.')
 	closeUnlock()
-	if (status && (status.state === 'refused' || status.state === 'expired')) {
+	if (status.state === 'refused' || status.state === 'expired') {
 		await vault.forget()
 		askToken('Claude n’accepte plus ton accès gardé : il a été effacé. Recolle-en un nouveau.')
 	}
 	renderKeep()
-})
+}
+// The typed code never stays in the page once the dialog is closed.
+dialog.addEventListener('close', () => field?.clear())
 $('unlock-forgot').addEventListener('click', () => {
 	closeUnlock()
 	askToken()
@@ -335,6 +351,8 @@ function changeSecret(info) {
 		} catch (err) {
 			return say(error, err.message)
 		}
+		const wrong = secretProblem(current.value(), info.kind)
+		if (wrong) return say(error, wrong)
 		save.disabled = true
 		const r = await vault.unseal(current.value())
 		save.disabled = false
