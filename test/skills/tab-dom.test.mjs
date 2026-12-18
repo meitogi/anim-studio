@@ -163,3 +163,19 @@ test('skills tab : Ignorer calls ignore ; picking a skill opens its file and the
 	assert.equal(w.document.querySelector('.skills-head button').hidden, true, 'untouched : no « Version d’origine »')
 	assert.equal(w.document.querySelector('.skills-files').hidden, true, 'one file : no switch')
 })
+
+test('skills tab : an action the server refuses says so above the file', async () => {
+	const { w, show } = studio()
+	show()
+	await settle()
+	await settle()
+	const real = w.fetch
+	w.fetch = async (url, init) =>
+		url.startsWith('/api/skills/ignore')
+			? { ok: false, status: 404, json: async () => ({ error: 'no-version', message: '' }) }
+			: real(url, init)
+	w.document.querySelectorAll('.skills-notice button')[2].click()
+	await settle()
+	await settle()
+	assert.equal(w.document.querySelector('.skills-failed').textContent, 'Pas fait : no-version.')
+})

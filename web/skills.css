@@ -40,3 +40,4 @@
 .skills-diff-lines .same, .skills-diff-lines .fold { display: block; }
 .skills-diff-lines span { white-space: pre-wrap; }
 @media (max-width: 640px) { .skills-side { flex-basis: 100%; border-right: 0; border-bottom: 1px solid var(--line); } }
+.skills-failed { margin: 0; color: var(--danger); }

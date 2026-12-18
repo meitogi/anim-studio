@@ -125,6 +125,14 @@ test('bootstrap : a version dismissed (stamp « ignored ») is not offered again
 		f.boot()
 		assert.equal(read(f.work, `.anim-studio/new/${MOTION}`), 'motion v3', 'a newer one is offered')
 
+		// The template goes back to what anim-studio wrote : the waiting one goes.
+		write(f.template, MOTION, 'motion v1')
+		f.boot()
+		assert.equal(existsSync(join(f.work, `.anim-studio/new/${MOTION}`)), false, 'template back : nothing waits')
+		write(f.template, MOTION, 'motion v3')
+		f.boot()
+		assert.equal(read(f.work, `.anim-studio/new/${MOTION}`), 'motion v3')
+
 		// The person makes theirs the template's : nothing waits any more.
 		write(f.work, MOTION, 'motion v3')
 		f.boot()

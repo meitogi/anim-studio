@@ -233,7 +233,7 @@ async function compare(which) {
 	const path = fileRel(shown.skill, shown.file)
 	const res = await fetch(`/api/skills/compare?path=${encodeURIComponent(path)}&with=${which}`).catch(() => null)
 	const body = await res?.json().catch(() => null)
-	if (!res?.ok || !body) return
+	if (!res?.ok || !body) return failed(body)
 	const box = el('div', 'skills-diff')
 	const head = el('div', 'skills-diff-head')
 	const label = which === 'new' ? 'la nouvelle version' : 'la version d’origine'
@@ -260,7 +260,7 @@ async function compare(which) {
 	box.append(head, pre)
 	built.body.replaceChildren(box)
 	take.addEventListener('click', () => takeVersion(which))
-	close.addEventListener('click', () => built.body.replaceChildren(editor.node))
+	close.addEventListener('click', () => (editor ? built.body.replaceChildren(editor.node) : showEditor()))
 }
 
 /**
@@ -273,7 +273,7 @@ async function takeVersion(which) {
 		() => null,
 	)
 	const body = await res?.json().catch(() => ({}))
-	if (!res?.ok) return
+	if (!res?.ok) return failed(body)
 	editor = null
 	await refresh()
 	showEditor()
@@ -283,11 +283,20 @@ async function takeVersion(which) {
 	}
 }
 
+/** Says, above the file, that the last action did not go through (the server's words when it gave some). */
+function failed(body) {
+	const line = el('p', 'skills-failed small', `Pas fait : ${body?.message || body?.error || 'erreur réseau'}.`)
+	line.setAttribute('role', 'alert')
+	built.body.querySelector('.skills-failed')?.remove()
+	built.body.prepend(line)
+}
+
 /** Keeps the person's version and dismisses the waiting one. */
 async function ignore() {
 	const path = fileRel(shown.skill, shown.file)
 	const res = await fetch(`/api/skills/ignore?path=${encodeURIComponent(path)}`, { method: 'POST' }).catch(() => null)
 	if (res?.ok) await refresh()
+	else failed(await res?.json().catch(() => null))
 }
 
 /** The list afresh from GET /api/skills ; the tab's skill (else the first) shown. */
@@ -296,6 +305,8 @@ export async function refresh() {
 		const res = await fetch('/api/skills')
 		if (res.ok) skills = (await res.json()).skills
 	} catch {}
+	// Unsaved text stays on screen, even when its skill left the list (Claude removed it).
+	if (editor?.dirty()) return render()
 	if (!skillOf(shown.skill)) shown = { skill: skills[0]?.name || null, file: 'SKILL.md' }
 	if (!fileOf(skillOf(shown.skill), shown.file)) shown.file = 'SKILL.md'
 	render()

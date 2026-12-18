@@ -102,12 +102,14 @@ function copyTracked(src, dest, rel, stamp, aside) {
 		}
 		if (stamp[rel] !== haveHash) {
 			if (wantHash !== stamp[rel]) aside.offer(rel, want, wantHash)
+			else aside.drop(rel)
 			return false
 		}
 	}
 	mkdirSync(dirname(dest), { recursive: true })
 	writeFileSync(dest, want)
 	stamp[rel] = wantHash
+	aside.drop(rel)
 	return true
 }
 

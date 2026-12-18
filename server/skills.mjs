@@ -356,12 +356,15 @@ async function jsonBody(req) {
  * `template` : the image's template/ (the versions an update brings).
  */
 export function createSkills({ work = process.env.WORK_DIR || '/work', template, log = console.error }) {
+	// take and ignore rewrite stamp.json : one at a time, or one would lose the other's change.
+	let stampQueue = Promise.resolve()
+	const queued = (fn) => (stampQueue = stampQueue.then(fn, fn))
 	const routes = {
 		'GET /api/skills': () => listSkills(work, template).then((skills) => ({ skills })),
 		'POST /api/skills': async (req) => create(work, (await jsonBody(req)).name),
 		'GET /api/skills/compare': (req, q) => compare(work, template, q.get('path'), q.get('with')),
-		'POST /api/skills/take': (req, q) => take(work, template, q.get('path'), q.get('from')),
-		'POST /api/skills/ignore': (req, q) => ignore(work, q.get('path')),
+		'POST /api/skills/take': (req, q) => queued(() => take(work, template, q.get('path'), q.get('from'))),
+		'POST /api/skills/ignore': (req, q) => queued(() => ignore(work, q.get('path'))),
 	}
 	return (req, res, path) => {
 		const route = routes[`${req.method} ${path}`]
