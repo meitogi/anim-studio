@@ -589,7 +589,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		port: PREVIEW_PORT,
 		toolkit: TOOLKIT,
 		onPackUse: packs.used,
-		hide: [process.env.CLAUDE_CONFIG_DIR, process.env.CLAUDE_LEGACY_DIR || '/home/node/.claude-legacy'].filter(Boolean),
+		hide: [
+			process.env.CLAUDE_CONFIG_DIR || '/home/node/.claude',
+			process.env.CLAUDE_LEGACY_DIR || '/home/node/.claude-legacy',
+		],
 	})
 	process.on('SIGTERM', () => {
 		preview.stop()

@@ -24,7 +24,8 @@ qu'un code ».
   enough, pulled in by an `@import "x.scss"` in a plain `.css`. Up to 0.1.4 that code ran
   inside the studio server, the process that holds the token. Vite now runs in **its own
   process**, under bubblewrap like Claude's commands : it can name no other process of the
-  container, it is given no token, and nothing is ever sent to it. Measured below
+  container, it is given no token, nothing is ever sent to it, and of `/work` it writes only
+  `pages/`. Measured below
   ([the preview's process](#the-previews-process--what-it-reaches-measured)).
 - **Claude's pages** (`:26301`, the Pages tab) — **no**. Another origin, so another IndexedDB.
   The page bridge offers no function near the vault, and the server refuses `/api/token` to a
@@ -115,33 +116,40 @@ docker compose -p anim-studio-tokenpin logs --no-color | grep -cE 'sk-ant-[A-Za-
 
 `server/preview.mjs` starts `server/preview-child.mjs` (Vite over `/work`) with
 `bwrap --unshare-user --unshare-pid --disable-userns --die-with-parent --new-session`, the file
-tree read-only, a fresh `/proc` and `/dev`, a `/tmp` of its own (512 MB), Claude's home shown
-empty, and `/work` writable. The server restarts it when it dies (1 s, doubling to 30 s, each
-death logged) and stops it on SIGTERM. If bubblewrap does not start, there is **no preview** :
-never an unsandboxed one.
+tree read-only, a fresh `/proc` and `/dev`, a `/tmp` of its own (512 MB) and a `/dev/shm` of its
+own (64 MB, else `--dev` leaves it at half the machine's memory), Claude's home shown
+empty, and one writable folder, `/work/pages` (the pages' file API writes there), bound from
+a descriptor opened without following a link. The rest of `/work` is read-only to it : `claude`
+reads its settings from `/work/.claude` and `/work/.mcp.json`, so what the preview runs must
+not write what `claude` then runs. The server restarts the process when it dies (1 s, doubling
+to 30 s, each death logged ; one that answered starts over at 1 s) and it dies with the
+server. If bubblewrap does not start, there is **no preview** : never an unsandboxed one.
 
 A second process alone would be no boundary. Measured in the `app` service's conditions (uid
 1000, no capability, `no-new-privileges`, the repo's `seccomp.json`, read-only root ; Docker
 Desktop's kernel 7.0.14-linuxkit, which has no Yama `ptrace_scope`) : a plain child of the
 server reads the server's memory through `/proc/<pid>/mem` and the token in
 `/proc/<claude pid>/environ`. Under the arguments above, the same probe sees two processes (its
-bwrap and itself), finds the marker in none, cannot unmount `/proc` nor create a user namespace.
+bwrap and itself), finds the marker in none, cannot unmount `/proc` nor create a user
+namespace, and is refused a write in `/work`, `/work/.claude`, the pack store, Claude's home
+and the app's code.
 
 | | The preview's process |
 |---|---|
 | Its env | `PATH`, `LANG`, `LC_ALL`, `TZ`, `NODE_ENV` — nothing else, no token |
-| What the server sends it | its options as one argument (folders, port) ; nothing afterwards |
+| What the server sends it | its options as one argument (folders, port) ; nothing afterwards : the server closes its writing side of the pipe |
 | What it sends back | one pipe, two kinds of line : `listening <port>`, `use <pack>` ; anything else is dropped, and only an installed pack is stamped |
 | Other processes (`/proc`, signals, memory) | none : its own PID namespace |
-| Files it writes | `/work` (as Claude does) and its own `/tmp` ; the pack store, Claude's home and the app's code are read-only or hidden |
-| Network | the container's, as Claude's commands : the profile refuses network namespaces ([SECCOMP.md](../../SECCOMP.md)). It can reach the studio's `/api` on loopback with an `Origin` it writes itself ; no route answers with the token, which only ever leaves the server in the env of a `claude` it starts |
+| Files it writes | `/work/pages`, and its own `/tmp` (512 MB) and `/dev/shm` (64 MB), both in memory and capped ; the rest of `/work`, the pack store and the app's code are read-only, Claude's home is shown empty |
+| What it prints | its own output, logged line by line and marked `preview: says:` — it never reaches the server's stdout raw, where it would read as a line of the launcher's own |
+| Network | the container's : the profile refuses network namespaces ([SECCOMP.md](../../SECCOMP.md)). It can call the studio's `/api`, the chat socket and the Terminal on loopback with an `Origin` it writes itself, as Vite could inside the server ; no route answers with the token, which only leaves the server in the env of a `claude` it starts |
 
 With the real server and a fake token set through `POST /api/token`, a trap `sass` package in
 `/work/node_modules` ran in the preview's process (pid 2 of its own namespace, server pid 15) :
 token in its env, its arguments and every `/proc/*/environ` and `cmdline` it can read **`0`** ;
 in `/proc/<preview>/environ` read from outside **`0`**. `test/preview/process.test.mjs` asserts
-the same ; its bubblewrap half is skipped where bubblewrap is not installed (the dev container)
-and runs in the app image :
+the same ; its two bubblewrap cases are skipped where bubblewrap is not installed (the dev
+container) and run in the app image :
 
 ```
 docker run --rm --init --cap-drop ALL --read-only --security-opt no-new-privileges:true \
@@ -150,9 +158,11 @@ docker run --rm --init --cap-drop ALL --read-only --security-opt no-new-privileg
   --entrypoint node anim-studio-app:latest --test test/preview/process.test.mjs
 ```
 
-Not covered : a kernel flaw that crosses a PID namespace ; the studio's `/api` called from
-inside the container with a forged `Origin` (it gives no token, but it is the page's API) ; the
-preview's process filling `/work` or the container's memory.
+Not covered : a kernel flaw that crosses a PID namespace ; the studio's `/api` and chat called
+from inside the container with a forged `Origin` (no route gives the token, but it is the
+page's API : it can send a message to Claude or replace the token) ; the preview's process
+filling the container's memory or its log ; what `claude` itself runs from files Claude can
+write in `/work`.
 
 In the browser (Chrome 124, real build, fake tokens) : the stored record holds an `ArrayBuffer`
 of 94 bytes, salt 16, IV 12, 600 000 iterations, and no `sk-ant` in clear ; after a restart the

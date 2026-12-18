@@ -25,8 +25,8 @@ qu'un code ».
   `work/node_modules` suffit, appelé par un `@import "x.scss"` dans un simple `.css`. Jusqu'à
   la 0.1.4, ce code tournait dans le serveur du studio, le processus qui garde le token. Vite
   tourne maintenant dans **son propre processus**, sous bubblewrap comme les commandes de
-  Claude : il ne peut nommer aucun autre processus du conteneur, il ne reçoit pas de token, et
-  rien ne lui est jamais envoyé. Mesuré (voir Technique).
+  Claude : il ne peut nommer aucun autre processus du conteneur, il ne reçoit pas de token,
+  rien ne lui est jamais envoyé, et de `/work` il n'écrit que `pages/`. Mesuré (voir Technique).
 - **Les pages de Claude** (`:26301`, onglet Pages) — **non**. Une autre origine, donc un autre
   IndexedDB. Le pont des pages n'offre rien qui touche au coffre, et le serveur refuse
   `/api/token` à une page (testé). Une page pourrait dessiner une fausse fenêtre de
@@ -91,13 +91,17 @@ Les mesures refaites après le changement, avec leurs commandes :
 
 **Le processus de l'aperçu.** `server/preview.mjs` lance Vite dans son propre processus, sous
 bubblewrap : ses propres espaces de noms utilisateur et PID, un `/proc` neuf, tout en lecture
-seule sauf `/work`, un `/tmp` à lui, le dossier de Claude vide. Son environnement : `PATH`,
+seule sauf `/work/pages` (où écrivent les pages), un `/tmp` (512 Mo) et un `/dev/shm` (64 Mo) à
+lui, tous deux en mémoire et plafonnés, le dossier de Claude vide.
+Le reste de `/work` lui est en lecture seule : `claude` lit ses réglages dans `/work/.claude`. Son environnement : `PATH`,
 `LANG`, `LC_ALL`, `TZ`, `NODE_ENV`, rien d'autre. Le serveur ne lui envoie rien ; il répond par
-un tuyau où seules deux lignes sont lues (`listening <port>`, `use <pack>`). Si bubblewrap ne
+un tuyau où seules deux lignes sont lues (`listening <port>`, `use <pack>`). Ce qu'il affiche
+est journalisé ligne par ligne, marqué `preview: says:` : il n'écrit jamais directement dans le
+journal du conteneur, où sa ligne passerait pour une ligne du studio. Si bubblewrap ne
 démarre pas, il n'y a pas d'aperçu, jamais un aperçu sans bac à sable. Mesuré dans les
 conditions du service `app` : sans bac à sable, un simple processus enfant lit la mémoire du
 serveur et le token dans l'environnement de `claude` ; avec, il ne voit que deux processus (son
-bwrap et lui) et ne trouve le token nulle part (`0`). Il garde le réseau du conteneur, comme les
-commandes de Claude : il peut appeler l'`/api` du studio, dont aucune route ne renvoie le token.
+bwrap et lui) et ne trouve le token nulle part (`0`). Il garde le réseau du conteneur : il peut
+appeler l'`/api` et le chat du studio, dont aucune route ne renvoie le token.
 Le tableau, les commandes et ce qui n'est pas couvert :
 [SECURITY.md § The preview's process](SECURITY.md#the-previews-process--what-it-reaches-measured).

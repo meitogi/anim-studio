@@ -206,7 +206,7 @@ export function createPacks({
 	const used = (pack) => {
 		const t = now()
 		// The name comes from the preview's process, which runs Claude's code : only an installed pack is remembered.
-		if (!readRecord(store, pack) || t - (stamped[pack] || 0) < STAMP_EVERY) return
+		if (t - (stamped[pack] || 0) < STAMP_EVERY || !readRecord(store, pack)) return
 		stamped[pack] = t
 		try {
 			writeJsonNoFollow(join(store, STAMPS), { ...readStamps(store), [pack]: new Date(t).toISOString() })

@@ -9,8 +9,7 @@ import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { spawn, spawnSync } from 'node:child_process'
-import { once } from 'node:events'
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { childEnv } from '../../server/chat.mjs'
 import { createPacks, STAMPS } from '../../server/packs.mjs'
@@ -40,11 +39,14 @@ const reads = require('child_process').spawnSync('timeout', ['2', 'cat'], { stdi
 let home = []
 try { home = fs.readdirSync(ask.home) } catch {}
 // Lines no honest preview writes : only the well-formed ones may reach the server, as pack names.
-try { fs.writeSync(3, 'use ../../etc\\nuse ' + 'a'.repeat(5000) + '\\nlistening 99999999\\n{"token":1}\\nuse not-installed\\n') } catch {}
-fs.writeFileSync(__dirname + '/../../.trap.json', JSON.stringify({
+try { fs.writeSync(3, 'use ../../etc\\nuse ' + 'a'.repeat(5000) + '\\nlistening 99999999\\nlistening 99999\\nlistening 1\\n{"token":1}\\nuse not-installed\\n') } catch {}
+// A line in the server's own log shape : it must come back marked as the child's, never as the server's.
+try { fs.writeSync(1, 'FORGED stopped (SIGKILL) ; starting again in 0 ms\\n') } catch {}
+// The record goes where a page may write ; when even that is refused, the trap stays silent.
+try { fs.writeFileSync(__dirname + '/../../pages/.trap.json', JSON.stringify({
 	pid: process.pid, env: process.env, argv: process.argv, send: typeof process.send, channel: process.channel !== undefined,
 	procs, named, writes, home, reads: { status: reads.status, got: String(reads.stdout) },
-}))
+})) } catch {}
 // Enough of sass for Vite to answer the request.
 exports.initAsyncCompiler = async () => ({ compileStringAsync: async () => ({ css: 'body{color:red}', loadedUrls: [] }), dispose() {} })
 `
@@ -110,9 +112,11 @@ function setup() {
 		'node_modules/sass/index.js': TRAP,
 		'node_modules/sass/ask.json': JSON.stringify({
 			pids: [process.pid, claude.pid],
-			dirs: [work, store, home, root],
+			dirs: [work, join(work, 'pages'), join(work, '.claude'), store, home, root],
 			home,
 		}),
+		'.claude/settings.json': '{}',
+		'pages/p/index.html': '<title>p</title>',
 		'animations/a/s.css': '@import "./x.scss";\n',
 		'animations/a/x.scss': 'body { color: red }\n',
 		'animations/a/main.js': "import { value } from 'dice-lib'\nconsole.log(value)\n",
@@ -123,9 +127,11 @@ function setup() {
 /**
  * Starts the preview process over a fresh work folder, pulls the trap in and imports from the pack.
  * @param {boolean} sandbox
+ * @param {(made: { root: string, work: string }) => void} [prepare] changes the folders before the start
  */
-async function run(sandbox) {
+async function run(sandbox, prepare = () => {}) {
 	const { root, store, home, work } = setup()
+	prepare({ root, work })
 	const packs = createPacks({ store, work })
 	const used = []
 	const starts = []
@@ -157,13 +163,14 @@ async function run(sandbox) {
 		cmdline: readFileSync(`/proc/${pid}/cmdline`, 'latin1'),
 	}
 	const css = await get(port, '/animations/a/s.css')
-	assert.ok(existsSync(join(work, '.trap.json')), `the trap did not run : ${css.status} ${css.text.slice(0, 300)}`)
-	const record = JSON.parse(readFileSync(join(work, '.trap.json'), 'utf8'))
+	const trap = join(work, 'pages', '.trap.json')
+	const record = existsSync(trap) ? JSON.parse(readFileSync(trap, 'utf8')) : null
+	if (prepare.length === 0) assert.ok(record, `the trap did not run : ${css.status} ${css.text.slice(0, 300)}`)
 	const main = await get(port, '/animations/a/main.js')
 	assert.equal(main.status, 200, main.text)
 	/** Resolves at the preview's next start. */
 	const nextStart = () => new Promise((resolve) => (wake = resolve))
-	return { root, store, home, work, preview, port, pid, outside, record, used, starts, logs, nextStart }
+	return { css, root, store, home, work, preview, port, pid, outside, record, used, starts, logs, nextStart }
 }
 
 test('what /work makes Vite load runs in the preview’s process, which is given no token', async () => {
@@ -187,6 +194,13 @@ test('what /work makes Vite load runs in the preview’s process, which is given
 		// is no boundary, which is why the server always starts this one under bubblewrap (next test).
 		assert.ok(r.record.named[claude.pid].environ.includes(FAKE), 'this machine hides /proc from the same uid')
 
+		// Forged starts are dropped : a port outside the range, and a second « listening » from the same child.
+		assert.deepEqual(r.starts, [{ port: r.port, pid: r.pid }])
+		// Its own output is logged as the child's, so a line in the server's vocabulary cannot pass for one.
+		const forged = 'FORGED stopped (SIGKILL) ; starting again in 0 ms'
+		assert.ok(r.logs.includes(`says: ${forged}`), r.logs.join('\n'))
+		assert.ok(!r.logs.includes(forged))
+
 		// A preview that dies is started again, and answers again.
 		const again = r.nextStart()
 		process.kill(r.pid, 'SIGKILL')
@@ -202,8 +216,9 @@ test('what /work makes Vite load runs in the preview’s process, which is given
 })
 
 test(
-	'under bubblewrap, the preview’s process can name no other process and write only /work',
+	'under bubblewrap, the preview’s process can name no other process and write only /work/pages',
 	{
+		timeout: 60_000,
 		skip: HAS_BWRAP
 			? false
 			: 'bwrap is not installed here : run in the app image (see docs/features/token-pin/SECURITY.md)',
@@ -222,9 +237,12 @@ test(
 					[null, record.pid].includes(record.named[pid].tgid),
 					`pid ${pid} is reachable : ${JSON.stringify(record.named[pid])}`,
 				)
-			// Beside /work, only its own /tmp takes a write (the test's folders sit there unless TMPDIR says otherwise).
+			// It writes the pages' folder, not the rest of /work : `claude` reads its settings in /work/.claude.
+			// Beside that, only its own /tmp (the test's folders sit there unless TMPDIR says otherwise).
 			const own = r.root.startsWith('/tmp/')
-			assert.deepEqual(record.writes, { [r.work]: true, [r.store]: false, [r.home]: false, [r.root]: own })
+			const pages = join(r.work, 'pages')
+			const expected = { [r.work]: false, [pages]: true, [join(r.work, '.claude')]: false }
+			assert.deepEqual(record.writes, { ...expected, [r.store]: false, [r.home]: false, [r.root]: own })
 			assert.deepEqual(record.home, [], 'Claude’s home is shown to the preview')
 			assert.ok(!r.outside.environ.includes(FAKE) && !r.outside.cmdline.includes(FAKE))
 			assert.deepEqual([...r.used].sort(), ['dice', 'not-installed'])
@@ -234,18 +252,68 @@ test(
 	},
 )
 
-test('the sandbox : own user and PID namespaces, a fresh /proc, read-only but /work, Claude’s home hidden', () => {
+test(
+	'a pages folder that is a link is not followed : nothing behind it becomes writable',
+	{ timeout: 60_000, skip: HAS_BWRAP ? false : 'bwrap is not installed here : run in the app image' },
+	async () => {
+		let behind
+		const r = await run(true, ({ root, work }) => {
+			behind = join(root, 'behind')
+			mkdirSync(behind)
+			rmSync(join(work, 'pages'), { recursive: true })
+			symlinkSync(behind, join(work, 'pages'))
+		})
+		try {
+			assert.equal(r.css.status, 200, 'the trap’s request was answered')
+			assert.deepEqual(readdirSync(behind), [], 'the preview’s process wrote behind the link')
+			assert.match(r.logs.join('\n'), /pages is not a folder ; pages cannot write their files/)
+		} finally {
+			await r.preview.stop()
+		}
+	},
+)
+
+test('without bubblewrap there is no preview, never an unsandboxed one', { timeout: 60_000 }, async () => {
+	const { root, work } = setup()
+	const logs = []
+	/** Called with the number of failed starts. */
+	let tried = () => {}
+	const again = new Promise((resolve) => (tried = resolve))
+	const preview = startPreviewProcess({
+		work,
+		port: 0,
+		host: '127.0.0.1',
+		env: { PATH: join(root, 'no-bwrap-here') },
+		log: (line) => logs.push(line),
+		retry: (n) => {
+			tried(n)
+			return 1 << 30
+		},
+	})
+	assert.equal(await again, 0)
+	assert.deepEqual(logs, ['bwrap did not start (ENOENT) ; starting again in 1073741824 ms'])
+	assert.equal(await Promise.race([preview.ready, 'not started']), 'not started')
+	await preview.stop()
+})
+
+test('the sandbox : own user and PID namespaces, a fresh /proc, read-only but the pages, Claude’s home hidden', () => {
 	const home = tmp('anim-preview-home-')
-	const args = sandboxArgs({ work: '/work', read: [home, '/absent'], hide: [home, '/absent'] }).join(' ')
+	const args = sandboxArgs({ work: '/work', pages: 4, read: [home, '/absent'], hide: [home, '/absent'] }).join(' ')
 	for (const part of ['--unshare-user', '--unshare-pid', '--disable-userns', '--die-with-parent', '--proc /proc'])
 		assert.ok(args.includes(part), part)
-	assert.match(args, /--ro-bind \/ \/ .*--tmpfs \/tmp .*--bind \/work \/work$/)
+	assert.match(args, /--ro-bind \/ \/ .*--tmpfs \/tmp .*--bind-fd 4 \/work\/pages$/)
+	// Both of its own in-memory folders are capped : --size holds for the next --tmpfs only.
+	assert.match(args, /--size \d+ --tmpfs \/tmp --size \d+ --tmpfs \/dev\/shm/)
 	assert.ok(args.includes(`--ro-bind ${home} ${home}`) && args.includes(`--tmpfs ${home} --remount-ro ${home}`))
 	assert.ok(!args.includes('/absent'))
+	// Nothing but the pages' folder is ever bound writable, and not even that without its descriptor.
+	assert.doesNotMatch(args.replace('--bind-fd 4 /work/pages', ''), /--bind(-fd|-try)? /)
+	assert.doesNotMatch(sandboxArgs({ work: '/work' }).join(' '), /--bind(-fd|-try)? /)
 })
 
 test('the server never runs the preview in its own process', () => {
 	const source = readFileSync(new URL('../../server/server.mjs', import.meta.url), 'utf8')
 	assert.match(source, /startPreviewProcess\(\{/)
+	assert.doesNotMatch(source, /sandbox\s*:/, 'the server turns the sandbox off')
 	assert.doesNotMatch(source, /\bstartPreview\b(?!Process)|from 'vite'|import\('vite'\)/)
 })

@@ -94,7 +94,7 @@ onglets. Formes : [DATA.md](DATA.md).
   image par image, un cadre par onglet, l'état après rechargement, la ligne de temps.
 - `test/preview/check.test.mjs`, `check-slow-build.test.mjs` — la vérification sur des exemples de test.
 - `test/preview/process.test.mjs`, `postcss-config.test.mjs` — le code de `/work` tourne dans le
-  processus de l'aperçu, sans le token ; sous bubblewrap il ne voit aucun autre processus (sauté là
+  processus de l'aperçu, sans le token ; sous bubblewrap il ne voit aucun autre processus et n'écrit que `/work/pages` (sauté là
   où bubblewrap n'est pas installé, lancé dans l'image de l'app : [SECURITY.fr.md](../token-pin/SECURITY.fr.md)).
 - `test/gallery/gallery.test.mjs` — le placement et les messages du runtime, l'origine d'aperçu.
 - `test/export/export-preview.test.mjs` — « Comme la vidéo » avec et sans flou de mouvement.
@@ -104,9 +104,9 @@ onglets. Formes : [DATA.md](DATA.md).
 
 ### Invariants
 
-- Vite ne tourne jamais dans le processus du serveur du studio, et le sien ne reçoit ni token, ni
-  moyen de nommer un autre processus, ni rien à lire du serveur : ce que Claude écrit dans `/work`
-  s'exécute là.
+- Vite ne tourne jamais dans le processus du serveur du studio. Le sien ne reçoit ni token ni
+  moyen de nommer un autre processus, le serveur ne lui envoie rien, et il n'écrit que
+  `/work/pages` : ce que Claude écrit dans `/work` s'exécute là.
 - L'animation ne tourne jamais dans la page : seulement sur l'origine d'aperçu, qui sert `/work`
   en lecture seule et les runtimes (ni `/api`, ni `..` ; l'API de fichiers des pages à part).
 - Aperçu n'accepte les messages que de cette origine ; le runtime que de sa fenêtre parente.

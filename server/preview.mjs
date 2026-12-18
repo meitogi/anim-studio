@@ -8,19 +8,25 @@
 // /proc/<pid>/environ of every `claude` (which carries the token). So the
 // child runs under bubblewrap, like the commands Claude Code runs : its own
 // user and PID namespaces and a fresh /proc (no other process of the
-// container can be named from inside), the file tree read-only except /work,
-// a /tmp of its own, Claude's home hidden.
+// container can be named from inside), the file tree read-only, a /tmp of
+// its own, Claude's home hidden. One folder is writable : /work/pages, where
+// the pages' file API writes (pages.mjs). The rest of /work is not : `claude`
+// reads its settings from /work/.claude and /work/.mcp.json, and what this
+// process runs must not be able to write what `claude` then runs.
 //
 // What the child gets : an env built from PASS_ENV (no token, nothing of
 // Claude's), its options as one argument, and fd 3, a pipe it only writes.
-// What comes back on that pipe, one line each, anything else dropped :
+// Its own output (Vite's) comes back on two pipes and is logged line by line,
+// marked `says:` : it never reaches the server's stdout raw, where it would
+// read as a line of the launcher's own.
+// What comes back on fd 3, one line each, anything else dropped :
 //   listening <port>     the preview answers
 //   use <pack>           an import resolved from the pack store
 // Nothing is ever sent to the child, so nothing of the server can reach it.
 
 import { spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { existsSync } from 'node:fs'
+import { closeSync, constants, existsSync, mkdirSync, openSync } from 'node:fs'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { STORE } from '../runtime/packs.mjs'
 
@@ -29,8 +35,12 @@ const CHILD = fileURLToPath(new URL('preview-child.mjs', import.meta.url))
 export const PASS_ENV = ['PATH', 'LANG', 'LC_ALL', 'TZ', 'NODE_ENV']
 /** The child's own /tmp (Vite's cache), in memory. */
 const TMP_BYTES = 512 * 1024 * 1024
+/** The child's own /dev/shm, in memory : nothing it runs needs more, and the container's is not shared with it. */
+const SHM_BYTES = 64 * 1024 * 1024
 /** A line the child may write is short : what it sends without an end of line is kept up to this, then dropped. */
 const MAX_LINE = 256
+/** A line of the child's own output, as the server logs it : cut here, so flooding costs it the same as the server. */
+const MAX_OUT = 1000
 const LISTENING = /^listening (\d{1,5})$/
 const USE = /^use ([a-z0-9][a-z0-9-]{0,40})$/
 
@@ -44,25 +54,45 @@ export function previewEnv(env = process.env) {
 	return out
 }
 
-// The order matters : everything read-only, a private /tmp over it, then the folders the preview reads (in a test
-// they sit under /tmp), the hidden ones shown empty, and /work last, writable (the pages' file API writes there).
 /**
- * bubblewrap's arguments for the preview's process : own user and PID namespaces,
- * a fresh /proc, read-only but `work`, `hide` folders shown empty.
- * @param {{ work: string, read?: string[], hide?: string[] }} options
+ * `work`/pages opened as a folder, created when absent ; null when it is not a real folder.
+ * No link is followed : Claude could make it one, and the folder behind it would become writable.
+ * @param {string} work
  */
-export function sandboxArgs({ work, read = [], hide = [] }) {
+function openPages(work) {
+	const dir = join(work, 'pages')
+	try {
+		mkdirSync(dir)
+	} catch {}
+	try {
+		return openSync(dir, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW)
+	} catch {
+		return null
+	}
+}
+
+// The order matters : everything read-only, a private /tmp over it, then the folders the preview reads (in a test
+// they sit under /tmp), the hidden ones shown empty, and last the one writable folder, bound from an open
+// descriptor so that what was checked is what is bound.
+/**
+ * bubblewrap's arguments for the preview's process : own user and PID namespaces, a fresh /proc,
+ * everything read-only but `work`/pages (descriptor `pages`, null : nothing writable), `hide` shown empty.
+ * @param {{ work: string, pages?: number | null, read?: string[], hide?: string[] }} options
+ */
+export function sandboxArgs({ work, pages = null, read = [], hide = [] }) {
 	const args = ['--unshare-user', '--unshare-pid', '--disable-userns', '--die-with-parent', '--new-session']
 	args.push('--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--size', String(TMP_BYTES), '--tmpfs', '/tmp')
-	for (const dir of read) if (existsSync(dir)) args.push('--ro-bind', dir, dir)
+	// --size holds for the next --tmpfs only : /dev/shm, which --dev leaves at half the machine's memory, gets its own.
+	args.push('--size', String(SHM_BYTES), '--tmpfs', '/dev/shm')
+	for (const dir of [work, ...read]) if (existsSync(dir)) args.push('--ro-bind', dir, dir)
 	for (const dir of hide) if (existsSync(dir)) args.push('--tmpfs', dir, '--remount-ro', dir)
-	args.push('--bind', work, work)
+	if (pages !== null) args.push('--bind-fd', String(pages), join(work, 'pages'))
 	return args
 }
 
-// A child that dies is started again after `retry(n)` ms (n deaths in a row ; a child that answered resets n),
-// each death logged. A sandbox that cannot start (no bwrap) is logged once and never replaced by an unsandboxed
-// child. `sandbox: false` is for tests on a machine without bubblewrap : never in the server.
+// A child that dies, or does not start, is started again after `retry(n)` ms (n deaths in a row ; a child that
+// answered resets n), each death logged. Without bubblewrap there is no preview : never an unsandboxed child.
+// `sandbox: false` is for tests on a machine without bubblewrap : never in the server.
 /**
  * Starts the preview in its own sandboxed process and keeps it running ; `onStart(port, pid)` at every start.
  * Returns `{ ready, stop() }` : `ready` resolves to `{ port, pid }` once it answers, `stop()` once it is gone.
@@ -85,54 +115,77 @@ export function startPreviewProcess({
 	log = (line) => console.error(`preview: ${line}`),
 	env = process.env,
 }) {
-	const options = JSON.stringify({ work, port, host, runtime, toolkit, packs })
-	const node = [process.execPath, CHILD, options]
+	const node = [process.execPath, CHILD, JSON.stringify({ work, port, host, runtime, toolkit, packs })]
 	const read = [runtime, toolkit, packs].filter(Boolean)
-	const [command, ...args] = sandbox ? ['bwrap', ...sandboxArgs({ work, read, hide }), ...node] : node
 	let child = null
 	let deaths = 0
 	let stopped = false
 	let timer = null
 	const ready = Promise.withResolvers()
-	// A preview that never starts is logged, not thrown : the server runs without it.
-	ready.promise.catch(() => {})
 
-	/** One line the child wrote : anything but the two known shapes is dropped. */
-	const line = (text) => {
-		const listening = LISTENING.exec(text)
-		if (listening) {
-			deaths = 0
-			const started = { port: Number(listening[1]), pid: child.pid }
-			onStart(started.port, started.pid)
-			return ready.resolve(started)
-		}
-		const use = USE.exec(text)
-		if (use) onPackUse(use[1])
-	}
 	/** Spawns the child and reads its pipe. */
 	const start = () => {
+		// Descriptor 4 of bwrap : the pages folder, opened here.
+		const pages = sandbox ? openPages(work) : null
+		if (sandbox && pages === null) log(`${join(work, 'pages')} is not a folder ; pages cannot write their files`)
+		const argv = sandbox
+			? ['bwrap', ...sandboxArgs({ work, pages: pages === null ? null : 4, read, hide }), ...node]
+			: node
+		// Its output goes through `log`, never straight to the server's stdout : it is Claude's code, and the
+		// launcher's log is read as lines of its own shape — a line of the child's is marked as the child's.
+		const stdio = ['ignore', 'pipe', 'pipe', 'pipe']
+		if (pages !== null) stdio.push(pages)
+		const proc = spawn(argv[0], argv.slice(1), { env: previewEnv(env), stdio })
+		if (pages !== null) closeSync(pages)
+		child = proc
 		let pending = ''
-		child = spawn(command, args, { env: previewEnv(env), stdio: ['ignore', 'inherit', 'inherit', 'pipe'] })
+		let dead = false
+		let said = false
+		const pipe = proc.stdio[3]
+		for (const stream of [proc.stdout, proc.stderr]) {
+			let rest = ''
+			stream.setEncoding('utf8').on('error', () => {})
+			stream.on('data', (chunk) => {
+				const written = (rest + chunk).split('\n')
+				rest = written.pop().slice(0, MAX_OUT)
+				for (const text of written) if (text.trim()) log(`says: ${text.slice(0, MAX_OUT)}`)
+			})
+		}
 		// Node's pipe is a socket pair : closing this end's writing side leaves the child nothing to read, ever.
-		child.stdio[3].end()
-		child.stdio[3].setEncoding('utf8').on('data', (chunk) => {
+		pipe.end()
+		pipe.on('error', () => {})
+		// One line the child wrote : anything but the two known shapes is dropped.
+		pipe.setEncoding('utf8').on('data', (chunk) => {
 			const lines = (pending + chunk).split('\n')
 			pending = lines.pop()
 			if (pending.length > MAX_LINE) pending = ''
-			for (const text of lines) line(text)
+			for (const text of lines) {
+				const listening = LISTENING.exec(text)
+				const use = listening ? null : USE.exec(text)
+				if (use) onPackUse(use[1])
+				if (!listening) continue
+				// A port outside the range, or a second one, is not a start : the child says it answers once.
+				const got = Number(listening[1])
+				if (said || got < 1 || got > 65535) continue
+				said = true
+				deaths = 0
+				const started = { port: got, pid: proc.pid }
+				onStart(started.port, started.pid)
+				ready.resolve(started)
+			}
 		})
-		child.on('error', (e) => {
-			stopped = true
-			log(`${command} did not start (${e.code || e.message}) ; no preview`)
-			ready.reject(e)
-		})
-		child.on('exit', (code, signal) => {
-			child = null
+		/** This child is gone (`why`) : another one after a while, unless the preview was stopped. */
+		const died = (why) => {
+			if (dead) return
+			dead = true
+			if (child === proc) child = null
 			if (stopped) return
 			const wait = retry(deaths++)
-			log(`stopped (${signal || `code ${code}`}) ; starting again in ${wait} ms`)
+			log(`${why} ; starting again in ${wait} ms`)
 			timer = setTimeout(start, wait)
-		})
+		}
+		proc.on('error', (e) => died(`${argv[0]} did not start (${e.code || e.message})`))
+		proc.on('exit', (code, signal) => died(`stopped (${signal || `code ${code}`})`))
 	}
 	start()
 	return {
@@ -141,9 +194,10 @@ export function startPreviewProcess({
 		stop() {
 			stopped = true
 			clearTimeout(timer)
-			if (!child) return Promise.resolve()
-			const gone = once(child, 'exit')
-			child.kill('SIGTERM')
+			const proc = child
+			if (!proc) return Promise.resolve()
+			const gone = new Promise((resolve) => proc.once('close', resolve))
+			proc.kill('SIGTERM')
 			return gone
 		},
 	}
