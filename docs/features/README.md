@@ -124,7 +124,7 @@ The animations and conversations a fresh studio ships with, delivered once.
 Claude's skills in their own tab : list, editor, and a studio update's newer version to compare, take or ignore.
 
 - **Files** : [server/skills.mjs](../../server/skills.mjs) · [template/.claude/](../../template/.claude/) · [web/diff.js](../../web/diff.js) · [web/skills.css](../../web/skills.css) · [web/skills.js](../../web/skills.js)
-- **Tests that name them** (5) : [test/preview/check-slow-build.test.mjs](../../test/preview/check-slow-build.test.mjs) · [test/preview/check.test.mjs](../../test/preview/check.test.mjs) · [test/skills/api.test.mjs](../../test/skills/api.test.mjs) · [test/skills/diff.test.mjs](../../test/skills/diff.test.mjs) · [test/skills/tab-dom.test.mjs](../../test/skills/tab-dom.test.mjs)
+- **Tests that name them** (6) : [test/files/protected-writes.test.mjs](../../test/files/protected-writes.test.mjs) · [test/preview/check-slow-build.test.mjs](../../test/preview/check-slow-build.test.mjs) · [test/preview/check.test.mjs](../../test/preview/check.test.mjs) · [test/skills/api.test.mjs](../../test/skills/api.test.mjs) · [test/skills/diff.test.mjs](../../test/skills/diff.test.mjs) · [test/skills/tab-dom.test.mjs](../../test/skills/tab-dom.test.mjs)
 - **In the 0.1 docs** : [docs/features/skills/README.md](../../docs/features/skills/README.md) · [README.md#the-two-folders](../../README.md#the-two-folders)
 
 ## network

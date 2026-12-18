@@ -24,6 +24,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { lstat, mkdir, readFile, readdir, realpath, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
+import { runsCode } from './page-guard.mjs'
 
 export const SKILLS_DIR = '.claude/skills'
 export const STAMP = '.anim-studio/stamp.json'
@@ -166,6 +167,13 @@ async function confined(work, sub, rel, make = false) {
 		const dir = await real(dirname(lexical))
 		if (!isInside(base, dir)) throw new HttpError(403, 'outside-work')
 		const target = join(dir, basename(lexical))
+		// A linked skills/ (or new/, or old/) must not land a write on a file that decides what `claude` runs.
+		if (runsCode(`/work/${target === top ? '' : target.slice(top.length + 1)}`))
+			throw new HttpError(
+				403,
+				'protected',
+				"Ce fichier règle ce que Claude a le droit de faire : il ne s'écrit pas depuis le studio.",
+			)
 		const st = await lstat(target).catch(() => null)
 		if (st && !st.isFile()) throw new HttpError(403, 'not-a-file')
 		return target

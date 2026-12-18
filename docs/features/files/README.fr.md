@@ -22,12 +22,12 @@ Le schéma n'est pas une suite : chaque flèche est une action à part.
   `.csv`, `.js`, `.css`, `.html`, `.yaml`, `.yml` jusqu'à 1 Mio s'ouvrent dans l'éditeur. « Enregistrer »
   (ou Ctrl+S) n'enregistre que si personne n'a changé le fichier entre-temps : sinon
   « Recharger » ou « Écraser ». Sous certains fichiers, une ligne dit quand Claude les lit.
-  Quatre sortes de fichiers sont en lecture seule ici, quel que soit le demandeur : les réglages
-  de Claude (`/work/.claude/settings*.json`), ses agents, ses serveurs MCP (`.mcp.json`) et les
-  mêmes fichiers dans son dossier. Ce sont eux qui décident de ce que `claude` lance, avec le
-  token à portée : aucune requête du studio ne les écrit — ils se modifient dans les dossiers
-  `work/` et `claude/` du PC. Les `CLAUDE.md`, la mémoire de Claude et les fichiers de l'onglet
-  Skills n'en font pas partie.
+  Certains fichiers sont en lecture seule ici, quel que soit le
+  demandeur : ceux qui décident de ce que `claude` lance — ses réglages, agents, serveurs MCP,
+  commandes, hooks et plugins dans `work/.claude/`, et le dossier `work/.git/` — et, dans le
+  dossier de Claude, tout sauf ton `CLAUDE.md` et sa mémoire. Ils tournent avec le token à
+  portée : aucune requête du studio ne les écrit, ils se modifient dans les dossiers `work/` et
+  `claude/` du PC. Les fichiers de l'onglet Skills restent modifiables.
 - **Envoyer** — « Envoyer des fichiers », ou des fichiers déposés sur l'onglet, vont dans le
   dossier ouvert de `work/` ; un nom déjà présent demande avant de remplacer. « Joindre » du chat
   envoie dans `work/uploads/` et ne remplace jamais. Le dossier de Claude ne reçoit aucun

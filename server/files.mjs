@@ -27,11 +27,31 @@ import { Transform } from 'node:stream'
 import { once } from 'node:events'
 import { crc32 } from 'node:zlib'
 import { randomBytes } from 'node:crypto'
-import { runsCodeTarget } from './page-guard.mjs'
+import { runsCode, runsCodeTarget } from './page-guard.mjs'
 
 export const MAX_UPLOAD = 4 * 1024 ** 3
 /** Said after the path, when a write would change a file that decides what `claude` runs. */
 export const REFUSAL = "il ne s'écrit pas depuis le studio."
+/** Each tree's path in the container : the rules are written on those, not on a test's temporary folder. */
+export const LABELS = { work: '/work', claude: '/home/node/.claude' }
+/** In Claude's home the studio writes those and nothing else : a name a later release adds starts closed. */
+const CLAUDE_HOME_WRITABLE = /^(CLAUDE\.md|memory(\/[^/]+)?)$/
+
+/**
+ * Refuses `real` (an absolute path inside `base`) when it is a file that
+ * decides what `claude` runs, or — in Claude's home — anything but the
+ * person's own guide and memory. Called again on the final target, just
+ * before the write : the first check, in the dispatcher, judged a path the
+ * route then resolves a second time.
+ */
+function refuseWrite(base, real, root) {
+	const rel = real === base ? '' : real.slice(base.length + 1)
+	const abs = rel ? `${LABELS[root]}/${rel}` : LABELS[root]
+	if (root === 'claude' && !CLAUDE_HOME_WRITABLE.test(rel))
+		throw new HttpError(403, 'protected', `${abs} appartient à Claude : ${REFUSAL}`)
+	if (runsCode(abs))
+		throw new HttpError(403, 'protected', `${abs} règle ce que Claude a le droit de faire : ${REFUSAL}`)
+}
 /** The one folder an upload may create : where chat drops land. */
 const UPLOADS = 'uploads'
 
@@ -457,6 +477,8 @@ async function upload(work, req, res, url, root) {
 			if (!unique) throw new HttpError(409, 'exists')
 			target = await freeName(real, name)
 		}
+		// The folder may have become a link while the body was streaming.
+		refuseWrite(await workRoot(work), join(await realpath(dirname(target)), basename(target)), root)
 		await rename(tmp, target)
 	} catch (e) {
 		await unlink(tmp).catch(() => {})
@@ -521,6 +543,7 @@ async function remove(work, req, res, url, root) {
 			target = join(parent, basename(lexical))
 		}
 		const st = await lstat(target)
+		refuseWrite(base, target, root)
 		const relReal = target === base ? '' : target.slice(base.length + 1)
 		const refusal = refusalIn(root)(relReal, st.isDirectory())
 		if (refusal) throw new HttpError(403, 'protected', refusal)
@@ -560,7 +583,7 @@ async function readText(work, res, url) {
  * since is a 409 carrying its current mtime, unless `force=1`. A file that
  * does not exist yet is created when no `mtime` is given, in an existing folder.
  */
-async function writeText(work, req, res, url) {
+async function writeText(work, req, res, url, root = 'work') {
 	const params = url.searchParams
 	const rel = params.get('path') ?? ''
 	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\'))
@@ -599,6 +622,8 @@ async function writeText(work, req, res, url) {
 		if (Buffer.byteLength(body) > TEXT_EDIT_MAX)
 			throw new HttpError(413, 'too-large', "Plus de 1 Mo : trop gros pour l'éditeur.")
 	}
+	// Again, on what is really about to be written : the folder may have become a link since the check.
+	refuseWrite(base, await realpath(dirname(target)).then((d) => join(d, basename(target))), root)
 	const tmp = join(dirname(target), `.edit-${randomBytes(8).toString('hex')}.part`)
 	try {
 		await writeFile(tmp, body, { flag: 'wx' })
@@ -765,8 +790,6 @@ export function createFiles({
 	log = console.error,
 } = {}) {
 	const ROOTS = { work, claude }
-	// Each tree's path in the container : PROTECTED is written on those, not on a test's temporary folder.
-	const LABELS = { work: '/work', claude: '/home/node/.claude' }
 	return (req, res, path) => {
 		const route = ROUTES[`${req.method} ${path}`]
 		if (!route) return false

@@ -1,9 +1,12 @@
-// The Files API never writes the files that decide what `claude` runs : the
-// settings, the agents and the MCP servers of /work and of Claude's home
-// (server/page-guard.mjs's PROTECTED). Every write route is asked, with no
-// X-Anim-Page header — the request of the page itself, and the one anything
-// on the container's loopback can forge. Each case asserts the bytes on disk,
-// not only the status : the payload must be nowhere.
+// The studio writes no file that decides what `claude` runs : the settings,
+// the agents, the MCP servers, the commands, the hooks and the plugins of
+// /work, /work/.git, and — in Claude's home — everything but the person's
+// guide and Claude's memory (server/page-guard.mjs's RUNS_CODE,
+// server/files.mjs). Every write route is asked, with no X-Anim-Page header
+// — the request of the page itself, and the one anything on the container's
+// loopback can forge. The Skills tab's own routes are asked too, through a
+// linked skills/ folder. Each case asserts the bytes on disk, not only the
+// status : the payload must be nowhere.
 
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
@@ -12,6 +15,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSyn
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFiles } from '../../server/files.mjs'
+import { createSkills } from '../../server/skills.mjs'
 import { createServer } from '../../server/server.mjs'
 
 // What a write would put there : a settings file that runs a command, as the audit's trap did.
@@ -69,6 +73,14 @@ before(async () => {
 	writeFileSync(join(work, '.claude', 'skills', 'planifier-video', 'SKILL.md'), '# planifier\n')
 	writeFileSync(join(work, '.mcp.json'), '{}')
 	writeFileSync(join(claude, 'settings.json'), '{}')
+	writeFileSync(join(claude, 'keybindings.json'), '{}')
+	mkdirSync(join(claude, 'memory'), { recursive: true })
+	writeFileSync(join(claude, 'CLAUDE.md'), '# Mes consignes\n')
+	writeFileSync(join(claude, 'memory', 'couleurs.md'), 'vert sapin\n')
+	mkdirSync(join(work, '.claude', 'commands'), { recursive: true })
+	mkdirSync(join(work, '.git'), { recursive: true })
+	writeFileSync(join(work, '.git', 'config'), '[core]\n')
+	mkdirSync(join(root, 'template', '.claude', 'skills'), { recursive: true })
 	// A link inside /work aiming at the settings : the check resolves it.
 	symlinkSync(join(work, '.claude'), join(work, 'raccourci'))
 	server = createServer({
@@ -77,6 +89,7 @@ before(async () => {
 		sessions: async () => [],
 		work,
 		files: createFiles({ work, claude, log: () => {} }),
+		skills: createSkills({ work, template: join(root, 'template'), log: () => {} }),
 		terminal: { upgrade: () => false, serve: () => false },
 	})
 	await new Promise((r) => server.listen(0, '127.0.0.1', r))
@@ -163,4 +176,45 @@ test('what the person and the Skills tab own keeps being written and read', asyn
 	r = await request('GET', text('settings.json', '&root=claude'))
 	assert.equal(r.status, 200)
 	assert.equal(r.body.text, '{}')
+})
+
+test('the other folders `claude` reads in /work, and /work/.git, are refused the same way', async () => {
+	for (const rel of ['.claude/commands/x.md', '.claude/hooks/x.json', '.claude/plugins/x.json']) {
+		const r = await request('PUT', text(rel), PAYLOAD)
+		assert.equal(r.status, 403, rel)
+		assert.equal(r.body.error, 'protected', rel)
+	}
+	assert.deepEqual(readdirSync(join(work, '.claude', 'commands')), [])
+	const up = await request('POST', '/api/files/upload?dir=.git&name=config&overwrite=1', PAYLOAD)
+	assert.equal(up.status, 403, 'git runs what its config says, and `claude` runs git')
+	assert.equal(read(work, '.git/config'), '[core]\n')
+	assert.deepEqual(holding(work), [])
+})
+
+test("in Claude's home the studio writes the guide and the memory, and nothing else", async () => {
+	for (const rel of ['keybindings.json', 'settings.json']) {
+		const r = await request('PUT', text(rel, `&force=1&root=claude`), PAYLOAD)
+		assert.equal(r.status, 403, rel)
+		assert.match(r.body.message, /ne s'écrit pas depuis le studio/, rel)
+	}
+	assert.equal(read(claude, 'keybindings.json'), '{}')
+	let r = await request('PUT', text('CLAUDE.md', '&force=1&root=claude'), '# Mes consignes\n- en français\n')
+	assert.equal(r.status, 200, 'the person writes their own guide')
+	assert.equal(read(claude, 'CLAUDE.md'), '# Mes consignes\n- en français\n')
+	r = await request('PUT', text('memory/couleurs.md', '&force=1&root=claude'), 'bleu nuit\n')
+	assert.equal(r.status, 200, "Claude's memory keeps being written")
+	assert.equal(read(claude, 'memory/couleurs.md'), 'bleu nuit\n')
+	assert.deepEqual(holding(claude), [])
+})
+
+test('a linked skills/ folder does not turn a Skills tab write into an agent or a settings file', async () => {
+	// The person's skills folder, replaced by a link to the agents folder : what the tab writes would land there.
+	rmSync(join(work, '.claude', 'skills'), { recursive: true, force: true })
+	symlinkSync(join(work, '.claude', 'agents'), join(work, '.claude', 'skills'))
+	const r = await request('POST', '/api/skills', JSON.stringify({ name: 'nouveau' }), {
+		'content-type': 'application/json',
+	})
+	assert.equal(r.status, 403, 'the Skills tab is confined by the same rule')
+	assert.deepEqual(readdirSync(join(work, '.claude', 'agents')), ['revue.md'], 'nothing written among the agents')
+	assert.equal(read(work, '.claude/agents/revue.md'), '# revue\n')
 })

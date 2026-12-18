@@ -84,9 +84,27 @@ test("page-guard : every path the Dockerfile's managed settings deny is protecte
 	])
 		assert.ok(paths.includes(p), p)
 	assert.ok(PROTECTED.length <= paths.length)
-	// The narrower list the studio refuses to everyone : each of its paths is denied to Claude too.
-	for (const p of RUNS_CODE) assert.ok(paths.includes(p), `${p} is not denied by the image`)
-	for (const p of RUNS_CODE) assert.equal(isProtected(p.replace('/**', '/x.md').replace('*', '')), true, p)
+	// The narrower list the studio refuses to everyone. Two kinds : the paths the image also denies to
+	// Claude's own Edit, and the studio's own refusals — folders Claude Code reads in /work that the image
+	// does not name, and /work/.git (git runs what its config says, and `claude` runs git).
+	const STUDIO_ONLY = [
+		'/work/.claude/commands/**',
+		'/work/.claude/hooks/**',
+		'/work/.claude/plugins/**',
+		'/work/.claude/rules/**',
+		'/work/.claude/output-styles/**',
+		'/work/.claude/workflows/**',
+		'/work/.git/**',
+	]
+	for (const p of RUNS_CODE) {
+		if (STUDIO_ONLY.includes(p)) continue
+		assert.ok(paths.includes(p), `${p} is not denied by the image`)
+	}
+	for (const p of STUDIO_ONLY) assert.ok(RUNS_CODE.includes(p), `${p} left the studio's own list`)
+	for (const p of RUNS_CODE) {
+		if (STUDIO_ONLY.includes(p)) continue
+		assert.equal(isProtected(p.replace('/**', '/x.md').replace('*', '')), true, p)
+	}
 	// What stays the person's : read as text by Claude, never run.
 	for (const p of ['/work/.claude/CLAUDE.md', '/home/node/.claude/CLAUDE.md', '/home/node/.claude/memory/a.md'])
 		assert.equal(runsCode(p), false, p)

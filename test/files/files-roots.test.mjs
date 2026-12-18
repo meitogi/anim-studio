@@ -113,8 +113,10 @@ test("Claude's home : a memory file is deleted ; anything else, and any upload, 
 	for (const p of ['CLAUDE.md', 'settings.json', 'memory', 'projects/-work/s1.jsonl', 'projects']) {
 		const r = await write('DELETE', `/api/files?path=${q(p)}&root=claude`)
 		assert.equal(r.status, 403, p)
-		// settings.json decides what `claude` runs : refused before the route, with its own words.
-		assert.match(r.json().message, p === 'settings.json' ? /ne s'écrit pas depuis le studio/ : /memory/, p)
+		// Of Claude's home the studio writes only the person's guide and Claude's memory : the rest is
+		// refused before the route, with its own words ; those two get the route's « memory/ » answer.
+		const own = p === 'CLAUDE.md' || p === 'memory'
+		assert.match(r.json().message, own ? /memory/ : /ne s'écrit pas depuis le studio/, p)
 		assert.ok(existsSync(join(claude, p)), `${p} stays`)
 	}
 	const ok = await write('DELETE', '/api/files?path=memory%2Fcouleurs.md&root=claude')

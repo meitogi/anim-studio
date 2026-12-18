@@ -19,11 +19,11 @@ The picture is not one sequence : each arrow is an action of its own.
 - **See, edit** — a click shows an image, a video or a text ; `.md`, `.txt`, `.json`, `.csv`,
   `.js`, `.css`, `.html`, `.yaml`, `.yml` up to 1 MiB open in the editor. « Enregistrer » (or Ctrl+S)
   saves only if nobody changed the file since : else « Recharger » or « Écraser ». Under some
-  files a line says when Claude reads them. Four kinds of file are read-only here, whoever asks :
-  Claude's settings (`/work/.claude/settings*.json`), its agents, its MCP servers (`.mcp.json`)
-  and the same files in its home. They decide what `claude` runs, with the token in reach, so no
-  request of the studio writes them — they are edited in the `work/` and `claude/` folders on the
-  PC. `CLAUDE.md`, Claude's memory and the Skills tab's files are not among them.
+  files a line says when Claude reads them. Some files are read-only here, whoever asks : what decides
+  what `claude` runs — its settings, agents, MCP servers, commands, hooks and plugins in
+  `work/.claude/`, plus `work/.git/` — and, in Claude's home, everything but your `CLAUDE.md` and
+  its memory. They run with the token in reach, so no request of the studio writes them ; they are
+  edited in the `work/` and `claude/` folders on the PC. The Skills tab's files stay writable.
 - **Send** — « Envoyer des fichiers », or files dropped on the tab, go into the open folder of
   `work/` ; a name already there asks before replacing. The chat's « Joindre » sends to
   `work/uploads/` and never replaces. Claude's home takes no file ; 4 GiB a file at most.

@@ -30,16 +30,19 @@ qu'un code ».
 - **Un fichier de réglages écrit depuis le studio** — **non**, depuis la 0.2.0. Le processus
   `claude` tient le token dans son environnement et lit ses réglages dans `/work/.claude/`,
   `/work/.mcp.json` et le dossier de Claude : une commande de `hooks`, une `statusLine`, un
-  `apiKeyHelper`, un bloc `env` ou un serveur MCP écrit là, c'est ce que `claude` lance ensuite,
-  hors du bac à sable. L'image interdit déjà ces fichiers au Write de Claude (les réglages
-  gérés, dans le `Dockerfile`), mais l'éditeur de fichiers du studio acceptait un `.json`
-  n'importe où dans `/work`, et son API répond à tout ce qui est sur la boucle locale du
-  conteneur avec l'`Origin` qu'il écrit lui-même — le processus de l'aperçu compris. L'API
-  Fichiers refuse maintenant **toute écriture** (enregistrement, envoi, suppression) sur les
-  fichiers qui décident de ce que `claude` lance, à une page comme à toi ; les lire dans
-  Fichiers reste ouvert, et les fichiers de l'onglet Skills, les `CLAUDE.md` et la mémoire de
-  Claude n'en font pas partie. Ces fichiers restent modifiables là où ils vivent : les dossiers
-  `work/` et `claude/` de ton PC.
+  `apiKeyHelper`, un bloc `env`, une `statusLine` ou un serveur MCP écrit là, c'est ce que
+  `claude` lance ensuite, hors du bac à sable (les `hooks`, eux, sont déjà neutralisés par
+  l'image : elle ignore ceux qui ne viennent pas de son propre fichier). L'image interdit aussi
+  ces fichiers au Write de Claude (`Dockerfile`), mais l'éditeur de fichiers du studio acceptait
+  un `.json` n'importe où dans `/work`, et son API répond à tout ce qui est sur la boucle locale
+  du conteneur avec l'`Origin` qu'il écrit lui-même — le processus de l'aperçu compris. Le studio
+  refuse maintenant **toute écriture** (enregistrement, envoi, suppression) sur ces fichiers —
+  l'API Fichiers comme les routes de l'onglet Skills : les réglages, les agents, les serveurs MCP,
+  les commandes, les hooks et les plugins de `/work`, le dossier `/work/.git` (dont `git` exécute
+  la configuration), et, dans le dossier de Claude, **tout sauf ton `CLAUDE.md` et sa mémoire** —
+  une liste de ce qui est permis, pour qu'un nom ajouté plus tard parte fermé. Les lire dans
+  Fichiers reste ouvert, et les fichiers de l'onglet Skills continuent de s'écrire. Ils restent
+  modifiables là où ils vivent : les dossiers `work/` et `claude/` de ton PC.
 - **Les pages de Claude** (`:26301`, onglet Pages) — **non**. Une autre origine, donc un autre
   IndexedDB. Le pont des pages n'offre rien qui touche au coffre, et le serveur refuse
   `/api/token` à une page (testé). Une page pourrait dessiner une fausse fenêtre de

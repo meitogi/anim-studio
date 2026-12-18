@@ -35,13 +35,26 @@ export const PROTECTED = [
  * (server/files.mjs). Left out of this list, and still the person's to edit :
  * what only Claude reads as text (`CLAUDE.md`, its memory) and the skills,
  * which the Skills tab owns and whose own hooks the image ignores
- * (`allowManagedHooksOnly`). Every path here is denied to Claude's own Edit by
- * the image too (a test checks it against the Dockerfile).
+ * (`allowManagedHooksOnly`). `/work/.git/**` is in : `git` reads runnable
+ * settings from it (`core.pager`, `core.fsmonitor`, its hooks) and `claude`
+ * runs `git` itself. Claude's home is covered wider still, by
+ * `server/files.mjs` : there the studio writes only the person's guide and
+ * Claude's memory. The paths the image's managed settings also deny to
+ * Claude's own Edit are checked against the Dockerfile by a test ; the others
+ * (the `/work/.claude` folders Claude Code reads and the image does not name,
+ * and `/work/.git`) are the studio's own refusals, listed in that test.
  */
 export const RUNS_CODE = [
 	'/work/.claude/settings*.json',
 	'/work/.claude/agents/**',
+	'/work/.claude/commands/**',
+	'/work/.claude/hooks/**',
+	'/work/.claude/plugins/**',
+	'/work/.claude/rules/**',
+	'/work/.claude/output-styles/**',
+	'/work/.claude/workflows/**',
 	'/work/.mcp.json',
+	'/work/.git/**',
 	'/home/node/.claude/settings.json',
 	'/home/node/.claude/settings.local.json',
 	'/home/node/.claude/remote-settings.json',
