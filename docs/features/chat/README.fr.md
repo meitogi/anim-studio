@@ -81,6 +81,7 @@ transcription, écrite par Claude Code, et les fichiers de `work/uploads/`. Form
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/chat/](../../tests/chat/README.fr.md)
 - `test/chat/chat-background.test.mjs` — une requête par session, « Stop » sur celle montrée
   seulement, la limite de trois avec le texte rendu, redémarrage, déplacement, oubli, changement
   de token, relais.

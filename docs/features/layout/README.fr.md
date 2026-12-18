@@ -80,6 +80,7 @@ Tout est dans le navigateur : aucun serveur ne garde quoi que ce soit du cadre. 
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/layout/](../../tests/layout/README.fr.md)
 - `test/layout/tabs.test.mjs` — règles d'ouverture, numérotation, fermeture, rechargement, étapes et onglets fermés.
 - `test/layout/router.test.mjs` — chaque adresse dans les deux sens, une étape par déplacement,
   Retour / Avance, rechargement, Alt+← / Alt+→, la liste des étapes.

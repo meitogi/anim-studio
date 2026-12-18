@@ -78,6 +78,7 @@ mémoire de la passerelle jusqu'à son redémarrage. Formes : [DATA.md](DATA.md)
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/network/](../../tests/network/README.fr.md)
 - `test/network/gateway.test.mjs` — la liste livrée, la correspondance des sites, les adresses
   privées, la règle d'origine, session et toujours, les refus CONNECT par raison, le tunnel vers
   l'adresse vérifiée, les en-têtes de la page, le proxy inverse et ses pages de démarrage et de blocage.

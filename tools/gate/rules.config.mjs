@@ -82,6 +82,7 @@ export default {
 			'runtime/check.mjs': ['test/preview'],
 			'server/preview-child.mjs': ['test/preview'],
 			'scripts/feature-map.mjs': ['test/shared'],
+			'scripts/test-book.mjs': ['test/shared'],
 			'web/activity.js': ['test/session-gate'],
 			'web/app.js': ['test/chat', 'test/layout', 'test/pages', 'test/projects', 'test/session-gate'],
 			'web/confirm.js': ['test/projects'],

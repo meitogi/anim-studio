@@ -77,6 +77,7 @@ All in the browser : no server keeps anything of the frame. Shapes : [DATA.md](D
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/layout/](../../tests/layout/README.md)
 - `test/layout/tabs.test.mjs` — open rules, numbering, close, reload, steps and closed tabs.
 - `test/layout/router.test.mjs` — every address both ways, one step per move, Back / Forward,
   reload, Alt+← / Alt+→, the steps list.

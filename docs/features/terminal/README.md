@@ -68,6 +68,7 @@ conversation is Claude Code's own transcript, the chat's. Shapes : [DATA.md](DAT
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/terminal/](../../tests/terminal/README.md)
 - `test/terminal/terminal.test.mjs` — the environment (token, scrub, nothing else), Origin and
   Host refused, no token, only `claude` with `--resume`, size and resize, exit relayed, close
   kills, a busy session refused, and a real node-pty run with a stand-in `claude`.

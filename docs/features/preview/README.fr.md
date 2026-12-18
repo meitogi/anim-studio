@@ -88,6 +88,7 @@ onglets. Formes : [DATA.md](DATA.md).
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/preview/](../../tests/preview/README.fr.md)
 - `test/preview/params-runtime.test.mjs`, `params-dom.test.mjs`, `params-api.test.mjs` — les
   valeurs du runtime, le formulaire, la route et ses refus.
 - `test/preview/preview-goto.test.mjs`, `preview-tabs.test.mjs` — « Aller à », les boutons

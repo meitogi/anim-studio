@@ -75,6 +75,7 @@ browser asks first). The one thing kept is the video file. Shapes : [DATA.md](DA
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/export/](../../tests/export/README.md)
 - `test/queue.test.mjs` — the export bar and the queue in jsdom against the real `index.html` :
   order, cancel, result lines, download, counter, notifications.
 - `test/blur.test.mjs` — sub-frame times and the linear-light average.

@@ -77,6 +77,7 @@ Les données d'une page sont les fichiers de son dossier. Le studio ne garde auc
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/pages/](../../tests/pages/README.fr.md)
 - `test/pages/pages.test.mjs` — la page sous sa politique, l'API de fichiers (écrire, lire,
   lister, supprimer, refus), `/work` en lecture seule, `GET /api/pages`, le runtime contre le
   vrai serveur.

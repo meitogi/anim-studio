@@ -25,6 +25,7 @@ gate prints the same report). No test calls Claude : none needs a token, none co
 - [test/tabs-dom.mjs](../test/tabs-dom.mjs) — helper of the screen tests : `web/tabs.js` loaded into a jsdom window
 - [test/mock-api/mock.mjs](../test/mock-api/mock.mjs), [test/compose.mock.yaml](../test/compose.mock.yaml), [test/ws-client.mjs](../test/ws-client.mjs) — the mock-API layer
 - [features/README.md](features/README.md) — which tests name which feature's files, written by `scripts/feature-map.mjs`
+- [tests/](tests/README.md) — the test book : every test, why it exists, what it checks, what it cannot see
 - [dev/rules/tests.md](dev/rules/tests.md) — how to write a test, and how the gate picks the ones to run
 
 A new test goes in its feature's folder ; `npm test` and `test:view` find

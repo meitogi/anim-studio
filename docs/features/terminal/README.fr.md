@@ -69,6 +69,7 @@ La conversation est la transcription de Claude Code, celle du chat. Formes : [DA
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/terminal/](../../tests/terminal/README.fr.md)
 - `test/terminal/terminal.test.mjs` — l'environnement (token, retrait, rien d'autre), origine et
   Host refusés, sans token, seulement `claude` avec `--resume`, taille et redimensionnement, fin
   relayée, la fermeture tue le processus, une session occupée refusée, et un vrai node-pty avec un

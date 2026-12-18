@@ -74,6 +74,7 @@ avec son heure. Tout le reste est une copie qui t'appartient. Formes : [DATA.md]
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/examples/](../../tests/examples/README.fr.md)
 - `test/examples/examples.test.mjs` — un studio neuf reçoit tout une fois ; supprimé reste
   supprimé ; un exemple modifié n'est jamais écrasé ; une image plus récente ne livre que le
   nouveau ; un projet supprimé n'est pas recréé ; une ancienne installation est complétée ; sans

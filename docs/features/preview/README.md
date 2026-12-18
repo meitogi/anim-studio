@@ -83,6 +83,7 @@ format, unsaved values) is kept by the browser with the tabs. Shapes : [DATA.md]
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/preview/](../../tests/preview/README.md)
 - `test/preview/params-runtime.test.mjs`, `params-dom.test.mjs`, `params-api.test.mjs` — the
   runtime's values, the form, the route and its refusals.
 - `test/preview/preview-goto.test.mjs`, `preview-tabs.test.mjs` — « Aller à », the step buttons,

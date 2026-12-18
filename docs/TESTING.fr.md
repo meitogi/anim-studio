@@ -26,6 +26,7 @@ token, aucun ne coûte quoi que ce soit.
 - [test/tabs-dom.mjs](../test/tabs-dom.mjs) — l'aide des tests d'écran : `web/tabs.js` chargé dans une fenêtre jsdom
 - [test/mock-api/mock.mjs](../test/mock-api/mock.mjs), [test/compose.mock.yaml](../test/compose.mock.yaml), [test/ws-client.mjs](../test/ws-client.mjs) — le niveau « fausse API »
 - [features/README.md](features/README.md) — quels tests nomment les fichiers de quelle fonctionnalité, écrit par `scripts/feature-map.mjs`
+- [tests/](tests/README.fr.md) — le cahier de tests : chaque test, pourquoi il existe, ce qu'il vérifie, ce qu'il ne voit pas
 - [dev/rules/tests.fr.md](dev/rules/tests.fr.md) — comment écrire un test, et comment le kit choisit ceux qu'il lance
 
 Un nouveau test va dans le dossier de sa fonctionnalité ; `npm test` et `test:view`

@@ -72,6 +72,7 @@ the key is stored. Shapes : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/token-pin/](../../tests/token-pin/README.md)
 - `test/token-pin/vault.test.mjs` — Node's WebCrypto : round trip, wrong code, erase at 5, the
   try spent first, two checks at once, an altered record, no clear text in the record.
 - `test/token-pin/unlock-dom.test.mjs` — jsdom against the real `index.html` : what reaches

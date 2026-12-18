@@ -41,4 +41,6 @@ un clic ouvre Aide › « Contexte, limites, cache » à la section de la pastil
 Les fichiers, les messages lus et les tests : voir la partie Technical de
 [README.md](README.md#technical). Données gardées : [DATA.md](DATA.md).
 
+Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/session-gate/](../../tests/session-gate/README.fr.md)
+
 </details>

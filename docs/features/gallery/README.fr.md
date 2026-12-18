@@ -78,6 +78,7 @@ garde une vignette par animation et le tri choisi. Formes : [DATA.md](DATA.md).
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/gallery/](../../tests/gallery/README.fr.md)
 - `test/gallery/gallery.test.mjs` — `listAnimations` (index.html obligatoire, meta.json, un
   meta.json cassé ignoré, CREDITS.md, titre, ordre, dossiers à point), les routes et le contrôle
   d'origine, la politique de sécurité de la page, l'origine d'aperçu en lecture seule, sans

@@ -94,6 +94,7 @@ l'archive. Formes : [DATA.md](DATA.md).
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/core-split/](../../tests/core-split/README.fr.md)
 `test/core-split/` : `archive`, `update` (clé d'essai créée dans le test : signature fausse,
 sha256 faux, autre moteur, archive tronquée, chemin hors de l'app, rien d'écrit à chaque fois),
 `launch` (fausses apps : retour en arrière), `core-inputs`, `release`, `page`. Pas testés ici :

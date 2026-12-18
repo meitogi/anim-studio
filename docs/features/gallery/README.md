@@ -78,6 +78,7 @@ one still per animation and the chosen sort. Shapes : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/gallery/](../../tests/gallery/README.md)
 - `test/gallery/gallery.test.mjs` — `listAnimations` (index.html needed, meta.json, a broken one
   ignored, CREDITS.md, title, order, dot folders), the routes and the Origin check, the page's
   content security policy, the preview origin read-only with no `/api` and no way out of `/work`.

@@ -78,6 +78,7 @@ until it restarts. Shapes : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/network/](../../tests/network/README.md)
 - `test/network/gateway.test.mjs` — the shipped list, host matching, private addresses, the
   Origin rule, session and always, CONNECT refusals by reason, the tunnel to the checked
   address, the page's headers, the reverse proxy and its starting and stuck pages.

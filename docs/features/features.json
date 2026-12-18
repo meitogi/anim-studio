@@ -237,7 +237,8 @@
 			"template/toolkit/",
 			"scripts/dev-forward.mjs",
 			"scripts/feature-map.mjs",
-			"scripts/atlas.mjs"
+			"scripts/atlas.mjs",
+			"scripts/test-book.mjs"
 		]
 	},
 	"zones": {

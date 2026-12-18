@@ -73,6 +73,7 @@ each request. Shapes : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/pages/](../../tests/pages/README.md)
 - `test/pages/pages.test.mjs` — the page under its policy, the file API (write, read, list,
   delete, refusals), `/work` read-only, `GET /api/pages`, the runtime against the real server.
 - `test/pages/page-guard.test.mjs` — every protected path, Claude's home, the token, path
