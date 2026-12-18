@@ -66,6 +66,8 @@ services:
       - claude-home:/home/node/.claude-legacy:ro
       # The updated app, read-only here : core/launch.mjs runs the newest of it and the image's.
       - app-code:/opt/anim-studio/apps:ro
+      # Packs Claude installed on demand (runtime/anim-pack.mjs) : outside every module path of the server.
+      - packs:/packs
     cap_drop: [ALL]
     read_only: true
     # Claude Code runs every command in a bubblewrap sandbox (own PID and user
@@ -97,3 +99,4 @@ volumes:
   claude-home:
   gateway-data:
   app-code:
+  packs:

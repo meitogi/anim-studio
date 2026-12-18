@@ -1,0 +1,56 @@
+/* Paramètres › Stockage (storage.js) : one thin line per pack — name, size,
+   last use, a link-style button no taller than the line ; details on hover. */
+.storage-list {
+	list-style: none;
+	margin: 0.6rem 0 0.4rem;
+	padding: 0;
+}
+.pack-line {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 5.5rem 8.5rem auto;
+	align-items: center;
+	column-gap: 1rem;
+	padding: 0.35rem 0.25rem;
+	border-bottom: 1px solid var(--line);
+	font-size: var(--fs-ui);
+	line-height: 1.4;
+}
+.pack-line:hover {
+	background: var(--hover);
+}
+.pack-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.pack-size {
+	text-align: right;
+	font-variant-numeric: tabular-nums;
+}
+.pack-used {
+	font-size: var(--fs-small);
+}
+.pack-line .pack-remove {
+	justify-self: end;
+	font-size: var(--fs-small);
+	line-height: 1.4;
+	padding: 0;
+	min-height: 0;
+	height: auto;
+}
+.pack-line.propose .pack-remove {
+	color: var(--warn);
+	font-weight: 600;
+}
+.storage-note {
+	margin: 0.3rem 0;
+}
+@media (max-width: 640px) {
+	.pack-line {
+		grid-template-columns: minmax(0, 1fr) auto;
+		row-gap: 0.1rem;
+	}
+	.pack-used {
+		grid-column: 1;
+	}
+}

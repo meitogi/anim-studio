@@ -94,7 +94,8 @@ RUN cd /toolkit && npm ci && mv node_modules /node_modules \
 
 # The small files : Claude Code's settings, the toolkit's manifest (the
 # launcher refuses an app whose copy differs), core/ (VERSION, the launcher,
-# the update key), `claude` on the PATH, and the folders the app user owns.
+# the update key), `claude` on the PATH, and the folders the app user owns
+# (/packs : the pack store's volume takes its owner from it).
 FROM node:26-slim AS extras
 ARG FIXED_TIME
 # Claude Code settings for every session, at policy level (outside /work,
@@ -210,8 +211,8 @@ EOF
 COPY template/toolkit/package.json template/toolkit/package-lock.json /out/opt/anim-studio/toolkit/
 COPY core /out/opt/anim-studio/core
 COPY --from=deps /out/ /out/
-RUN mkdir -p /out/home/node/.claude /out/work /out/opt/anim-studio/apps \
- && chown 1000:1000 /out/home/node /out/home/node/.claude /out/work /out/opt/anim-studio/apps \
+RUN mkdir -p /out/home/node/.claude /out/work /out/opt/anim-studio/apps /out/packs \
+ && chown 1000:1000 /out/home/node /out/home/node/.claude /out/work /out/opt/anim-studio/apps /out/packs \
  && find /out -exec touch -h -d "@$FIXED_TIME" {} +
 
 FROM node:26-slim AS core

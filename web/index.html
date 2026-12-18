@@ -38,6 +38,8 @@
 <script src="/shortcuts.js" type="module"></script>
 <link rel="stylesheet" href="/settings.css">
 <script src="/settings.js" type="module"></script>
+<link rel="stylesheet" href="/storage.css">
+<script src="/storage.js" type="module"></script>
 <link rel="stylesheet" href="/help.css">
 <script src="/help.js" type="module"></script>
 <link rel="stylesheet" href="/gate.css">
@@ -330,6 +332,7 @@
     <button type="button" role="tab" data-tab="token" aria-selected="true">Token</button>
     <button type="button" role="tab" data-tab="shortcuts" aria-selected="false">Raccourcis</button>
     <button type="button" role="tab" data-tab="notify" aria-selected="false">Notifications</button>
+    <button type="button" role="tab" data-tab="storage" aria-selected="false">Stockage</button>
   </nav>
   <section role="tabpanel" data-tab="token" aria-labelledby="token-title">
     <h3 id="token-title">Colle ton token Claude Code pour commencer</h3>
@@ -371,6 +374,12 @@
       <span id="notify-state" class="notify-state small" hidden></span>
       <p class="muted small">Quand un export se termine, et quand Claude a fini pendant que tu es sur un autre onglet ou une autre fenêtre. Activées par défaut : le navigateur te les demande au premier export ou au premier message.</p>
     </div>
+  </section>
+  <section role="tabpanel" data-tab="storage" aria-label="Stockage" hidden>
+    <p class="muted small">Les packs : des bibliothèques que Claude installe quand une animation en a besoin. Une animation qui en importe un retiré le fait réinstaller.</p>
+    <ul id="storage-list" class="storage-list"></ul>
+    <p id="storage-total" class="muted small"></p>
+    <p id="storage-note" class="storage-note small" role="status" hidden></p>
   </section>
 </dialog>
 
