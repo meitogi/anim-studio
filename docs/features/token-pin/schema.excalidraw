@@ -8,8 +8,8 @@
       "type": "rectangle",
       "x": 80,
       "y": 80,
-      "width": 980,
-      "height": 880,
+      "width": 1080,
+      "height": 740,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -23,9 +23,9 @@
       "roundness": {
         "type": 3
       },
-      "seed": 100071,
+      "seed": 100063,
       "version": 1,
-      "versionNonce": 100072,
+      "versionNonce": 100064,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
@@ -36,10 +36,10 @@
     {
       "id": "zone1",
       "type": "rectangle",
-      "x": 1120,
-      "y": 740,
+      "x": 1280,
+      "y": 600,
       "width": 340,
-      "height": 680,
+      "height": 720,
       "angle": 0,
       "strokeColor": "#868e96",
       "backgroundColor": "transparent",
@@ -53,9 +53,9 @@
       "roundness": {
         "type": 3
       },
-      "seed": 100075,
+      "seed": 100067,
       "version": 1,
-      "versionNonce": 100076,
+      "versionNonce": 100068,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
@@ -68,7 +68,7 @@
       "type": "text",
       "x": 40,
       "y": 40,
-      "width": 773,
+      "width": 807,
       "height": 35,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -90,7 +90,7 @@
       "link": null,
       "locked": false,
       "index": "a0",
-      "text": "Keeping the Claude access : what can read what",
+      "text": "« Déverrouiller le studio » : what can read what",
       "fontSize": 28,
       "fontFamily": 5,
       "textAlign": "left",
@@ -98,7 +98,7 @@
       "baseline": 26,
       "lineHeight": 1.25,
       "containerId": null,
-      "originalText": "Keeping the Claude access : what can read what",
+      "originalText": "« Déverrouiller le studio » : what can read what",
       "autoResize": true
     },
     {
@@ -132,7 +132,7 @@
         },
         {
           "type": "arrow",
-          "id": "ar-pin-kdf"
+          "id": "ar-pin-key"
         }
       ],
       "updated": 1717689600000,
@@ -181,7 +181,7 @@
     {
       "id": "pages",
       "type": "rectangle",
-      "x": 680,
+      "x": 780,
       "y": 160,
       "width": 360,
       "height": 100,
@@ -220,7 +220,7 @@
     {
       "id": "pages-t",
       "type": "text",
-      "x": 716,
+      "x": 816,
       "y": 185,
       "width": 288,
       "height": 50,
@@ -256,12 +256,12 @@
       "autoResize": true
     },
     {
-      "id": "kdf",
+      "id": "key",
       "type": "rectangle",
-      "x": 160,
-      "y": 380,
-      "width": 280,
-      "height": 100,
+      "x": 120,
+      "y": 420,
+      "width": 340,
+      "height": 120,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "#b2f2bb",
@@ -282,15 +282,19 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "kdf-t"
+          "id": "key-t"
         },
         {
           "type": "arrow",
-          "id": "ar-pin-kdf"
+          "id": "ar-pin-key"
         },
         {
           "type": "arrow",
-          "id": "ar-kdf-key"
+          "id": "ar-idb-key"
+        },
+        {
+          "type": "arrow",
+          "id": "ar-key-plain"
         }
       ],
       "updated": 1717689600000,
@@ -299,12 +303,12 @@
       "index": "a5"
     },
     {
-      "id": "kdf-t",
+      "id": "key-t",
       "type": "text",
-      "x": 192,
-      "y": 405,
-      "width": 216,
-      "height": 50,
+      "x": 158,
+      "y": 442.5,
+      "width": 264,
+      "height": 75,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -325,27 +329,27 @@
       "link": null,
       "locked": false,
       "index": "a6",
-      "text": "PBKDF2-SHA-256\n600 000 iterations",
+      "text": "PBKDF2-SHA-256 600 000\n-> AES-256-GCM key,\nnot extractable",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 18,
       "lineHeight": 1.25,
-      "containerId": "kdf",
-      "originalText": "PBKDF2-SHA-256\n600 000 iterations",
+      "containerId": "key",
+      "originalText": "PBKDF2-SHA-256 600 000\n-> AES-256-GCM key,\nnot extractable",
       "autoResize": true
     },
     {
-      "id": "key",
+      "id": "idb",
       "type": "rectangle",
-      "x": 180,
-      "y": 600,
-      "width": 240,
-      "height": 100,
+      "x": 780,
+      "y": 420,
+      "width": 340,
+      "height": 120,
       "angle": 0,
       "strokeColor": "#1e1e1e",
-      "backgroundColor": "#b2f2bb",
+      "backgroundColor": "#ffec99",
       "fillStyle": "solid",
       "strokeWidth": 2,
       "strokeStyle": "solid",
@@ -363,11 +367,7 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "key-t"
-        },
-        {
-          "type": "arrow",
-          "id": "ar-kdf-key"
+          "id": "idb-t"
         },
         {
           "type": "arrow",
@@ -375,7 +375,7 @@
         },
         {
           "type": "arrow",
-          "id": "ar-key-plain"
+          "id": "ar-pages-idb"
         }
       ],
       "updated": 1717689600000,
@@ -384,12 +384,12 @@
       "index": "a7"
     },
     {
-      "id": "key-t",
+      "id": "idb-t",
       "type": "text",
-      "x": 210,
-      "y": 625,
-      "width": 180,
-      "height": 50,
+      "x": 812,
+      "y": 442.5,
+      "width": 276,
+      "height": 75,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -410,27 +410,27 @@
       "link": null,
       "locked": false,
       "index": "a8",
-      "text": "AES-256-GCM key\nnot extractable",
+      "text": "IndexedDB of the page\nsealed token, salt, IV,\ntries left (5)",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 18,
       "lineHeight": 1.25,
-      "containerId": "key",
-      "originalText": "AES-256-GCM key\nnot extractable",
+      "containerId": "idb",
+      "originalText": "IndexedDB of the page\nsealed token, salt, IV,\ntries left (5)",
       "autoResize": true
     },
     {
-      "id": "idb",
+      "id": "plain",
       "type": "rectangle",
-      "x": 680,
-      "y": 600,
+      "x": 120,
+      "y": 680,
       "width": 340,
-      "height": 120,
+      "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
-      "backgroundColor": "#ffec99",
+      "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
       "strokeStyle": "solid",
@@ -448,15 +448,15 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "idb-t"
+          "id": "plain-t"
         },
         {
           "type": "arrow",
-          "id": "ar-idb-key"
+          "id": "ar-key-plain"
         },
         {
           "type": "arrow",
-          "id": "ar-pages-idb"
+          "id": "ar-plain-server"
         }
       ],
       "updated": 1717689600000,
@@ -465,12 +465,12 @@
       "index": "a9"
     },
     {
-      "id": "idb-t",
+      "id": "plain-t",
       "type": "text",
-      "x": 712,
-      "y": 622.5,
+      "x": 152,
+      "y": 705,
       "width": 276,
-      "height": 75,
+      "height": 50,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -491,27 +491,27 @@
       "link": null,
       "locked": false,
       "index": "aA",
-      "text": "IndexedDB of :26300\nsealed token, salt, IV,\ntries left (5)",
+      "text": "The token in clear\none moment, in the page",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 18,
       "lineHeight": 1.25,
-      "containerId": "idb",
-      "originalText": "IndexedDB of :26300\nsealed token, salt, IV,\ntries left (5)",
+      "containerId": "plain",
+      "originalText": "The token in clear\none moment, in the page",
       "autoResize": true
     },
     {
-      "id": "plain",
+      "id": "server",
       "type": "rectangle",
-      "x": 120,
-      "y": 820,
-      "width": 340,
+      "x": 1340,
+      "y": 680,
+      "width": 240,
       "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
+      "backgroundColor": "#ffc9c9",
       "fillStyle": "solid",
       "strokeWidth": 2,
       "strokeStyle": "solid",
@@ -529,15 +529,15 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "plain-t"
-        },
-        {
-          "type": "arrow",
-          "id": "ar-key-plain"
+          "id": "server-t"
         },
         {
           "type": "arrow",
           "id": "ar-plain-server"
+        },
+        {
+          "type": "arrow",
+          "id": "ar-server-child"
         }
       ],
       "updated": 1717689600000,
@@ -546,11 +546,11 @@
       "index": "aB"
     },
     {
-      "id": "plain-t",
+      "id": "server-t",
       "type": "text",
-      "x": 152,
-      "y": 845,
-      "width": 276,
+      "x": 1382,
+      "y": 705,
+      "width": 156,
       "height": 50,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -572,27 +572,27 @@
       "link": null,
       "locked": false,
       "index": "aC",
-      "text": "The token in clear\none moment, in the page",
+      "text": "Studio server\nmemory only",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 18,
       "lineHeight": 1.25,
-      "containerId": "plain",
-      "originalText": "The token in clear\none moment, in the page",
+      "containerId": "server",
+      "originalText": "Studio server\nmemory only",
       "autoResize": true
     },
     {
-      "id": "server",
+      "id": "child",
       "type": "rectangle",
-      "x": 1180,
-      "y": 820,
+      "x": 1340,
+      "y": 920,
       "width": 240,
       "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
-      "backgroundColor": "#ffc9c9",
+      "backgroundColor": "#b2f2bb",
       "fillStyle": "solid",
       "strokeWidth": 2,
       "strokeStyle": "solid",
@@ -610,15 +610,15 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "server-t"
-        },
-        {
-          "type": "arrow",
-          "id": "ar-plain-server"
+          "id": "child-t"
         },
         {
           "type": "arrow",
           "id": "ar-server-child"
+        },
+        {
+          "type": "arrow",
+          "id": "ar-child-cmds"
         }
       ],
       "updated": 1717689600000,
@@ -627,11 +627,11 @@
       "index": "aD"
     },
     {
-      "id": "server-t",
+      "id": "child-t",
       "type": "text",
-      "x": 1222,
-      "y": 845,
-      "width": 156,
+      "x": 1376,
+      "y": 945,
+      "width": 168,
       "height": 50,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -653,27 +653,27 @@
       "link": null,
       "locked": false,
       "index": "aE",
-      "text": "Studio server\nmemory only",
+      "text": "claude process\nits own env",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 18,
       "lineHeight": 1.25,
-      "containerId": "server",
-      "originalText": "Studio server\nmemory only",
+      "containerId": "child",
+      "originalText": "claude process\nits own env",
       "autoResize": true
     },
     {
-      "id": "child",
+      "id": "cmds",
       "type": "rectangle",
-      "x": 1180,
-      "y": 1040,
-      "width": 240,
+      "x": 1320,
+      "y": 1180,
+      "width": 280,
       "height": 100,
       "angle": 0,
       "strokeColor": "#1e1e1e",
-      "backgroundColor": "#b2f2bb",
+      "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
       "strokeStyle": "solid",
@@ -691,11 +691,7 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "child-t"
-        },
-        {
-          "type": "arrow",
-          "id": "ar-server-child"
+          "id": "cmds-t"
         },
         {
           "type": "arrow",
@@ -708,11 +704,11 @@
       "index": "aF"
     },
     {
-      "id": "child-t",
+      "id": "cmds-t",
       "type": "text",
-      "x": 1216,
-      "y": 1065,
-      "width": 168,
+      "x": 1358,
+      "y": 1205,
+      "width": 204,
       "height": 50,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -734,24 +730,24 @@
       "link": null,
       "locked": false,
       "index": "aG",
-      "text": "claude process\nits own env",
+      "text": "Claude's commands\nin their sandbox",
       "fontSize": 20,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 18,
       "lineHeight": 1.25,
-      "containerId": "child",
-      "originalText": "claude process\nits own env",
+      "containerId": "cmds",
+      "originalText": "Claude's commands\nin their sandbox",
       "autoResize": true
     },
     {
-      "id": "cmds",
-      "type": "rectangle",
-      "x": 1160,
-      "y": 1280,
-      "width": 280,
-      "height": 100,
+      "id": "ar-pin-key",
+      "type": "arrow",
+      "x": 290,
+      "y": 260,
+      "width": 0,
+      "height": 160,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -763,7 +759,7 @@
       "groupIds": [],
       "frameId": null,
       "roundness": {
-        "type": 3
+        "type": 2
       },
       "seed": 100035,
       "version": 1,
@@ -772,25 +768,45 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "cmds-t"
-        },
-        {
-          "type": "arrow",
-          "id": "ar-child-cmds"
+          "id": "ar-pin-key-l"
         }
       ],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aH"
+      "index": "aH",
+      "points": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          160
+        ]
+      ],
+      "lastCommittedPoint": null,
+      "startBinding": {
+        "elementId": "pin",
+        "focus": 0,
+        "gap": 8
+      },
+      "endBinding": {
+        "elementId": "key",
+        "focus": 0,
+        "gap": 8
+      },
+      "startArrowhead": null,
+      "endArrowhead": "arrow",
+      "elbowed": false
     },
     {
-      "id": "cmds-t",
+      "id": "ar-pin-key-l",
       "type": "text",
-      "x": 1198,
-      "y": 1305,
-      "width": 204,
-      "height": 50,
+      "x": 227.5,
+      "y": 330,
+      "width": 125,
+      "height": 20,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -811,24 +827,24 @@
       "link": null,
       "locked": false,
       "index": "aI",
-      "text": "Claude's commands\nin their sandbox",
-      "fontSize": 20,
+      "text": "1 code + salt",
+      "fontSize": 16,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
-      "baseline": 18,
+      "baseline": 14,
       "lineHeight": 1.25,
-      "containerId": "cmds",
-      "originalText": "Claude's commands\nin their sandbox",
+      "containerId": "ar-pin-key",
+      "originalText": "1 code + salt",
       "autoResize": true
     },
     {
-      "id": "ar-pin-kdf",
+      "id": "ar-idb-key",
       "type": "arrow",
-      "x": 290,
-      "y": 260,
-      "width": 10,
-      "height": 120,
+      "x": 780,
+      "y": 480,
+      "width": 320,
+      "height": 0,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -849,7 +865,7 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "ar-pin-kdf-l"
+          "id": "ar-idb-key-l"
         }
       ],
       "updated": 1717689600000,
@@ -862,18 +878,18 @@
           0
         ],
         [
-          10,
-          120
+          -320,
+          0
         ]
       ],
       "lastCommittedPoint": null,
       "startBinding": {
-        "elementId": "pin",
+        "elementId": "idb",
         "focus": 0,
         "gap": 8
       },
       "endBinding": {
-        "elementId": "kdf",
+        "elementId": "key",
         "focus": 0,
         "gap": 8
       },
@@ -882,11 +898,11 @@
       "elbowed": false
     },
     {
-      "id": "ar-pin-kdf-l",
+      "id": "ar-idb-key-l",
       "type": "text",
-      "x": 232.5,
-      "y": 310,
-      "width": 125,
+      "x": 552.5,
+      "y": 470,
+      "width": 135,
       "height": 20,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -908,24 +924,24 @@
       "link": null,
       "locked": false,
       "index": "aK",
-      "text": "+ random salt",
+      "text": "2 sealed token",
       "fontSize": 16,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 14,
       "lineHeight": 1.25,
-      "containerId": "ar-pin-kdf",
-      "originalText": "+ random salt",
+      "containerId": "ar-idb-key",
+      "originalText": "2 sealed token",
       "autoResize": true
     },
     {
-      "id": "ar-kdf-key",
+      "id": "ar-key-plain",
       "type": "arrow",
-      "x": 300,
-      "y": 480,
+      "x": 290,
+      "y": 540,
       "width": 0,
-      "height": 120,
+      "height": 140,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -946,7 +962,7 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "ar-kdf-key-l"
+          "id": "ar-key-plain-l"
         }
       ],
       "updated": 1717689600000,
@@ -960,17 +976,17 @@
         ],
         [
           0,
-          120
+          140
         ]
       ],
       "lastCommittedPoint": null,
       "startBinding": {
-        "elementId": "kdf",
+        "elementId": "key",
         "focus": 0,
         "gap": 8
       },
       "endBinding": {
-        "elementId": "key",
+        "elementId": "plain",
         "focus": 0,
         "gap": 8
       },
@@ -979,11 +995,11 @@
       "elbowed": false
     },
     {
-      "id": "ar-kdf-key-l",
+      "id": "ar-key-plain-l",
       "type": "text",
-      "x": 271,
-      "y": 530,
-      "width": 58,
+      "x": 246.5,
+      "y": 600,
+      "width": 87,
       "height": 20,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1005,24 +1021,24 @@
       "link": null,
       "locked": false,
       "index": "aM",
-      "text": "derive",
+      "text": "3 decrypt",
       "fontSize": 16,
       "fontFamily": 5,
       "textAlign": "center",
       "verticalAlign": "middle",
       "baseline": 14,
       "lineHeight": 1.25,
-      "containerId": "ar-kdf-key",
-      "originalText": "derive",
+      "containerId": "ar-key-plain",
+      "originalText": "3 decrypt",
       "autoResize": true
     },
     {
-      "id": "ar-idb-key",
+      "id": "ar-plain-server",
       "type": "arrow",
-      "x": 680,
-      "y": 660,
-      "width": 260,
-      "height": 10,
+      "x": 460,
+      "y": 730,
+      "width": 880,
+      "height": 0,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1043,7 +1059,7 @@
       "boundElements": [
         {
           "type": "text",
-          "id": "ar-idb-key-l"
+          "id": "ar-plain-server-l"
         }
       ],
       "updated": 1717689600000,
@@ -1056,201 +1072,7 @@
           0
         ],
         [
-          -260,
-          -10
-        ]
-      ],
-      "lastCommittedPoint": null,
-      "startBinding": {
-        "elementId": "idb",
-        "focus": 0,
-        "gap": 8
-      },
-      "endBinding": {
-        "elementId": "key",
-        "focus": 0,
-        "gap": 8
-      },
-      "startArrowhead": null,
-      "endArrowhead": "arrow",
-      "elbowed": false
-    },
-    {
-      "id": "ar-idb-key-l",
-      "type": "text",
-      "x": 506.5,
-      "y": 645,
-      "width": 87,
-      "height": 20,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 100049,
-      "version": 1,
-      "versionNonce": 100050,
-      "isDeleted": false,
-      "boundElements": [],
-      "updated": 1717689600000,
-      "link": null,
-      "locked": false,
-      "index": "aO",
-      "text": "blob + IV",
-      "fontSize": 16,
-      "fontFamily": 5,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "baseline": 14,
-      "lineHeight": 1.25,
-      "containerId": "ar-idb-key",
-      "originalText": "blob + IV",
-      "autoResize": true
-    },
-    {
-      "id": "ar-key-plain",
-      "type": "arrow",
-      "x": 300,
-      "y": 700,
-      "width": 10,
-      "height": 120,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 2
-      },
-      "seed": 100051,
-      "version": 1,
-      "versionNonce": 100052,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "ar-key-plain-l"
-        }
-      ],
-      "updated": 1717689600000,
-      "link": null,
-      "locked": false,
-      "index": "aP",
-      "points": [
-        [
-          0,
-          0
-        ],
-        [
-          -10,
-          120
-        ]
-      ],
-      "lastCommittedPoint": null,
-      "startBinding": {
-        "elementId": "key",
-        "focus": 0,
-        "gap": 8
-      },
-      "endBinding": {
-        "elementId": "plain",
-        "focus": 0,
-        "gap": 8
-      },
-      "startArrowhead": null,
-      "endArrowhead": "arrow",
-      "elbowed": false
-    },
-    {
-      "id": "ar-key-plain-l",
-      "type": "text",
-      "x": 261,
-      "y": 750,
-      "width": 68,
-      "height": 20,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 100053,
-      "version": 1,
-      "versionNonce": 100054,
-      "isDeleted": false,
-      "boundElements": [],
-      "updated": 1717689600000,
-      "link": null,
-      "locked": false,
-      "index": "aQ",
-      "text": "decrypt",
-      "fontSize": 16,
-      "fontFamily": 5,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "baseline": 14,
-      "lineHeight": 1.25,
-      "containerId": "ar-key-plain",
-      "originalText": "decrypt",
-      "autoResize": true
-    },
-    {
-      "id": "ar-plain-server",
-      "type": "arrow",
-      "x": 460,
-      "y": 870,
-      "width": 720,
-      "height": 0,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": {
-        "type": 2
-      },
-      "seed": 100055,
-      "version": 1,
-      "versionNonce": 100056,
-      "isDeleted": false,
-      "boundElements": [
-        {
-          "type": "text",
-          "id": "ar-plain-server-l"
-        }
-      ],
-      "updated": 1717689600000,
-      "link": null,
-      "locked": false,
-      "index": "aR",
-      "points": [
-        [
-          0,
-          0
-        ],
-        [
-          720,
+          880,
           0
         ]
       ],
@@ -1272,9 +1094,9 @@
     {
       "id": "ar-plain-server-l",
       "type": "text",
-      "x": 671,
-      "y": 860,
-      "width": 298,
+      "x": 818,
+      "y": 720,
+      "width": 164,
       "height": 20,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1287,16 +1109,16 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 100057,
+      "seed": 100049,
       "version": 1,
-      "versionNonce": 100058,
+      "versionNonce": 100050,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aS",
-      "text": "POST /api/token, as when pasted",
+      "index": "aO",
+      "text": "4 POST /api/token",
       "fontSize": 16,
       "fontFamily": 5,
       "textAlign": "center",
@@ -1304,16 +1126,16 @@
       "baseline": 14,
       "lineHeight": 1.25,
       "containerId": "ar-plain-server",
-      "originalText": "POST /api/token, as when pasted",
+      "originalText": "4 POST /api/token",
       "autoResize": true
     },
     {
       "id": "ar-server-child",
       "type": "arrow",
-      "x": 1300,
-      "y": 920,
+      "x": 1460,
+      "y": 780,
       "width": 0,
-      "height": 120,
+      "height": 140,
       "angle": 0,
       "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
@@ -1327,9 +1149,9 @@
       "roundness": {
         "type": 2
       },
-      "seed": 100059,
+      "seed": 100051,
       "version": 1,
-      "versionNonce": 100060,
+      "versionNonce": 100052,
       "isDeleted": false,
       "boundElements": [
         {
@@ -1340,7 +1162,7 @@
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aT",
+      "index": "aP",
       "points": [
         [
           0,
@@ -1348,7 +1170,7 @@
         ],
         [
           0,
-          120
+          140
         ]
       ],
       "lastCommittedPoint": null,
@@ -1369,9 +1191,9 @@
     {
       "id": "ar-server-child-l",
       "type": "text",
-      "x": 1223,
-      "y": 970,
-      "width": 154,
+      "x": 1373.5,
+      "y": 840,
+      "width": 173,
       "height": 20,
       "angle": 0,
       "strokeColor": "#1e1e1e",
@@ -1384,16 +1206,16 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 100061,
+      "seed": 100053,
       "version": 1,
-      "versionNonce": 100062,
+      "versionNonce": 100054,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aU",
-      "text": "env of the child",
+      "index": "aQ",
+      "text": "5 env of the child",
       "fontSize": 16,
       "fontFamily": 5,
       "textAlign": "center",
@@ -1401,16 +1223,16 @@
       "baseline": 14,
       "lineHeight": 1.25,
       "containerId": "ar-server-child",
-      "originalText": "env of the child",
+      "originalText": "5 env of the child",
       "autoResize": true
     },
     {
       "id": "ar-child-cmds",
       "type": "arrow",
-      "x": 1300,
-      "y": 1140,
+      "x": 1460,
+      "y": 1020,
       "width": 0,
-      "height": 140,
+      "height": 160,
       "angle": 0,
       "strokeColor": "#e03131",
       "backgroundColor": "transparent",
@@ -1424,9 +1246,9 @@
       "roundness": {
         "type": 2
       },
-      "seed": 100063,
+      "seed": 100055,
       "version": 1,
-      "versionNonce": 100064,
+      "versionNonce": 100056,
       "isDeleted": false,
       "boundElements": [
         {
@@ -1437,7 +1259,7 @@
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aV",
+      "index": "aR",
       "points": [
         [
           0,
@@ -1445,7 +1267,7 @@
         ],
         [
           0,
-          140
+          160
         ]
       ],
       "lastCommittedPoint": null,
@@ -1466,8 +1288,8 @@
     {
       "id": "ar-child-cmds-l",
       "type": "text",
-      "x": 1189.5,
-      "y": 1200,
+      "x": 1349.5,
+      "y": 1090,
       "width": 221,
       "height": 20,
       "angle": 0,
@@ -1481,15 +1303,15 @@
       "groupIds": [],
       "frameId": null,
       "roundness": null,
-      "seed": 100065,
+      "seed": 100057,
       "version": 1,
-      "versionNonce": 100066,
+      "versionNonce": 100058,
       "isDeleted": false,
       "boundElements": [],
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aW",
+      "index": "aS",
       "text": "env scrubbed : no token",
       "fontSize": 16,
       "fontFamily": 5,
@@ -1504,10 +1326,10 @@
     {
       "id": "ar-pages-idb",
       "type": "arrow",
-      "x": 860,
+      "x": 960,
       "y": 260,
       "width": 10,
-      "height": 340,
+      "height": 160,
       "angle": 0,
       "strokeColor": "#e03131",
       "backgroundColor": "transparent",
@@ -1521,9 +1343,9 @@
       "roundness": {
         "type": 2
       },
-      "seed": 100067,
+      "seed": 100059,
       "version": 1,
-      "versionNonce": 100068,
+      "versionNonce": 100060,
       "isDeleted": false,
       "boundElements": [
         {
@@ -1534,7 +1356,7 @@
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aX",
+      "index": "aT",
       "points": [
         [
           0,
@@ -1542,7 +1364,7 @@
         ],
         [
           -10,
-          340
+          160
         ]
       ],
       "lastCommittedPoint": null,
@@ -1563,12 +1385,88 @@
     {
       "id": "ar-pages-idb-l",
       "type": "text",
-      "x": 739.5,
-      "y": 420,
+      "x": 839.5,
+      "y": 330,
       "width": 231,
       "height": 20,
       "angle": 0,
       "strokeColor": "#e03131",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 100061,
+      "version": 1,
+      "versionNonce": 100062,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1717689600000,
+      "link": null,
+      "locked": false,
+      "index": "aU",
+      "text": "other origin : no access",
+      "fontSize": 16,
+      "fontFamily": 5,
+      "textAlign": "center",
+      "verticalAlign": "middle",
+      "baseline": 14,
+      "lineHeight": 1.25,
+      "containerId": "ar-pages-idb",
+      "originalText": "other origin : no access",
+      "autoResize": true
+    },
+    {
+      "id": "zone0-h",
+      "type": "text",
+      "x": 100,
+      "y": 94,
+      "width": 348,
+      "height": 25,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
+      "backgroundColor": "transparent",
+      "fillStyle": "solid",
+      "strokeWidth": 2,
+      "strokeStyle": "solid",
+      "roughness": 1,
+      "opacity": 100,
+      "groupIds": [],
+      "frameId": null,
+      "roundness": null,
+      "seed": 100065,
+      "version": 1,
+      "versionNonce": 100066,
+      "isDeleted": false,
+      "boundElements": [],
+      "updated": 1717689600000,
+      "link": null,
+      "locked": false,
+      "index": "aV",
+      "text": "Your browser, the studio page",
+      "fontSize": 20,
+      "fontFamily": 5,
+      "textAlign": "left",
+      "verticalAlign": "top",
+      "baseline": 18,
+      "lineHeight": 1.25,
+      "containerId": null,
+      "originalText": "Your browser, the studio page",
+      "autoResize": true
+    },
+    {
+      "id": "zone1-h",
+      "type": "text",
+      "x": 1300,
+      "y": 614,
+      "width": 288,
+      "height": 25,
+      "angle": 0,
+      "strokeColor": "#1e1e1e",
       "backgroundColor": "transparent",
       "fillStyle": "solid",
       "strokeWidth": 2,
@@ -1586,83 +1484,7 @@
       "updated": 1717689600000,
       "link": null,
       "locked": false,
-      "index": "aY",
-      "text": "other origin : no access",
-      "fontSize": 16,
-      "fontFamily": 5,
-      "textAlign": "center",
-      "verticalAlign": "middle",
-      "baseline": 14,
-      "lineHeight": 1.25,
-      "containerId": "ar-pages-idb",
-      "originalText": "other origin : no access",
-      "autoResize": true
-    },
-    {
-      "id": "zone0-h",
-      "type": "text",
-      "x": 100,
-      "y": 94,
-      "width": 540,
-      "height": 25,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 100073,
-      "version": 1,
-      "versionNonce": 100074,
-      "isDeleted": false,
-      "boundElements": [],
-      "updated": 1717689600000,
-      "link": null,
-      "locked": false,
-      "index": "aZ",
-      "text": "Your browser, the studio page 127.0.0.1:26300",
-      "fontSize": 20,
-      "fontFamily": 5,
-      "textAlign": "left",
-      "verticalAlign": "top",
-      "baseline": 18,
-      "lineHeight": 1.25,
-      "containerId": null,
-      "originalText": "Your browser, the studio page 127.0.0.1:26300",
-      "autoResize": true
-    },
-    {
-      "id": "zone1-h",
-      "type": "text",
-      "x": 1140,
-      "y": 754,
-      "width": 288,
-      "height": 25,
-      "angle": 0,
-      "strokeColor": "#1e1e1e",
-      "backgroundColor": "transparent",
-      "fillStyle": "solid",
-      "strokeWidth": 2,
-      "strokeStyle": "solid",
-      "roughness": 1,
-      "opacity": 100,
-      "groupIds": [],
-      "frameId": null,
-      "roundness": null,
-      "seed": 100077,
-      "version": 1,
-      "versionNonce": 100078,
-      "isDeleted": false,
-      "boundElements": [],
-      "updated": 1717689600000,
-      "link": null,
-      "locked": false,
-      "index": "b0",
+      "index": "aW",
       "text": "The core (container app)",
       "fontSize": 20,
       "fontFamily": 5,
