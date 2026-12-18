@@ -51,7 +51,7 @@ for n in 1 2; do
 	layers "$reg/anim-studio-core:repro$n" > "$work/layers$n.txt"
 done
 echo '[4/7] core layers, build 1 | build 2 :'
-paste -d ' ' "$work/layers1.txt" "$work/layers2.txt" | awk '{ s = ($1 == $3) ? "same" : "DIFFERENT"; print "  " s "  " $2 " " $3 "  " $1 }'
+paste -d ' ' "$work/layers1.txt" "$work/layers2.txt" | awk '{ s = ($1 == $4) ? "same" : "DIFFERENT"; print "  " s "  " $2 " " $3 "  " $1 }'
 if cmp -s "$work/layers1.txt" "$work/layers2.txt"; then echo '      every layer identical'; else echo '      some layers differ (above)'; fi
 
 # scripts/core-layers.mjs as CI runs it (docker buildx imagetools), from the docker host's network.

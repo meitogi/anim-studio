@@ -4,7 +4,8 @@
 #     settings and the launcher (core/). Its version is core/VERSION ; it is
 #     built once per core version. Every heavy layer is made in its own stage,
 #     each file set to one fixed date, and copied with --link : rebuilt from
-#     nothing, it gives the same layers (`SOURCE_DATE_EPOCH` alone did not).
+#     nothing, it gives the same layers (`SOURCE_DATE_EPOCH` alone did not),
+#     all but the system packages' (apt, 40 MB), which date their files.
 #   target app (the default) — core plus the app (server, web, template,
 #     runtime, package.json) in one thin layer. CI passes CORE=<the published
 #     core>@sha256:… ; without it, the core stage below.
@@ -55,7 +56,8 @@ RUN set -e; \
     cp -P "/tmp/$f"/lib/*.so* /out/lib/; \
     cp "/tmp/$f/LICENSE.txt" /out/share/doc/ffmpeg/; \
     /out/bin/ffmpeg -hide_banner -version | head -1; \
-    find /out -exec touch -h -d "@$FIXED_TIME" {} +
+    mkdir -p /layer/usr && mv /out /layer/usr/local; \
+    find /layer -exec touch -h -d "@$FIXED_TIME" {} +
 
 # Node dependencies (the Agent SDK with Claude Code's native binary as an
 # optional dependency, xterm, mediabunny, node-pty, vite, ws). npm's hidden
@@ -76,7 +78,8 @@ RUN node -e "require('/opt/anim-studio/node_modules/node-pty')" \
       case "$d" in *musl) ;; *) ln -s "/opt/anim-studio/$d/claude" /out/usr/local/bin/claude ;; esac; \
     done \
  && /out/usr/local/bin/claude --version \
- && find node_modules /out -exec touch -h -d "@$FIXED_TIME" {} +
+ && mkdir -p /layer/opt/anim-studio && mv node_modules /layer/opt/anim-studio/ \
+ && find /layer /out -exec touch -h -d "@$FIXED_TIME" {} +
 
 # Animation toolkit (vite, gsap, three, pixi.js, fonts, icons…) : installed
 # in /node_modules — an ancestor of every /work folder, so Node and Vite
@@ -218,8 +221,10 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends bubblewrap ca-certificates curl git procps socat \
       fontconfig fonts-dejavu-core fonts-dejavu-mono \
  && rm -rf /var/lib/apt/lists/*
-COPY --link --from=deps /opt/anim-studio/node_modules /opt/anim-studio/node_modules
-COPY --link --from=ffmpeg /out/ /usr/local/
+# Copied to / : a layer copied elsewhere carries the parent folders with the
+# build's date, which gave each build a new layer.
+COPY --link --from=deps /layer/ /
+COPY --link --from=ffmpeg /layer/ /
 COPY --link --from=toolkit /node_modules /node_modules
 COPY --link --from=extras /out/ /
 USER node

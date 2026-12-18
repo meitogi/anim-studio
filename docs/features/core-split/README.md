@@ -50,8 +50,9 @@ says so instead of offering the button. 0.1.4 → 0.2.0 goes through the same in
 Measured on the published images (lane `core-split-design`, `tools/measure/update-download.mjs`) :
 0.1.1 → 0.1.4 re-downloaded 477 to 568 MB each time, even when no app file changed, because each
 rebuild gave every heavy layer a new identity. Now each core layer is built with fixed file dates
-and `COPY --link` : two builds from nothing give the same layers (`tools/measure/core-repro.sh`),
-and an app release reuses core by digest.
+and `COPY --link` : two builds from nothing give the same layers, all but the system packages'
+(apt, 40 MB, which dates its files) — `tools/measure/core-repro.sh`. Core is built once per core
+version anyway, and an app release reuses it by digest.
 
 | Change | 0.1 | Now | Gesture |
 |---|---|---|---|

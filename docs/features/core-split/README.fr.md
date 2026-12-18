@@ -51,8 +51,9 @@ rarement ; le panneau le dit au lieu de proposer le bouton. La 0.1.4 → 0.2.0 a
 Mesuré sur les images publiées (chantier `core-split-design`) : de 0.1.1 à 0.1.4, chaque mise à
 jour retéléchargeait 477 à 568 Mo, même sans fichier de l'app modifié. Chaque couche du moteur
 est maintenant construite avec des dates fixes et `COPY --link` : deux constructions depuis zéro
-donnent les mêmes couches (`tools/measure/core-repro.sh`), et une version de l'app réutilise le
-moteur par empreinte.
+donnent les mêmes couches, sauf celle des paquets système (apt, 40 Mo, qui date ses fichiers) —
+`tools/measure/core-repro.sh`. Le moteur n'est de toute façon construit qu'une fois par version,
+et une version de l'app le réutilise par empreinte.
 
 | Changement | 0.1 | Maintenant | Geste |
 |---|---|---|---|
