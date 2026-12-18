@@ -12,7 +12,8 @@ npm run gate -- --base main           format, style, et seulement les tests que 
 ```
 
 Le hook de pré-commit lance le kit de règles sur les fichiers indexés, et toute la
-suite quand du code a changé. Aucun test n'appelle Claude : aucun n'a besoin d'un
+suite quand du code a changé. Ses passages se suivent dans `wtf test watch`, comme ceux de
+`npm run test:view` (la porte affiche le même rapport). Aucun test n'appelle Claude : aucun n'a besoin d'un
 token, aucun ne coûte quoi que ce soit.
 
 ## Files

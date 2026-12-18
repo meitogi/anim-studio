@@ -20,7 +20,8 @@
     « wtf test run » ou « npm run test:view », ailleurs (un chantier dans
     son worktree, un autre terminal) : sa ligne de progression, ses
     échecs, sa fin. Attend un passage s'il n'y en a pas encore (Ctrl-C
-    pour quitter). Le hook de commit, lui, n'écrit pas encore ce journal.
+    pour quitter). Le hook de commit écrit le même journal : un commit
+    se suit ici aussi.
       wtf test watch
   cmd: node /workspace/.devcontainer/skills/test-view/test-view.mjs watch anim-studio
 

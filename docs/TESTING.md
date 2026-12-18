@@ -12,7 +12,8 @@ npm run gate -- --base main           format, style, and only the tests the chan
 ```
 
 The pre-commit hook runs the gate on the staged files, and the whole suite when
-code changed. No test calls Claude : none needs a token, none costs anything.
+code changed. Its runs show in `wtf test watch` like `npm run test:view` does (the
+gate prints the same report). No test calls Claude : none needs a token, none costs anything.
 
 ## Files
 
