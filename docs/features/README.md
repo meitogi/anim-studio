@@ -6,7 +6,8 @@ anim-studio by feature, as its user sees it. Each file of `server/`, `web/`, `ru
 `gateway/`, `template/` and `scripts/` belongs to one feature or to « shared » :
 [features.json](features.json) is the map, `node scripts/feature-map.mjs --check` fails when a
 file is in none. A feature keeps its page, schema and data model in `docs/features/<feature>/`,
-and its tests in `test/<feature>/`. Words of the screens : [GLOSSARY.md](GLOSSARY.md).
+and its tests in `test/<feature>/` ; the shape of a page : [PAGE-FORMAT.md](PAGE-FORMAT.md). Words of the
+screens : [GLOSSARY.md](GLOSSARY.md).
 
 | Feature | On screen | What it is |
 |---|---|---|
