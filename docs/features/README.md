@@ -1,0 +1,171 @@
+# Features
+
+<!-- Written by `node scripts/feature-map.mjs --write` from features.json : edit the map, not this page. -->
+
+anim-studio by feature, as its user sees it. Each file of `server/`, `web/`, `runtime/`,
+`gateway/`, `template/` and `scripts/` belongs to one feature or to « shared » :
+[features.json](features.json) is the map, `node scripts/feature-map.mjs --check` fails when a
+file is in none. A feature keeps its page, schema and data model in `docs/features/<feature>/`,
+and its tests in `test/<feature>/`. Words of the screens : [GLOSSARY.md](GLOSSARY.md).
+
+| Feature | On screen | What it is |
+|---|---|---|
+| [chat](#chat) | Chat | Write to Claude, read its replies, answer its questions, stop it ; up to three sessions work at once. |
+| [projects](#projects) | Sessions (the left rail), Projets | The list of sessions, grouped by project ; each project has its own CLAUDE.md ; move, rename, delete. |
+| [session-gate](#session-gate) | The chips under the prompt box, « Conversation trop longue » | How full the session is : context gauge, 5-hour and weekly limits, cache clock, and the advice to start a new session. |
+| [token-pin](#token-pin) | Paramètres › Token, the « Pas de token » badge | The Claude Code token : pasted in the page, checked, held in the server's memory only. |
+| [gallery](#gallery) | Galerie | Every animation of work/animations as a still card : search, sort, open, delete. |
+| [preview](#preview) | Aperçu, Réglages | One animation played beside the chat : timeline, background, format, and the settings it declares. |
+| [export](#export) | Exporter, Exports | An animation encoded to MP4 or transparent WebM in the browser, with motion blur, through a queue. |
+| [files](#files) | Fichiers | Browse, edit, upload, download and delete in work/ and in Claude's home. |
+| [pages](#pages) | Pages | Small web tools Claude makes in work/pages, each in its own tab, with a guarded way into the studio. |
+| [plans](#plans) | Vidéos | A video plan (PLAN.md) shown sequence by sequence, each with « Créer cette animation ». |
+| [examples](#examples) | The « Exemples » project | The animations and conversations a fresh studio ships with, delivered once. |
+| [skills](#skills) | work/.claude (Fichiers, hidden files) | Claude's guide and skills, seeded into work/.claude and refreshed while nobody edited them. |
+| [network](#network) | Sites autorisés | The gateway : Claude's only way out, an allowlist of hosts, and the page where a refused site is allowed. |
+| [terminal](#terminal) | Terminal | Claude Code itself in a terminal tab, on the same sessions as the chat. |
+| [version](#version) | The version under the name, Aide | The version shown, the update check, and Aide : commands, installed libraries, links. |
+| [layout](#layout) | The panel and its tabs, Paramètres | The page's frame : side panel, tabs, « en grand », addresses and Back / Forward, shortcuts, notifications. |
+
+## chat
+
+Write to Claude, read its replies, answer its questions, stop it ; up to three sessions work at once.
+
+- **Files** : [server/chat.mjs](../../server/chat.mjs) · [web/messages.js](../../web/messages.js) · [web/mentions.js](../../web/mentions.js) · [web/mentions.css](../../web/mentions.css)
+- **Tests that name them** (20) : [test/activity-page.test.mjs](../../test/activity-page.test.mjs) · [test/chat-activity.test.mjs](../../test/chat-activity.test.mjs) · [test/chat-background.test.mjs](../../test/chat-background.test.mjs) · [test/chat-projects.test.mjs](../../test/chat-projects.test.mjs) · [test/layout-views.test.mjs](../../test/layout-views.test.mjs) · [test/limits.test.mjs](../../test/limits.test.mjs) · [test/markdown-dom.test.mjs](../../test/markdown-dom.test.mjs) · [test/mention.test.mjs](../../test/mention.test.mjs) · [test/mentions.test.mjs](../../test/mentions.test.mjs) · [test/messages-pages.test.mjs](../../test/messages-pages.test.mjs) · [test/messages.test.mjs](../../test/messages.test.mjs) · [test/notify.test.mjs](../../test/notify.test.mjs) · [test/page-bridge.test.mjs](../../test/page-bridge.test.mjs) · [test/pages-dom.test.mjs](../../test/pages-dom.test.mjs) · [test/projects-dom.test.mjs](../../test/projects-dom.test.mjs) · [test/rail.test.mjs](../../test/rail.test.mjs) · [test/router.test.mjs](../../test/router.test.mjs) · [test/server.test.mjs](../../test/server.test.mjs) · [test/sessions.test.mjs](../../test/sessions.test.mjs) · [test/settings.test.mjs](../../test/settings.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short) · [docs/STACK.md#claude-agent-sdk](../../docs/STACK.md#claude-agent-sdk) · [docs/STACK.md#from-a-chat-message-to-a-video](../../docs/STACK.md#from-a-chat-message-to-a-video)
+
+## projects
+
+The list of sessions, grouped by project ; each project has its own CLAUDE.md ; move, rename, delete.
+
+- **Files** : [server/projects.mjs](../../server/projects.mjs) · [server/sessions.mjs](../../server/sessions.mjs) · [web/projects.js](../../web/projects.js) · [web/projects.css](../../web/projects.css)
+- **Tests that name them** (7) : [test/chat-projects.test.mjs](../../test/chat-projects.test.mjs) · [test/gallery-scale.test.mjs](../../test/gallery-scale.test.mjs) · [test/projects-dom.test.mjs](../../test/projects-dom.test.mjs) · [test/projects.test.mjs](../../test/projects.test.mjs) · [test/rail-order.test.mjs](../../test/rail-order.test.mjs) · [test/rail.test.mjs](../../test/rail.test.mjs) · [test/sessions.test.mjs](../../test/sessions.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short)
+
+## session-gate
+
+How full the session is : context gauge, 5-hour and weekly limits, cache clock, and the advice to start a new session.
+
+- **Files** : [web/activity.js](../../web/activity.js) · [web/activity.css](../../web/activity.css)
+- **Tests that name them** (1) : [test/activity-page.test.mjs](../../test/activity-page.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short)
+
+## token-pin
+
+The Claude Code token : pasted in the page, checked, held in the server's memory only.
+
+- **Files** : [server/token.mjs](../../server/token.mjs)
+- **Tests that name them** (1) : [test/server.test.mjs](../../test/server.test.mjs)
+- **In the 0.1 docs** : [README.md#first-run](../../README.md#first-run) · [README.md#security](../../README.md#security) · [README.md#if-you-think-your-token-leaked](../../README.md#if-you-think-your-token-leaked) · [docs/STACK.md#the-token](../../docs/STACK.md#the-token)
+
+## gallery
+
+Every animation of work/animations as a still card : search, sort, open, delete.
+
+- **Files** : [server/gallery.mjs](../../server/gallery.mjs) · [web/gallery.js](../../web/gallery.js) · [web/gallery.css](../../web/gallery.css) · [web/thumbs.js](../../web/thumbs.js) · [template/animations/exemple/](../../template/animations/exemple/)
+- **Tests that name them** (6) : [test/gallery-scale.test.mjs](../../test/gallery-scale.test.mjs) · [test/gallery.test.mjs](../../test/gallery.test.mjs) · [test/mention.test.mjs](../../test/mention.test.mjs) · [test/pages.test.mjs](../../test/pages.test.mjs) · [test/params-api.test.mjs](../../test/params-api.test.mjs) · [test/router.test.mjs](../../test/router.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short) · [docs/STACK.md#vite](../../docs/STACK.md#vite)
+
+## preview
+
+One animation played beside the chat : timeline, background, format, and the settings it declares.
+
+- **Files** : [web/preview.js](../../web/preview.js) · [web/params.js](../../web/params.js) · [web/params.css](../../web/params.css) · [server/params.mjs](../../server/params.mjs) · [runtime/anim-runtime.js](../../runtime/anim-runtime.js) · [runtime/check.mjs](../../runtime/check.mjs) · [runtime/vite.config.mjs](../../runtime/vite.config.mjs)
+- **Tests that name them** (10) : [test/check.test.mjs](../../test/check.test.mjs) · [test/export-preview.test.mjs](../../test/export-preview.test.mjs) · [test/gallery.test.mjs](../../test/gallery.test.mjs) · [test/mention.test.mjs](../../test/mention.test.mjs) · [test/params-api.test.mjs](../../test/params-api.test.mjs) · [test/params-dom.test.mjs](../../test/params-dom.test.mjs) · [test/params-runtime.test.mjs](../../test/params-runtime.test.mjs) · [test/preview-goto.test.mjs](../../test/preview-goto.test.mjs) · [test/preview-tabs.test.mjs](../../test/preview-tabs.test.mjs) · [test/shortcuts.test.mjs](../../test/shortcuts.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short) · [docs/STACK.md#runtimes](../../docs/STACK.md#runtimes)
+
+## export
+
+An animation encoded to MP4 or transparent WebM in the browser, with motion blur, through a queue.
+
+- **Files** : [web/export.js](../../web/export.js) · [web/queue.js](../../web/queue.js) · [web/queue.css](../../web/queue.css) · [web/blur.js](../../web/blur.js)
+- **Tests that name them** (3) : [test/blur.test.mjs](../../test/blur.test.mjs) · [test/export-preview.test.mjs](../../test/export-preview.test.mjs) · [test/queue.test.mjs](../../test/queue.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short) · [docs/STACK.md#mediabunny](../../docs/STACK.md#mediabunny) · [docs/STACK.md#ffmpeg](../../docs/STACK.md#ffmpeg)
+
+## files
+
+Browse, edit, upload, download and delete in work/ and in Claude's home.
+
+- **Files** : [server/files.mjs](../../server/files.mjs) · [web/files.js](../../web/files.js) · [web/files.css](../../web/files.css)
+- **Tests that name them** (9) : [test/files-roots.test.mjs](../../test/files-roots.test.mjs) · [test/files-search.test.mjs](../../test/files-search.test.mjs) · [test/files-text.test.mjs](../../test/files-text.test.mjs) · [test/files.test.mjs](../../test/files.test.mjs) · [test/mention.test.mjs](../../test/mention.test.mjs) · [test/mentions.test.mjs](../../test/mentions.test.mjs) · [test/page-guard.test.mjs](../../test/page-guard.test.mjs) · [test/projects-dom.test.mjs](../../test/projects-dom.test.mjs) · [test/router.test.mjs](../../test/router.test.mjs)
+- **In the 0.1 docs** : [README.md#the-two-folders](../../README.md#the-two-folders) · [README.md#the-studio-in-short](../../README.md#the-studio-in-short)
+
+## pages
+
+Small web tools Claude makes in work/pages, each in its own tab, with a guarded way into the studio.
+
+- **Files** : [server/pages.mjs](../../server/pages.mjs) · [server/page-guard.mjs](../../server/page-guard.mjs) · [web/pages.js](../../web/pages.js) · [web/pages.css](../../web/pages.css) · [web/page-bridge.js](../../web/page-bridge.js) · [runtime/pages-runtime.js](../../runtime/pages-runtime.js) · [template/pages/exemple/](../../template/pages/exemple/)
+- **Tests that name them** (7) : [test/gallery.test.mjs](../../test/gallery.test.mjs) · [test/layout-views.test.mjs](../../test/layout-views.test.mjs) · [test/page-bridge.test.mjs](../../test/page-bridge.test.mjs) · [test/page-guard.test.mjs](../../test/page-guard.test.mjs) · [test/pages-dom.test.mjs](../../test/pages-dom.test.mjs) · [test/pages.test.mjs](../../test/pages.test.mjs) · [test/router.test.mjs](../../test/router.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short) · [README.md#security](../../README.md#security) · [docs/STACK.md#runtimes](../../docs/STACK.md#runtimes)
+
+## plans
+
+A video plan (PLAN.md) shown sequence by sequence, each with « Créer cette animation ».
+
+- **Files** : [server/plans.mjs](../../server/plans.mjs) · [web/plans.js](../../web/plans.js) · [web/plans.css](../../web/plans.css)
+- **Tests that name them** (2) : [test/markdown-dom.test.mjs](../../test/markdown-dom.test.mjs) · [test/plans.test.mjs](../../test/plans.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short) · [docs/PLAN-FORMAT.md](../../docs/PLAN-FORMAT.md)
+
+## examples
+
+The animations and conversations a fresh studio ships with, delivered once.
+
+- **Files** : [server/examples.mjs](../../server/examples.mjs) · [template/examples/](../../template/examples/) · [scripts/clean-transcript.mjs](../../scripts/clean-transcript.mjs)
+- **Tests that name them** (3) : [test/examples-shipped.test.mjs](../../test/examples-shipped.test.mjs) · [test/examples.test.mjs](../../test/examples.test.mjs) · [test/rail-order.test.mjs](../../test/rail-order.test.mjs)
+- **In the 0.1 docs** : [docs/EXAMPLES.md](../../docs/EXAMPLES.md)
+
+## skills
+
+Claude's guide and skills, seeded into work/.claude and refreshed while nobody edited them.
+
+- **Files** : [template/.claude/](../../template/.claude/)
+- **Tests that name them** (1) : [test/check.test.mjs](../../test/check.test.mjs)
+- **In the 0.1 docs** : [README.md#the-two-folders](../../README.md#the-two-folders)
+
+## network
+
+The gateway : Claude's only way out, an allowlist of hosts, and the page where a refused site is allowed.
+
+- **Files** : [gateway/](../../gateway/)
+- **Tests that name them** (2) : [test/gateway.test.mjs](../../test/gateway.test.mjs) · [test/version.test.mjs](../../test/version.test.mjs)
+- **In the 0.1 docs** : [README.md#security](../../README.md#security) · [docs/STACK.md#the-two-containers](../../docs/STACK.md#the-two-containers) · [docs/STACK.md#gateway](../../docs/STACK.md#gateway) · [docs/SECCOMP.md](../../docs/SECCOMP.md)
+
+## terminal
+
+Claude Code itself in a terminal tab, on the same sessions as the chat.
+
+- **Files** : [server/terminal.mjs](../../server/terminal.mjs) · [web/terminal.js](../../web/terminal.js) · [web/terminal.css](../../web/terminal.css)
+- **Tests that name them** (2) : [test/layout-views.test.mjs](../../test/layout-views.test.mjs) · [test/terminal.test.mjs](../../test/terminal.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short) · [docs/STACK.md#xtermjs-and-node-pty](../../docs/STACK.md#xtermjs-and-node-pty)
+
+## version
+
+The version shown, the update check, and Aide : commands, installed libraries, links.
+
+- **Files** : [web/version.js](../../web/version.js) · [web/version.css](../../web/version.css) · [web/help.js](../../web/help.js) · [web/help.css](../../web/help.css)
+- **Tests that name them** (5) : [test/gateway.test.mjs](../../test/gateway.test.mjs) · [test/help.test.mjs](../../test/help.test.mjs) · [test/install.test.mjs](../../test/install.test.mjs) · [test/readme.test.mjs](../../test/readme.test.mjs) · [test/version.test.mjs](../../test/version.test.mjs)
+- **In the 0.1 docs** : [README.md#install](../../README.md#install) · [README.md#update](../../README.md#update) · [README.md#stop-logs-console](../../README.md#stop-logs-console)
+
+## layout
+
+The page's frame : side panel, tabs, « en grand », addresses and Back / Forward, shortcuts, notifications.
+
+- **Files** : [web/layout.js](../../web/layout.js) · [web/layout.css](../../web/layout.css) · [web/tabs.js](../../web/tabs.js) · [web/tabs.css](../../web/tabs.css) · [web/router.js](../../web/router.js) · [web/shortcuts.js](../../web/shortcuts.js) · [web/settings.js](../../web/settings.js) · [web/settings.css](../../web/settings.css) · [web/notify.js](../../web/notify.js)
+- **Tests that name them** (14) : [test/help.test.mjs](../../test/help.test.mjs) · [test/layout-views.test.mjs](../../test/layout-views.test.mjs) · [test/mention.test.mjs](../../test/mention.test.mjs) · [test/mentions.test.mjs](../../test/mentions.test.mjs) · [test/notify.test.mjs](../../test/notify.test.mjs) · [test/page-bridge.test.mjs](../../test/page-bridge.test.mjs) · [test/pages-dom.test.mjs](../../test/pages-dom.test.mjs) · [test/preview-goto.test.mjs](../../test/preview-goto.test.mjs) · [test/projects-dom.test.mjs](../../test/projects-dom.test.mjs) · [test/router.test.mjs](../../test/router.test.mjs) · [test/server-routes.test.mjs](../../test/server-routes.test.mjs) · [test/settings.test.mjs](../../test/settings.test.mjs) · [test/shortcuts.test.mjs](../../test/shortcuts.test.mjs) · [test/tabs.test.mjs](../../test/tabs.test.mjs)
+- **In the 0.1 docs** : [README.md#the-studio-in-short](../../README.md#the-studio-in-short)
+
+## shared
+
+What several features stand on : the server's entry and its request checks, the page's entry, the toolkit, dev scripts.
+
+- **Files** : [server/server.mjs](../../server/server.mjs) · [server/origin.mjs](../../server/origin.mjs) · [web/index.html](../../web/index.html) · [web/app.js](../../web/app.js) · [web/style.css](../../web/style.css) · [web/confirm.js](../../web/confirm.js) · [web/copy.js](../../web/copy.js) · [template/package.json](../../template/package.json) · [template/toolkit/](../../template/toolkit/) · [scripts/dev-forward.mjs](../../scripts/dev-forward.mjs) · [scripts/feature-map.mjs](../../scripts/feature-map.mjs)
+- **Tests that name them** (39) : [test/activity-page.test.mjs](../../test/activity-page.test.mjs) · [test/bootstrap.test.mjs](../../test/bootstrap.test.mjs) · [test/export-preview.test.mjs](../../test/export-preview.test.mjs) · [test/feature-map.test.mjs](../../test/feature-map.test.mjs) · [test/files-roots.test.mjs](../../test/files-roots.test.mjs) · [test/files-search.test.mjs](../../test/files-search.test.mjs) · [test/files-text.test.mjs](../../test/files-text.test.mjs) · [test/files.test.mjs](../../test/files.test.mjs) · [test/gallery-scale.test.mjs](../../test/gallery-scale.test.mjs) · [test/gallery.test.mjs](../../test/gallery.test.mjs) · [test/help.test.mjs](../../test/help.test.mjs) · [test/install.test.mjs](../../test/install.test.mjs) · [test/layout-views.test.mjs](../../test/layout-views.test.mjs) · [test/markdown-dom.test.mjs](../../test/markdown-dom.test.mjs) · [test/mention.test.mjs](../../test/mention.test.mjs) · [test/mentions.test.mjs](../../test/mentions.test.mjs) · [test/notify.test.mjs](../../test/notify.test.mjs) · [test/page-bridge.test.mjs](../../test/page-bridge.test.mjs) · [test/page-guard.test.mjs](../../test/page-guard.test.mjs) · [test/pages-dom.test.mjs](../../test/pages-dom.test.mjs) · [test/pages-skills.test.mjs](../../test/pages-skills.test.mjs) · [test/pages.test.mjs](../../test/pages.test.mjs) · [test/params-api.test.mjs](../../test/params-api.test.mjs) · [test/params-dom.test.mjs](../../test/params-dom.test.mjs) · [test/plans.test.mjs](../../test/plans.test.mjs) · [test/preview-goto.test.mjs](../../test/preview-goto.test.mjs) · [test/preview-tabs.test.mjs](../../test/preview-tabs.test.mjs) · [test/projects-dom.test.mjs](../../test/projects-dom.test.mjs) · [test/projects.test.mjs](../../test/projects.test.mjs) · [test/queue.test.mjs](../../test/queue.test.mjs) · [test/rail.test.mjs](../../test/rail.test.mjs) · [test/router.test.mjs](../../test/router.test.mjs) · [test/server-routes.test.mjs](../../test/server-routes.test.mjs) · [test/server.test.mjs](../../test/server.test.mjs) · [test/sessions.test.mjs](../../test/sessions.test.mjs) · [test/settings.test.mjs](../../test/settings.test.mjs) · [test/shortcuts.test.mjs](../../test/shortcuts.test.mjs) · [test/terminal.test.mjs](../../test/terminal.test.mjs) · [test/version.test.mjs](../../test/version.test.mjs)
+
+## Not tested
+
+Code files (`.js`, `.mjs`) no test names, and no named file imports :
+
+- [gateway/network.js](../../gateway/network.js)
+- [scripts/clean-transcript.mjs](../../scripts/clean-transcript.mjs)
+- [scripts/dev-forward.mjs](../../scripts/dev-forward.mjs)
