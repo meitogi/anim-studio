@@ -1,16 +1,17 @@
-# Skills
-
 > English : [README.md](README.md)
+
+# Skills (`skills`)
 
 ![Du modèle à l'onglet Skills](schema.png)
 
 Un skill est une recette que Claude suit (`/planifier-video`, `motion-design`). Les skills sont
 de simples fichiers dans `work/.claude/skills/`, sur ton PC. L'onglet **Skills** les liste, les
 ouvre dans l'éditeur, et te prévient quand une mise à jour du studio apporte une nouvelle
-version d'un skill que tu as modifié : ta version est gardée, tu compares, puis tu prends la
-nouvelle ou tu l'ignores.
+version d'un skill que tu as modifié.
 
-## Comment ça s'emboîte
+## Comment ça s'imbrique
+
+Ta version est gardée, tu compares, puis tu prends la nouvelle ou tu l'ignores.
 
 - **Où ils sont.** Un dossier par skill dans `work/.claude/skills/<nom>/`, son `SKILL.md`
   d'abord. L'onglet lit et écrit ces mêmes fichiers : une modification faite dans l'onglet,
@@ -35,5 +36,10 @@ nouvelle ou tu l'ignores.
 
 ## Technique
 
+<details>
+<summary>Fichiers, fonctions, formats, tests</summary>
+
 Les fichiers, les routes et les tests : [README.md § Technical](README.md#technical) ; les
 données : [DATA.md](DATA.md).
+
+</details>
