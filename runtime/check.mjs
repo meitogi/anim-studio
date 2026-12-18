@@ -28,13 +28,16 @@ if (!existsSync(html)) {
 	process.exit(1)
 }
 const RUNTIME = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'anim-runtime.js')).href
-const READY_MS = 15_000
+// ANIM_CHECK_READY_MS : another wait for « ready » than 15 s (the tests' own, shorter).
+const READY_MS = Number(process.env.ANIM_CHECK_READY_MS) || 15_000
 const source = readFileSync(html, 'utf8')
 
+/** Prints « ÉCHEC : msg » and exits 1. */
 const fail = (msg) => {
 	console.log(`ÉCHEC : ${msg}`)
 	process.exit(1)
 }
+/** Prints « NON VÉRIFIABLE ICI : msg » and exits 2. */
 const notHere = (msg) => {
 	console.log(`NON VÉRIFIABLE ICI : ${msg} Regarde l'animation dans Aperçu.`)
 	process.exit(2)
@@ -56,6 +59,7 @@ code = code
 	.replace(/(from\s+|import\s*\(\s*)(['"])\/anim-runtime\.js\2/g, `$1'${RUNTIME}'`)
 
 const canvasTag = /<canvas\b([^>]*)>/i.exec(source)
+/** The number in the <canvas> tag's attribute `name`, or 0. */
 const attr = (name) => Number(new RegExp(`\\b${name}\\s*=\\s*["']?(\\d+)`, 'i').exec(canvasTag?.[1] || '')?.[1]) || 0
 
 // ── a stand-in document ─────────────────────────────────────────────────
@@ -70,8 +74,10 @@ const DRAWS = {
 	drawImage: 1,
 	putImageData: 1,
 }
+/** A stand-in 2D context : every call accepted, the drawing ones counted. */
 function context2d(canvas) {
 	const state = { canvas }
+	/** A gradient that takes its colour stops and does nothing. */
 	const gradient = () => ({ addColorStop() {} })
 	return new Proxy(state, {
 		get(t, k) {
@@ -95,6 +101,7 @@ function context2d(canvas) {
 		},
 	})
 }
+/** A stand-in element `tag` ; a canvas has a 2D context and no other. */
 function element(tag) {
 	const e = {
 		tagName: tag.toUpperCase(),
@@ -165,6 +172,7 @@ Object.assign(globalThis, {
 	innerHeight: canvas.height,
 	getComputedStyle: () => ({ getPropertyValue: () => '' }),
 	Image: class {
+		/** Loads at once : onload runs on the next turn. */
 		set src(v) {
 			this._src = v
 			setTimeout(() => this.onload?.(), 0)
@@ -175,6 +183,7 @@ Object.assign(globalThis, {
 		width = 100
 		height = 100
 		decode = async () => {}
+		/** A « load » listener runs on the next turn. */
 		addEventListener(type, fn) {
 			if (type === 'load') setTimeout(fn, 0)
 		}
@@ -200,9 +209,11 @@ globalThis.fetch = async (url, opts) => {
 const problems = []
 process.on('unhandledRejection', (e) => problems.push(String(e?.message || e)))
 process.on('uncaughtException', (e) => problems.push(String(e?.message || e)))
+/** Sends `data` to the page as its parent would. */
 const post = (data) => {
 	for (const fn of listeners.message || []) fn({ data, source: parent, origin: 'http://check' })
 }
+/** The first message of the page `test` accepts in `ms`, or null on a problem. */
 const waitFor = async (test, ms) => {
 	const end = Date.now() + ms
 	while (Date.now() < end) {

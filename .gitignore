@@ -3,3 +3,4 @@ work/
 claude/
 # Dev only : ANIM_STUDIO_PORTS=26300-26302, the ports the devcontainer forwards.
 .env
+.tmp/

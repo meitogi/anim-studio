@@ -19,7 +19,7 @@ profile bubblewrap stops at its first step and no command runs.
 `test/fixtures/seccomp-default-v27.5.1.json` is
 `profiles/seccomp/default.json` from moby `v27.5.1` (commit `4c9b3b0`), the
 Docker Engine version of the dind daemon these images are built and run on.
-`test/seccomp.test.mjs` checks that `seccomp.json` equals that file plus the
+`test/shared/seccomp.test.mjs` checks that `seccomp.json` equals that file plus the
 two rules below and nothing else.
 
 ## What is added

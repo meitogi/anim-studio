@@ -13,6 +13,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs test/*/*.test.mjs",
     "test:view": "node --test --test-reporter=/workspace/.devcontainer/skills/test-view/adapters/node.mjs test/*.test.mjs test/*/*.test.mjs",
+    "test:feature": "sh -c 'node --test --test-reporter=/workspace/.devcontainer/skills/test-view/adapters/node.mjs test/\"$1\"/*.test.mjs' --",
+    "test:browser": "node test/browser/run.mjs",
     "format": "node tools/gate/format.mjs --all",
     "style": "node tools/gate/style-gate.mjs --all",
     "gate": "node tools/gate/gate.mjs"

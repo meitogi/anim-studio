@@ -6,7 +6,7 @@ Chaque fonctionnalité de [features.json](features.json) a un dossier, `docs/fea
 en trois niveaux : **simple** (30 s), **comment ça s'imbrique** (quelques minutes), **technique**
 (pour qui la modifie). Le Markdown est le contenu ; une forme plus belle pourra l'afficher plus
 tard, à partir des mêmes fichiers. Exemple : [export/](export/README.fr.md).
-`test/feature-pages.test.mjs` vérifie la forme ci-dessous.
+`test/shared/feature-pages.test.mjs` vérifie la forme ci-dessous.
 
 ## Le dossier
 
