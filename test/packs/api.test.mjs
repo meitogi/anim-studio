@@ -6,9 +6,9 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PROPOSE_AFTER, animationsUsing, createPacks } from '../../server/packs.mjs'
+import { PROPOSE_AFTER, STAMPS, animationsUsing, createPacks } from '../../server/packs.mjs'
 import { createServer } from '../../server/server.mjs'
 import { pageRefusal } from '../../server/page-guard.mjs'
 import { readRecord } from '../../runtime/packs.mjs'
@@ -75,22 +75,54 @@ test('animationsUsing : imports in the animation’s sources only, not its node_
 	assert.deepEqual(animationsUsing(join(work, 'absent'), { x: { packages: { gsap: '1' } } }), { x: [] })
 })
 
-test('used : stamps the last use at most once a minute per pack', () => {
+test('used : stamps the last use at most once a minute per pack, in the store’s stamps file', () => {
 	const root = tmp()
 	const store = join(root, 'packs')
 	fakePack(store, 'rapier', { installedAt: daysAgo(41) })
 	let t = NOW
 	const packs = createPacks({ store, work: root, catalogue: CATALOGUE, now: () => t })
+	const stamp = () => JSON.parse(readFileSync(join(store, STAMPS), 'utf8')).rapier
 	packs.used('rapier')
-	assert.equal(readRecord(store, 'rapier').lastUse, new Date(NOW).toISOString())
+	assert.equal(stamp(), new Date(NOW).toISOString())
 	t += 30_000
 	packs.used('rapier')
-	assert.equal(readRecord(store, 'rapier').lastUse, new Date(NOW).toISOString())
+	assert.equal(stamp(), new Date(NOW).toISOString())
 	t += 60_000
 	packs.used('rapier')
-	assert.equal(readRecord(store, 'rapier').lastUse, new Date(t).toISOString())
+	assert.equal(stamp(), new Date(t).toISOString())
+	assert.equal(packs.list()[0].lastUse, new Date(t).toISOString(), 'the list takes the newest date')
+	assert.equal(readRecord(store, 'rapier').installedAt, daysAgo(41), 'the record itself is not rewritten')
 	packs.used('absent')
-	assert.deepEqual(readdirSync(store), ['rapier'])
+	assert.deepEqual(readdirSync(store).sort(), [STAMPS, 'rapier'])
+})
+
+test('links Claude leaves in the store never make the server read or write elsewhere', () => {
+	const root = tmp()
+	const store = join(root, 'packs')
+	const victim = join(root, 'victim.json')
+	writeFileSync(victim, '{"name":"rapier","secret":"untouched"}')
+	fakePack(store, 'rapier', { installedAt: daysAgo(41) })
+	let t = NOW
+	const packs = createPacks({ store, work: root, catalogue: CATALOGUE, now: () => t })
+	// The temp name, then the stamps file itself, as links to another file.
+	symlinkSync(victim, join(store, `${STAMPS}.tmp`))
+	packs.used('rapier')
+	assert.equal(readFileSync(victim, 'utf8'), '{"name":"rapier","secret":"untouched"}')
+	assert.equal(lstatSync(join(store, STAMPS)).isFile(), true)
+	rmSync(join(store, STAMPS))
+	symlinkSync(victim, join(store, STAMPS))
+	t += 120_000
+	packs.used('rapier')
+	assert.equal(readFileSync(victim, 'utf8'), '{"name":"rapier","secret":"untouched"}')
+	assert.equal(lstatSync(join(store, STAMPS)).isSymbolicLink(), false, 'the link was replaced, not followed')
+	// A record that is a link, a pack folder that is a link : not packs.
+	rmSync(join(store, 'rapier', 'pack.json'))
+	symlinkSync(victim, join(store, 'rapier', 'pack.json'))
+	assert.equal(readRecord(store, 'rapier'), null)
+	fakePack(root, 'elsewhere')
+	symlinkSync(join(root, 'elsewhere'), join(store, 'elsewhere'))
+	assert.equal(readRecord(store, 'elsewhere'), null)
+	assert.deepEqual(packs.list(), [])
 })
 
 /** The studio's server with this store ; `call(method, path, headers)` → { status, body }. */

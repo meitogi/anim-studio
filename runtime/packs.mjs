@@ -5,7 +5,8 @@
 //
 //   <store>/<pack>/package.json    the pack's npm manifest (its pinned packages)
 //   <store>/<pack>/node_modules/   what npm installed (--ignore-scripts)
-//   <store>/<pack>/pack.json       the record : installed at, size, last use
+//   <store>/<pack>/pack.json       the record : installed at, size (written by the command)
+//   <store>/.last-use.json         the preview's last use per pack (written by the server, server/packs.mjs)
 //
 // The store is Claude-writable (its command installs there), so nothing on
 // the server's or the launcher's module path may resolve from it : it is
@@ -16,7 +17,7 @@
 // packsNodeResolve(). Pack code then runs in the preview's origin or in
 // Claude's sandbox, like any animation's.
 
-import { lstatSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, lstatSync, openSync, readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -56,29 +57,37 @@ export function isBundled(pack, manifest = TOOLKIT_MANIFEST) {
 }
 
 /**
- * The record of an installed pack, null when the folder holds none (absent, or an install that did not finish).
+ * A JSON file read without following a link : the store is Claude-writable, a
+ * link there must not make the server read a file elsewhere. null when absent or not JSON.
+ * @param {string} file
+ */
+export function readJsonNoFollow(file) {
+	let fd = null
+	try {
+		fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW)
+		return JSON.parse(readFileSync(fd, 'utf8'))
+	} catch {
+		return null
+	} finally {
+		if (fd !== null) closeSync(fd)
+	}
+}
+
+/**
+ * The record of an installed pack, null when the folder holds none (absent, a
+ * link, or an install that did not finish).
  * @param {string} store
  * @param {string} name
  */
 export function readRecord(store, name) {
 	if (!PACK_NAME.test(name)) return null
 	try {
-		const record = JSON.parse(readFileSync(join(store, name, RECORD), 'utf8'))
-		return record && typeof record === 'object' && record.name === name ? record : null
+		if (!lstatSync(join(store, name)).isDirectory()) return null
 	} catch {
 		return null
 	}
-}
-
-/**
- * Writes a pack's record (a temp file renamed over it, so a reader never sees half of it).
- * @param {string} store
- * @param {{ name: string }} record
- */
-export function writeRecord(store, record) {
-	const file = join(store, record.name, RECORD)
-	writeFileSync(`${file}.tmp`, JSON.stringify(record, null, '\t'))
-	renameSync(`${file}.tmp`, file)
+	const record = readJsonNoFollow(join(store, name, RECORD))
+	return record && typeof record === 'object' && record.name === name ? record : null
 }
 
 /**

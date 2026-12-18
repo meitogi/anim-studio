@@ -11,7 +11,6 @@ routes). The page itself : [README.md](README.md).
 |---|---|
 | Written by | `run()` in `runtime/anim-pack.mjs` (Claude's command), in `.<pack>-<pid>/`, then renamed |
 | Holds | `package.json` (the pinned packages), `node_modules/`, `pack.json` (the record) |
-| Last use | rewritten by `used()` in `server/packs.mjs` when the preview resolves from it |
 | Lifetime | until « Retirer » in Stockage, or the volume is removed |
 
 ### The record — `/packs/<pack>/pack.json`
@@ -23,12 +22,20 @@ routes). The page itself : [README.md](README.md).
 | `installedAt` | ISO date | when the command finished |
 | `size` | number | bytes on disk, measured after the install |
 | `files` | number | files on disk |
-| `lastUse` | ISO date | the preview's last import from it ; `installedAt` at first |
+| `lastUse` | ISO date | `installedAt` : the newer date is the stamps file's |
 
 ```json
 { "name": "rapier", "packages": { "@dimforge/rapier3d-compat": "0.21.0", "@dimforge/rapier2d-compat": "0.21.0" },
-  "installedAt": "2026-12-18T10:00:00.000Z", "size": 27100000, "files": 31, "lastUse": "2026-12-18T10:04:12.000Z" }
+  "installedAt": "2026-12-18T10:00:00.000Z", "size": 27100000, "files": 31, "lastUse": "2026-12-18T10:00:00.000Z" }
 ```
+
+### The last-use stamps — `/packs/.last-use.json`
+
+| | |
+|---|---|
+| Written by | `used()` in `server/packs.mjs`, when the preview resolves an import from a pack, at most once a minute per pack ; through `.last-use.json.tmp` created new (`O_EXCL`, `O_NOFOLLOW`) then renamed |
+| Shape | `{ "<pack>": "<ISO date>" }` ; a pack's entry goes with « Retirer » |
+| Read | without following a link ; entries that are not a pack name with a date are dropped |
 
 ### The catalogue — `runtime/packs.json` (in the app, read-only)
 
@@ -40,7 +47,8 @@ version).
 ### `GET /api/packs` (page origin)
 
 `{ packs: [{ name, label, size, files, installedAt, lastUse, packages, usedBy, propose }] }` —
-`usedBy` : the animations whose sources import one of its packages ; `propose` : unused 30 days
+`lastUse` : the newest of the stamp and the record ; `usedBy` : the animations whose sources
+import one of its packages (the catalogue's) ; `propose` : unused 30 days
 and over 20 MB. Proposed packs first, biggest first, then by name.
 
 ### `DELETE /api/packs/<name>` (page origin, refused to a page)

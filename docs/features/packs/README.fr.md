@@ -23,7 +23,7 @@ Les numéros sont les flèches du schéma.
 3. **Trouve** — l'aperçu, la vérification de build et `check.mjs` cherchent dans le dossier de
    l'animation, puis dans la boîte à outils (`/node_modules`), puis dans le magasin.
 4. **Dernier usage** — quand l'aperçu trouve un import dans un pack, le serveur note la date
-   dans sa fiche (une fois par minute au plus).
+   dans le fichier des usages du magasin (une fois par minute au plus).
 5. **Liste** — « Stockage » montre une ligne par pack : nom, taille, « servi il y a N j ». Un
    pack inutilisé depuis 30 jours et de plus de 20 Mo passe en tête, avec « Libérer N Mo ».
 6. **« Retirer »** — supprime le dossier du pack. Si une animation l'importe, le studio demande
@@ -42,8 +42,8 @@ Les numéros sont les flèches du schéma.
 
 ### Les données
 
-La fiche de chaque pack (`pack.json`) garde ses paquets, sa date d'installation, sa taille et
-son dernier usage ; rien d'autre n'est gardé. Formes : [DATA.md](DATA.md).
+La fiche de chaque pack (`pack.json`) garde ses paquets, sa date d'installation et sa taille ;
+un fichier des usages garde le dernier usage de chaque pack ; rien d'autre n'est gardé. Formes : [DATA.md](DATA.md).
 
 ## Technique
 
@@ -92,5 +92,7 @@ son dernier usage ; rien d'autre n'est gardé. Formes : [DATA.md](DATA.md).
   tourne sur l'origine de l'aperçu ou dans le bac à sable de Claude, jamais sur celle de la page.
 - npm ne lance jamais le script d'un paquet à l'installation.
 - Un pack n'apparaît qu'entier : son dossier est renommé à sa place avec sa fiche.
+- Le serveur ne suit aucun lien dans le magasin : fiches et usages sont ouverts avec
+  `O_NOFOLLOW`, les usages écrits dans un nouveau fichier temporaire puis renommé.
 
 </details>

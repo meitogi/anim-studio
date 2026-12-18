@@ -21,7 +21,7 @@ The numbers are the schema's arrows.
 3. **Resolves** — the preview, the build check and `check.mjs` look in the animation's folder,
    then the toolkit (`/node_modules`), then the store.
 4. **Last use** — when the preview resolves an import from a pack, the server writes the date
-   in its record (at most once a minute).
+   in the store's stamps file (at most once a minute).
 5. **List** — « Stockage » shows one line per pack : name, size, « servi il y a N j ». A pack
    unused for 30 days and over 20 MB comes first, with « Libérer N Mo ».
 6. **« Retirer »** — removes the pack's folder. When an animation imports it, the studio asks
@@ -40,8 +40,8 @@ The numbers are the schema's arrows.
 
 ### The data
 
-Each pack's record (`pack.json`) holds its packages, install date, size and last use ; nothing
-else is kept. Shapes : [DATA.md](DATA.md).
+Each pack's record (`pack.json`) holds its packages, install date and size ; one stamps file
+holds each pack's last use ; nothing else is kept. Shapes : [DATA.md](DATA.md).
 
 ## Technical
 
@@ -88,5 +88,7 @@ else is kept. Shapes : [DATA.md](DATA.md).
   origin or in Claude's sandbox, never on the page's.
 - npm never runs a package script at install.
 - A pack is visible only once complete : its folder is renamed into place with its record.
+- The server follows no link in the store : records and stamps are opened with `O_NOFOLLOW`,
+  the stamps written through a new temp file then renamed.
 
 </details>

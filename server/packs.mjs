@@ -7,18 +7,33 @@
 // The server only reads the store's records and deletes a pack's folder : it
 // never imports from the store (it is Claude-writable). `used(pack)` stamps a
 // pack's last use when the preview resolves an import from it, at most once a
-// minute per pack. A page (X-Anim-Page) cannot DELETE here : page-guard.mjs
+// minute per pack, in one file at the store's root (STAMPS) : written through
+// a new temp file (O_EXCL, no link followed) renamed over it, so a link Claude
+// left there never makes the server write elsewhere ; read without following
+// a link either. A page (X-Anim-Page) cannot DELETE here : page-guard.mjs
 // refuses any write route it does not list.
 
-import { readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import {
+	closeSync,
+	constants,
+	openSync,
+	readFileSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	statSync,
+	writeSync,
+} from 'node:fs'
 import { join } from 'node:path'
-import { STORE, PACK_NAME, installedPacks, loadCatalogue, readRecord, writeRecord } from '../runtime/packs.mjs'
+import { STORE, PACK_NAME, installedPacks, loadCatalogue, readJsonNoFollow, readRecord } from '../runtime/packs.mjs'
 
 /** Unused this long and bigger than PROPOSE_SIZE : put on top with « Libérer N Mo » (card pack-cleanup). */
 export const PROPOSE_AFTER = 30 * 24 * 3600 * 1000
 export const PROPOSE_SIZE = 20 * 1000 * 1000
 /** A pack's last use is written at most this often. */
 const STAMP_EVERY = 60 * 1000
+/** The server's last-use stamps, `{ <pack>: <ISO date> }`, at the store's root (a dot file : never a pack). */
+export const STAMPS = '.last-use.json'
 /** What the scan of an animation reads, at most. */
 const SCAN_FILES = 400
 const SCAN_BYTES = 1024 * 1024
@@ -33,6 +48,36 @@ const JSON_HEADERS = {
 function json(res, status, body) {
 	res.writeHead(status, JSON_HEADERS)
 	res.end(JSON.stringify(body))
+}
+
+/**
+ * Writes `data` as JSON to `file` through `<file>.tmp`, created new (O_EXCL, O_NOFOLLOW) then renamed :
+ * neither the temp name nor the target, if Claude made them links, is followed.
+ * @param {string} file
+ * @param {object} data
+ */
+function writeJsonNoFollow(file, data) {
+	const tmp = `${file}.tmp`
+	rmSync(tmp, { force: true })
+	const fd = openSync(tmp, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o644)
+	try {
+		writeSync(fd, JSON.stringify(data))
+	} finally {
+		closeSync(fd)
+	}
+	renameSync(tmp, file)
+}
+
+/**
+ * The stamps file, only its well-formed entries.
+ * @param {string} store
+ * @returns {Record<string, string>}
+ */
+function readStamps(store) {
+	const raw = readJsonNoFollow(join(store, STAMPS)) || {}
+	const out = {}
+	for (const name in raw) if (PACK_NAME.test(name) && Date.parse(raw[name])) out[name] = raw[name]
+	return out
 }
 
 /**
@@ -114,16 +159,28 @@ export function createPacks({
 	now = Date.now,
 } = {}) {
 	const stamped = {}
+	/** The packages to look for in the animations : the catalogue's, the record's only for a pack it does not name. */
+	const withPackages = (packs) => {
+		const out = {}
+		for (const name in packs) out[name] = { packages: catalogue[name]?.packages || packs[name].packages || {} }
+		return out
+	}
 
 	/** The installed packs, the ones to propose first (biggest first), then by name. */
 	const list = () => {
 		const packs = installedPacks(store)
-		const usedBy = animationsUsing(work, packs)
+		const usedBy = animationsUsing(work, withPackages(packs))
+		const stamps = readStamps(store)
 		const t = now()
 		const out = []
 		for (const name in packs) {
 			const r = packs[name]
-			const last = Date.parse(r.lastUse || r.installedAt) || 0
+			const lastUse =
+				[stamps[name], r.lastUse, r.installedAt]
+					.filter((d) => Date.parse(d))
+					.sort()
+					.at(-1) || null
+			const last = Date.parse(lastUse) || 0
 			const size = Number(r.size) || 0
 			out.push({
 				name,
@@ -131,7 +188,7 @@ export function createPacks({
 				size,
 				files: Number(r.files) || 0,
 				installedAt: r.installedAt || null,
-				lastUse: r.lastUse || null,
+				lastUse,
 				packages: r.packages || {},
 				usedBy: usedBy[name],
 				propose: t - last > PROPOSE_AFTER && size > PROPOSE_SIZE,
@@ -148,10 +205,9 @@ export function createPacks({
 		const t = now()
 		if (t - (stamped[pack] || 0) < STAMP_EVERY) return
 		stamped[pack] = t
-		const record = readRecord(store, pack)
-		if (!record) return
+		if (!readRecord(store, pack)) return
 		try {
-			writeRecord(store, { ...record, lastUse: new Date(t).toISOString() })
+			writeJsonNoFollow(join(store, STAMPS), { ...readStamps(store), [pack]: new Date(t).toISOString() })
 		} catch {}
 	}
 
@@ -169,9 +225,16 @@ export function createPacks({
 			json(res, 404, { error: 'not-installed' })
 			return true
 		}
-		const usedBy = animationsUsing(work, { [name]: record })[name]
+		const usedBy = animationsUsing(work, withPackages({ [name]: record }))[name]
 		rmSync(join(store, name), { recursive: true, force: true })
 		delete stamped[name]
+		const stamps = readStamps(store)
+		if (stamps[name]) {
+			delete stamps[name]
+			try {
+				writeJsonNoFollow(join(store, STAMPS), stamps)
+			} catch {}
+		}
 		json(res, 200, { removed: name, size: Number(record.size) || 0, usedBy })
 		return true
 	}
