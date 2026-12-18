@@ -58,7 +58,7 @@ after(() => {
 
 test("page-guard : every path the Dockerfile's managed settings deny is protected for pages ; memory/ stays open to Claude", () => {
 	const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8')
-	const managed = /COPY <<'EOF' \/etc\/claude-code\/managed-settings\.json\n([\s\S]*?)\nEOF/.exec(dockerfile)
+	const managed = /COPY <<'EOF' (?:\/out)?\/etc\/claude-code\/managed-settings\.json\n([\s\S]*?)\nEOF/.exec(dockerfile)
 	assert.ok(managed, 'managed-settings.json heredoc found')
 	const denies = JSON.parse(managed[1]).permissions.deny
 	const paths = []

@@ -22,3 +22,20 @@
 .launch-install p { margin: 0; }
 .launch-token { border-top: 1px solid var(--line); padding-top: .5rem; }
 .launch-token h3 { font-size: var(--fs-ui); margin: 0; }
+
+/* « anim-studio 0.2.0 » : the number is a button with no box of its own, so the
+   header line keeps its height ; core's number is its hover title. */
+.version-link { border: none; background: none; padding: 0; min-height: 0; height: auto; font: inherit; color: var(--muted); cursor: pointer; }
+.version-link:hover { background: none; color: var(--fg); text-decoration: underline; }
+.version-link.version-warn { color: var(--warn); }
+/* Aide › Lancer / mettre à jour : both numbers, one Copier, above the install line. */
+.launch-versions { display: flex; align-items: center; gap: .6rem; font-size: var(--fs-ui); margin-bottom: .6rem; }
+.launch-versions span { flex: 1; min-width: 0; user-select: all; }
+
+/* The « Mettre à jour » panel (update.js). */
+.confirm-dialog.update-dialog { width: min(30rem, calc(100vw - 2rem)); }
+.update-dialog h2 { font-size: var(--fs-ui); margin: 0 0 .4rem; }
+.update-meta { font-weight: 400; font-size: var(--fs-small); }
+.update-notes { white-space: pre-line; font-size: var(--fs-small); max-height: 12rem; overflow: auto; margin: .4rem 0; }
+.update-line { font-size: var(--fs-small); margin: .4rem 0 .6rem; }
+.update-dialog .row { display: flex; justify-content: flex-end; gap: .4rem; }

@@ -1,6 +1,19 @@
-# anim-studio app : the page's server, the Agent SDK and Claude Code.
+# anim-studio : two images from this file (docs/features/core-split/README.md).
+#   target core — « anim-studio core », the engine : Node, Claude Code and the
+#     Agent SDK, node-pty, ffmpeg, the animation toolkit, Claude's locked
+#     settings and the launcher (core/). Its version is core/VERSION ; it is
+#     built once per core version. Every heavy layer is made in its own stage,
+#     each file set to one fixed date, and copied with --link : rebuilt from
+#     nothing, it gives the same layers (`SOURCE_DATE_EPOCH` alone did not).
+#   target app (the default) — core plus the app (server, web, template,
+#     runtime, package.json) in one thin layer. CI passes CORE=<the published
+#     core>@sha256:… ; without it, the core stage below.
 # Runs as uid 1000 on an internal-only network ; its one way out is the
 # gateway's CONNECT proxy.
+
+ARG CORE=core
+# The one date every copied file carries (2026-11-23).
+ARG FIXED_TIME=1795392000
 
 # Terminal tab : node-pty is a native module, compiled in this stage only, so
 # the final image carries no compiler. Optional deps (the SDK's platform
@@ -23,6 +36,7 @@ RUN npm ci --omit=dev --omit=optional \
 # out.
 FROM node:26-slim AS ffmpeg
 ARG TARGETARCH
+ARG FIXED_TIME
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates curl xz-utils \
  && rm -rf /var/lib/apt/lists/*
@@ -40,50 +54,46 @@ RUN set -e; \
     cp "/tmp/$f/bin/ffmpeg" "/tmp/$f/bin/ffprobe" /out/bin/; \
     cp -P "/tmp/$f"/lib/*.so* /out/lib/; \
     cp "/tmp/$f/LICENSE.txt" /out/share/doc/ffmpeg/; \
-    /out/bin/ffmpeg -hide_banner -version | head -1
+    /out/bin/ffmpeg -hide_banner -version | head -1; \
+    find /out -exec touch -h -d "@$FIXED_TIME" {} +
 
-FROM node:26-slim
-
-RUN apt-get update \
- && apt-get install -y --no-install-recommends bubblewrap ca-certificates curl git procps socat \
- && rm -rf /var/lib/apt/lists/*
-
+# Node dependencies (the Agent SDK with Claude Code's native binary as an
+# optional dependency, xterm, mediabunny, node-pty, vite, ws). npm's hidden
+# lockfile goes : it names the app's version, which is not core's business.
+FROM node:26-slim AS deps
+ARG FIXED_TIME
 WORKDIR /opt/anim-studio
 COPY package.json package-lock.json ./
-# The SDK ships Claude Code's native binary for this platform as an optional
-# dependency ; it is also exposed as `claude` on the PATH.
 RUN npm ci --omit=dev --ignore-scripts \
- && npm cache clean --force \
- && rm -rf node_modules/node-pty/prebuilds \
- && for d in node_modules/@anthropic-ai/claude-agent-sdk-linux-*; do \
-      case "$d" in *musl) ;; *) ln -s "/opt/anim-studio/$d/claude" /usr/local/bin/claude ;; esac; \
-    done \
- && claude --version
-
+ && rm -rf node_modules/node-pty/prebuilds node_modules/.package-lock.json
 # Terminal tab : node-pty's compiled addon, from the build stage. node-pty
 # loads build/Release first ; its prebuilds/ (macOS and Windows only) are
-# removed above.
+# removed above. `claude` on the PATH : the SDK's binary for this platform.
 COPY --from=pty-build /build/node_modules/node-pty/build/Release ./node_modules/node-pty/build/Release
-RUN node -e "require('/opt/anim-studio/node_modules/node-pty')"
-
-# ffmpeg / ffprobe : Claude's « replace this in my video » recipes (fixed
-# regions and intervals : overlay, delogo/boxblur, insert a segment, keying).
-# fontconfig and the DejaVu fonts came with Debian's ffmpeg : kept, so
-# drawtext / subtitles without a fontfile and fc-list still work.
-COPY --from=ffmpeg /out/ /usr/local/
-RUN apt-get update \
- && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core fonts-dejavu-mono \
- && rm -rf /var/lib/apt/lists/* \
- && ffmpeg -hide_banner -version | head -1 && ffprobe -hide_banner -version | head -1
+RUN node -e "require('/opt/anim-studio/node_modules/node-pty')" \
+ && mkdir -p /out/usr/local/bin \
+ && for d in node_modules/@anthropic-ai/claude-agent-sdk-linux-*; do \
+      case "$d" in *musl) ;; *) ln -s "/opt/anim-studio/$d/claude" /out/usr/local/bin/claude ;; esac; \
+    done \
+ && /out/usr/local/bin/claude --version \
+ && find node_modules /out -exec touch -h -d "@$FIXED_TIME" {} +
 
 # Animation toolkit (vite, gsap, three, pixi.js, fonts, icons…) : installed
-# once here, in /node_modules — an ancestor of every /work folder, so Node and
-# Vite resolve bare imports from /work/animations/<name>/ there (after the
+# in /node_modules — an ancestor of every /work folder, so Node and Vite
+# resolve bare imports from /work/animations/<name>/ there (after the
 # animation's own node_modules), with nothing in /work. Its .bin is on the
 # PATH (npx vite).
-COPY template/toolkit/package.json template/toolkit/package-lock.json ./toolkit/
-RUN cd toolkit && npm ci && npm cache clean --force && mv node_modules /node_modules
+FROM node:26-slim AS toolkit
+ARG FIXED_TIME
+COPY template/toolkit/package.json template/toolkit/package-lock.json /toolkit/
+RUN cd /toolkit && npm ci && mv node_modules /node_modules \
+ && find /node_modules -exec touch -h -d "@$FIXED_TIME" {} +
 
+# The small files : Claude Code's settings, the toolkit's manifest (the
+# launcher refuses an app whose copy differs), core/ (VERSION, the launcher,
+# the update key), `claude` on the PATH, and the folders the app user owns.
+FROM node:26-slim AS extras
+ARG FIXED_TIME
 # Claude Code settings for every session, at policy level (outside /work,
 # read-only) : npm's cache and logs go to /tmp, since Claude's commands
 # cannot write in ~ (read-only root) — `npm install` in an animation's
@@ -102,7 +112,7 @@ RUN cd toolkit && npm ci && npm cache clean --force && mv node_modules /node_mod
 # auto-memory writes (autoMemoryDirectory). A name a later CLI adds is not
 # covered until it is listed here. Commands cannot write anywhere in it :
 # the sandbox closes the whole config dir.
-COPY <<'EOF' /etc/claude-code/managed-settings.json
+COPY <<'EOF' /out/etc/claude-code/managed-settings.json
 {
   "env": {
     "npm_config_cache": "/tmp/npm-cache",
@@ -194,12 +204,24 @@ COPY <<'EOF' /etc/claude-code/managed-settings.json
 }
 EOF
 
-COPY server ./server
-COPY web ./web
-COPY template ./template
-COPY runtime ./runtime
+COPY template/toolkit/package.json template/toolkit/package-lock.json /out/opt/anim-studio/toolkit/
+COPY core /out/opt/anim-studio/core
+COPY --from=deps /out/ /out/
+RUN mkdir -p /out/home/node/.claude /out/work /out/opt/anim-studio/apps \
+ && chown 1000:1000 /out/home/node /out/home/node/.claude /out/work /out/opt/anim-studio/apps \
+ && find /out -exec touch -h -d "@$FIXED_TIME" {} +
 
-RUN mkdir -p /home/node/.claude /work && chown node:node /home/node/.claude /work
+FROM node:26-slim AS core
+# fontconfig and the DejaVu fonts : ffmpeg's drawtext / subtitles without a
+# fontfile, and fc-list.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends bubblewrap ca-certificates curl git procps socat \
+      fontconfig fonts-dejavu-core fonts-dejavu-mono \
+ && rm -rf /var/lib/apt/lists/*
+COPY --link --from=deps /opt/anim-studio/node_modules /opt/anim-studio/node_modules
+COPY --link --from=ffmpeg /out/ /usr/local/
+COPY --link --from=toolkit /node_modules /node_modules
+COPY --link --from=extras /out/ /
 USER node
 
 ENV NODE_ENV=production \
@@ -218,4 +240,19 @@ ENV NODE_ENV=production \
 
 WORKDIR /work
 EXPOSE 26300 26301
-CMD ["node", "/opt/anim-studio/server/server.mjs"]
+# The launcher runs the newest valid app : this image's, or one the update
+# button wrote into the app-code volume (/opt/anim-studio/apps, read-only here).
+CMD ["node", "/opt/anim-studio/core/launch.mjs"]
+
+# The app : one thin layer over core, the same files with the same dates.
+FROM node:26-slim AS app-files
+ARG FIXED_TIME
+COPY package.json /out/package.json
+COPY server /out/server
+COPY web /out/web
+COPY template /out/template
+COPY runtime /out/runtime
+RUN find /out -exec touch -h -d "@$FIXED_TIME" {} +
+
+FROM ${CORE} AS app
+COPY --link --from=app-files /out/ /opt/anim-studio/

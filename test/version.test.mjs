@@ -9,6 +9,7 @@ import { createServer } from '../server/server.mjs'
 import { COMMANDS, parseVersion, compareVersions, newestTag, updateFrom } from '../web/version.js'
 
 const PACKAGE_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
+const CORE_VERSION = readFileSync(new URL('../core/VERSION', import.meta.url), 'utf8').trim()
 const listen = (server) =>
 	new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
 
@@ -49,15 +50,15 @@ test('commands : the published install and update commands, word for word', () =
 	assert.deepEqual(Object.keys(actual), Object.keys(expected), 'install first, in this order')
 })
 
-test('gateway : answers its baked version on the page origin only', async () => {
-	assert.equal(GATEWAY_VERSION, PACKAGE_VERSION)
+test("gateway : answers its baked version (core's : the gateway is part of core) on the page origin only", async () => {
+	assert.equal(GATEWAY_VERSION, CORE_VERSION)
 	const app = http.createServer((req, res) => res.end(`app ${req.url}`))
 	const appPort = await listen(app)
 	const state = createState({ baseHosts: [], dataFile: join(mkdtempSync(join(tmpdir(), 'gw-')), 'allowlist.json') })
 	const page = await listen(createReverseProxy({ appHost: '127.0.0.1', appPort, state }))
 	const res = await fetch(`http://127.0.0.1:${page}/_gateway/version`)
 	assert.equal(res.headers.get('cache-control'), 'no-store')
-	assert.deepEqual(await res.json(), { version: PACKAGE_VERSION })
+	assert.deepEqual(await res.json(), { version: CORE_VERSION })
 	const preview = await listen(createReverseProxy({ appHost: '127.0.0.1', appPort }))
 	assert.equal(await (await fetch(`http://127.0.0.1:${preview}/_gateway/version`)).text(), 'app /_gateway/version')
 	app.close()
@@ -88,7 +89,7 @@ test('page : CSP lets the browser reach api.github.com only ; header and panel w
 	const info = await fetch(`http://localhost:${port}/api/info`, { headers: { 'sec-fetch-site': 'same-origin' } })
 	assert.deepEqual(
 		await info.json(),
-		{ version: PACKAGE_VERSION, dir: null },
+		{ version: PACKAGE_VERSION, core: CORE_VERSION, fallback: null, dir: null },
 		'no folder from the install script : null',
 	)
 	server.close()
@@ -99,6 +100,6 @@ test('/api/info : dir, the folder the install script wrote to .env (ANIM_STUDIO_
 	const server = createServer({ tokens: {}, chat: {}, sessions: async () => [], dir })
 	const port = await listen(server)
 	const info = await fetch(`http://localhost:${port}/api/info`, { headers: { 'sec-fetch-site': 'same-origin' } })
-	assert.deepEqual(await info.json(), { version: PACKAGE_VERSION, dir })
+	assert.deepEqual(await info.json(), { version: PACKAGE_VERSION, core: CORE_VERSION, fallback: null, dir })
 	server.close()
 })

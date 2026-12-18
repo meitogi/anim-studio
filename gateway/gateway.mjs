@@ -15,17 +15,18 @@ import os from 'node:os'
 import { readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createUpdater, handleUpdate, loadPublicKey, RELEASE_URL } from './update.mjs'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
 
 export const PORTS = { page: 26300, preview: 26301, admin: 26302, proxy: 3128 }
 
-// The repo's package.json sits one level up, in the repo as in the image
-// (/opt/package.json, baked by gateway/Dockerfile) : the page compares it
-// with the app's own to spot two containers from different releases.
+// The gateway is part of anim-studio core : its version is core's, core/VERSION
+// one level up, in the repo as in the image (/opt/core, baked by
+// gateway/Dockerfile). The page compares it with the core the app runs on.
 export const VERSION = (() => {
 	try {
-		return JSON.parse(readFileSync(join(HERE, '..', 'package.json'), 'utf8')).version || null
+		return readFileSync(join(HERE, '..', 'core', 'VERSION'), 'utf8').trim() || null
 	} catch {
 		return null
 	}
@@ -313,9 +314,17 @@ export function stuckPage(dir) {
 	)
 }
 
-export function createReverseProxy({ appHost, appPort, state, dir = null, now = Date.now }) {
+export function createReverseProxy({ appHost, appPort, state, dir = null, now = Date.now, updater = null }) {
 	let downSince = 0
 	const server = http.createServer((req, res) => {
+		// The update button (gateway/update.mjs) : the page's own origin only.
+		if (updater && (req.url || '').split('?')[0] === '/_gateway/update') {
+			if (!originAllowed(req, { unsafe: req.method !== 'GET' })) {
+				res.writeHead(403, { 'content-type': 'application/json' })
+				return res.end('{"error":"origin refused"}')
+			}
+			return handleUpdate(req, res, updater)
+		}
 		if (state && req.method === 'GET' && req.url === '/_gateway/status') {
 			res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
 			return res.end(JSON.stringify({ refusals: state.pendingRefusals().length }))
@@ -473,8 +482,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		dataFile: join(process.env.GATEWAY_DATA || '/data', 'allowlist.json'),
 	})
 	const { external, internal } = detectAddresses()
+	// The app-code volume (compose.release.yaml) ; ANIM_STUDIO_UPDATE_URL serves a release from elsewhere (a local test) : the signature still decides.
+	const updater = createUpdater({
+		dir: process.env.APP_CODE_DIR || '/app-code',
+		publicKey: loadPublicKey(join(HERE, '..', 'core', 'update.pub')),
+		coreVersion: VERSION,
+		baseUrl: process.env.ANIM_STUDIO_UPDATE_URL || RELEASE_URL,
+	})
 	listen(
-		createReverseProxy({ appHost, appPort: PORTS.page, state, dir: process.env.ANIM_STUDIO_DIR || null }),
+		createReverseProxy({ appHost, appPort: PORTS.page, state, dir: process.env.ANIM_STUDIO_DIR || null, updater }),
 		PORTS.page,
 		external,
 		'page',

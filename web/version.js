@@ -1,5 +1,9 @@
-// Version in the header, the update check (from this browser, never from the
-// containers) and the « Lancer / mettre à jour » tab of Aide (help.js).
+// Version in the header, the update check and the « Lancer / mettre à jour »
+// tab of Aide (help.js). The header shows the app alone (« anim-studio 0.2.0 »),
+// core's number on hover ; both, copyable, at the top of the Aide's tab.
+// The update check asks the gateway first (GET /_gateway/update : a signed
+// release the « Mettre à jour » panel installs, update.js) ; when it has none
+// to offer, GitHub's tags from this browser, the install command then updates.
 //
 // COMMANDS is the one table of PowerShell commands : the panel renders it,
 // and the READMEs reuse it (`import { COMMANDS } from './web/version.js'`
@@ -7,6 +11,8 @@
 // Dev : fake a newer release from the browser console with
 //   (await import('/version.js')).applyTags([{ name: 'v9.9.9' }])
 // — the page itself never reads a fake tag.
+
+import { openUpdatePanel } from './update.js'
 
 export const RAW_URL = 'https://raw.githubusercontent.com/meitogi/anim-studio/main'
 export const INSTALL_URL = `${RAW_URL}/install.ps1`
@@ -81,7 +87,16 @@ export function updateFrom(tags, running) {
 // ── page ─────────────────────────────────────────────────────────────────
 
 const SIX_HOURS = 6 * 3_600_000
-const state = { app: null, gateway: null, update: null, checked: null, failed: false }
+const state = {
+	app: null,
+	core: null,
+	gateway: null,
+	fallback: null,
+	update: null,
+	release: null,
+	checked: null,
+	failed: false,
+}
 
 const $ = (id) => document.getElementById(id)
 const timeFr = (d) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
@@ -99,21 +114,26 @@ async function getJson(url) {
 	return res.json()
 }
 
+/** « anim-studio 0.2.0 · anim-studio core 1.0.0 » : the line the Aide copies. */
+export const versionsLine = (app, core) => `anim-studio ${app || '?'} · anim-studio core ${core || '?'}`
+
 function renderVersions() {
-	const { app, gateway } = state
+	const { app, core, gateway } = state
 	const node = $('version')
-	// Under the title : the app's version alone ; hovering shows both containers.
-	node.textContent = `v${app || '?'}`
-	const both = `anim-studio ${app || '?'} · passerelle ${gateway || '?'}`
-	node.title = both.replace(' · ', '\n')
-	node.setAttribute('aria-label', both)
-	const mismatch = Boolean(app) && app !== gateway
+	// Beside the name : the app's version alone, on the same line ; core's on hover.
+	node.textContent = app || '?'
+	node.title = `anim-studio core ${core || '?'}`
+	node.setAttribute('aria-label', `${versionsLine(app, core)} — ouvrir Aide › Lancer / mettre à jour`)
+	// The gateway is part of core : its number is core's. Two numbers = two installs mixed.
+	const mismatch = Boolean(core) && core !== gateway
 	node.classList.toggle('version-warn', mismatch)
 	const note = $('version-note')
 	note.hidden = !mismatch
 	note.textContent = gateway
-		? 'Les deux conteneurs ne viennent pas de la même version : relance la mise à jour.'
-		: 'Version de la passerelle inconnue : relance la mise à jour.'
+		? 'Le moteur et la passerelle ne viennent pas de la même version : relance l’installation.'
+		: 'Version de la passerelle inconnue : relance l’installation.'
+	const line = $('launch-versions-text')
+	if (line) line.textContent = versionsLine(app, core)
 }
 
 function renderUpdate() {
@@ -124,10 +144,12 @@ function renderUpdate() {
 	const line = $('update-status')
 	if (!line) return
 	const at = state.checked ? timeFr(state.checked) : ''
+	const back = state.fallback ? ` La ${state.fallback} n’a pas démarré : le studio est revenu à la ${state.app}.` : ''
 	if (state.failed)
 		line.textContent = `Vérification des mises à jour impossible (hors ligne, dépôt privé ou limite de GitHub atteinte), essai à ${at}.`
-	else if (update) line.textContent = `La version ${update} est disponible ; tu as la ${state.app}. Vérifié à ${at}.`
-	else if (state.checked) line.textContent = `Version ${state.app} à jour, vérifié à ${at}.`
+	else if (update)
+		line.textContent = `La version ${update} est disponible ; tu as la ${state.app}. Vérifié à ${at}.${back}`
+	else if (state.checked) line.textContent = `Version ${state.app} à jour, vérifié à ${at}.${back}`
 	else line.textContent = 'Vérification des mises à jour en cours…'
 }
 
@@ -139,7 +161,26 @@ export function applyTags(tags) {
 	renderUpdate()
 }
 
+/** The gateway's offer when it is newer than the running app, else null. Exported for the tests. */
+export function releaseFrom(status, running) {
+	const v = status && status.enabled && status.available && parseVersion(status.available.version)
+	const current = parseVersion(running)
+	return v && current && compareVersions(v, current) > 0 ? status : null
+}
+
 async function checkUpdate() {
+	// The gateway's signed release first ; GitHub's tags when the gateway offers nothing.
+	try {
+		const status = await getJson('/_gateway/update')
+		if (status.enabled && status.available) {
+			state.release = releaseFrom(status, state.app)
+			state.checked = new Date()
+			state.failed = false
+			state.update = state.release && status.available.version
+			return renderUpdate()
+		}
+	} catch {}
+	state.release = null
 	try {
 		applyTags(await getJson(TAGS_API))
 	} catch {
@@ -191,6 +232,15 @@ const shellPath = (path) => (/^[\w./~@%+=:,-]+$/.test(path) ? path : `"${path}"`
 function buildLaunch(dir) {
 	const box = $('help-launch')
 	box.replaceChildren()
+	// Both numbers on one line, one Copier : what to give when reporting a problem.
+	const versions = el('div', 'launch-versions')
+	const text = el('span', '', versionsLine(state.app, state.core))
+	text.id = 'launch-versions-text'
+	const copyVersions = el('button', 'small', 'Copier')
+	copyVersions.type = 'button'
+	copyVersions.addEventListener('click', () => copy(versionsLine(state.app, state.core), copyVersions))
+	versions.append(text, copyVersions)
+	box.append(versions)
 	// macOS and Linux get install.sh and the terminal's commands ; the labels are the same.
 	const unix = /Mac|Linux|X11/.test(navigator.platform || '')
 	const shell = unix ? 'un terminal' : 'PowerShell'
@@ -260,11 +310,17 @@ async function start() {
 	buildLaunch()
 	renderUpdate()
 	const open = () => document.dispatchEvent(new CustomEvent('anim:help', { detail: 'launch' }))
-	$('update-available').addEventListener('click', open)
+	// The chip : the update panel when the gateway can install it, the Aide's install command otherwise.
+	$('update-available').addEventListener('click', () =>
+		state.release ? openUpdatePanel(state.release, state.app) : open(),
+	)
 	$('version-note').addEventListener('click', open)
+	$('version').addEventListener('click', open)
 
 	const [app, gateway] = await Promise.allSettled([getJson('/api/info'), getJson('/_gateway/version')])
 	state.app = app.status === 'fulfilled' ? app.value.version : null
+	state.core = app.status === 'fulfilled' ? app.value.core : null
+	state.fallback = app.status === 'fulfilled' ? app.value.fallback : null
 	// The studio's folder, when the install script told it : the commands name it.
 	const dir = app.status === 'fulfilled' ? app.value.dir : null
 	if (dir) {
