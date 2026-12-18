@@ -1,0 +1,157 @@
+{
+	"features": {
+		"chat": {
+			"screen": "Chat",
+			"line": "Write to Claude, read its replies, answer its questions, stop it ; up to three sessions work at once.",
+			"files": ["server/chat.mjs", "web/messages.js", "web/mentions.js", "web/mentions.css"],
+			"docs": [
+				"README.md#the-studio-in-short",
+				"docs/STACK.md#claude-agent-sdk",
+				"docs/STACK.md#from-a-chat-message-to-a-video"
+			]
+		},
+		"projects": {
+			"screen": "Sessions (the left rail), Projets",
+			"line": "The list of sessions, grouped by project ; each project has its own CLAUDE.md ; move, rename, delete.",
+			"files": ["server/projects.mjs", "server/sessions.mjs", "web/projects.js", "web/projects.css"],
+			"docs": ["README.md#the-studio-in-short"]
+		},
+		"session-gate": {
+			"screen": "The chips under the prompt box, « Conversation trop longue »",
+			"line": "How full the session is : context gauge, 5-hour and weekly limits, cache clock, and the advice to start a new session.",
+			"files": ["web/activity.js", "web/activity.css"],
+			"docs": ["README.md#the-studio-in-short"]
+		},
+		"token-pin": {
+			"screen": "Paramètres › Token, the « Pas de token » badge",
+			"line": "The Claude Code token : pasted in the page, checked, held in the server's memory only.",
+			"files": ["server/token.mjs"],
+			"docs": [
+				"README.md#first-run",
+				"README.md#security",
+				"README.md#if-you-think-your-token-leaked",
+				"docs/STACK.md#the-token"
+			]
+		},
+		"gallery": {
+			"screen": "Galerie",
+			"line": "Every animation of work/animations as a still card : search, sort, open, delete.",
+			"files": [
+				"server/gallery.mjs",
+				"web/gallery.js",
+				"web/gallery.css",
+				"web/thumbs.js",
+				"template/animations/exemple/"
+			],
+			"docs": ["README.md#the-studio-in-short", "docs/STACK.md#vite"]
+		},
+		"preview": {
+			"screen": "Aperçu, Réglages",
+			"line": "One animation played beside the chat : timeline, background, format, and the settings it declares.",
+			"files": [
+				"web/preview.js",
+				"web/params.js",
+				"web/params.css",
+				"server/params.mjs",
+				"runtime/anim-runtime.js",
+				"runtime/check.mjs",
+				"runtime/vite.config.mjs"
+			],
+			"docs": ["README.md#the-studio-in-short", "docs/STACK.md#runtimes"]
+		},
+		"export": {
+			"screen": "Exporter, Exports",
+			"line": "An animation encoded to MP4 or transparent WebM in the browser, with motion blur, through a queue.",
+			"files": ["web/export.js", "web/queue.js", "web/queue.css", "web/blur.js"],
+			"docs": ["README.md#the-studio-in-short", "docs/STACK.md#mediabunny", "docs/STACK.md#ffmpeg"]
+		},
+		"files": {
+			"screen": "Fichiers",
+			"line": "Browse, edit, upload, download and delete in work/ and in Claude's home.",
+			"files": ["server/files.mjs", "web/files.js", "web/files.css"],
+			"docs": ["README.md#the-two-folders", "README.md#the-studio-in-short"]
+		},
+		"pages": {
+			"screen": "Pages",
+			"line": "Small web tools Claude makes in work/pages, each in its own tab, with a guarded way into the studio.",
+			"files": [
+				"server/pages.mjs",
+				"server/page-guard.mjs",
+				"web/pages.js",
+				"web/pages.css",
+				"web/page-bridge.js",
+				"runtime/pages-runtime.js",
+				"template/pages/exemple/"
+			],
+			"docs": ["README.md#the-studio-in-short", "README.md#security", "docs/STACK.md#runtimes"]
+		},
+		"plans": {
+			"screen": "Vidéos",
+			"line": "A video plan (PLAN.md) shown sequence by sequence, each with « Créer cette animation ».",
+			"files": ["server/plans.mjs", "web/plans.js", "web/plans.css"],
+			"docs": ["README.md#the-studio-in-short", "docs/PLAN-FORMAT.md"]
+		},
+		"examples": {
+			"screen": "The « Exemples » project",
+			"line": "The animations and conversations a fresh studio ships with, delivered once.",
+			"files": ["server/examples.mjs", "template/examples/", "scripts/clean-transcript.mjs"],
+			"docs": ["docs/EXAMPLES.md"]
+		},
+		"skills": {
+			"screen": "work/.claude (Fichiers, hidden files)",
+			"line": "Claude's guide and skills, seeded into work/.claude and refreshed while nobody edited them.",
+			"files": ["template/.claude/"],
+			"docs": ["README.md#the-two-folders"]
+		},
+		"network": {
+			"screen": "Sites autorisés",
+			"line": "The gateway : Claude's only way out, an allowlist of hosts, and the page where a refused site is allowed.",
+			"files": ["gateway/"],
+			"docs": ["README.md#security", "docs/STACK.md#the-two-containers", "docs/STACK.md#gateway", "docs/SECCOMP.md"]
+		},
+		"terminal": {
+			"screen": "Terminal",
+			"line": "Claude Code itself in a terminal tab, on the same sessions as the chat.",
+			"files": ["server/terminal.mjs", "web/terminal.js", "web/terminal.css"],
+			"docs": ["README.md#the-studio-in-short", "docs/STACK.md#xtermjs-and-node-pty"]
+		},
+		"version": {
+			"screen": "The version under the name, Aide",
+			"line": "The version shown, the update check, and Aide : commands, installed libraries, links.",
+			"files": ["web/version.js", "web/version.css", "web/help.js", "web/help.css"],
+			"docs": ["README.md#install", "README.md#update", "README.md#stop-logs-console"]
+		},
+		"layout": {
+			"screen": "The panel and its tabs, Paramètres",
+			"line": "The page's frame : side panel, tabs, « en grand », addresses and Back / Forward, shortcuts, notifications.",
+			"files": [
+				"web/layout.js",
+				"web/layout.css",
+				"web/tabs.js",
+				"web/tabs.css",
+				"web/router.js",
+				"web/shortcuts.js",
+				"web/settings.js",
+				"web/settings.css",
+				"web/notify.js"
+			],
+			"docs": ["README.md#the-studio-in-short"]
+		}
+	},
+	"shared": {
+		"line": "What several features stand on : the server's entry and its request checks, the page's entry, the toolkit, dev scripts.",
+		"files": [
+			"server/server.mjs",
+			"server/origin.mjs",
+			"web/index.html",
+			"web/app.js",
+			"web/style.css",
+			"web/confirm.js",
+			"web/copy.js",
+			"template/package.json",
+			"template/toolkit/",
+			"scripts/dev-forward.mjs",
+			"scripts/feature-map.mjs"
+		]
+	}
+}
