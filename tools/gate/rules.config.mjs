@@ -101,6 +101,7 @@ export default {
 			'web/queue.js': ['test/export'],
 			'web/router.js': ['test/layout', 'test/shared'],
 			'web/skills.js': ['test/skills'],
+			'web/storage.js': ['test/packs'],
 			'web/terminal.js': ['test/layout'],
 			'web/thumbs.js': ['test/gallery'],
 		},
