@@ -57,9 +57,10 @@ qu'un code ».
 garder d'anciens octets dans ses fichiers jusqu'à ce qu'il les compacte : effacer empêche le
 studio de s'en servir, ça ne nettoie pas le disque.
 
-**Qui peut remplacer `web/` à partir de la 0.2.0** — tel que conçu dans
-[docs/features/core-split/README.md](../core-split/README.md), pas encore construit. Le bouton
-« Mettre à jour » n'écrit que `server/`, `web/`, `runtime/` et `template/`, après avoir vérifié la
+**Qui peut remplacer `web/` à partir de la 0.2.0** — construit en 0.2.0
+(`gateway/update.mjs`, `core/launch.mjs`, [docs/features/core-split/README.md](../core-split/README.md)) ; la
+vraie clé de signature attend le choix de Kev sur l'endroit où elle vit. Le bouton « Mettre à jour » n'écrit que
+`server/`, `web/`, `runtime/`, `template/` et `package.json`, après avoir vérifié la
 signature Ed25519 de la version, sans retour en arrière. Donc **qui détient la clé de
 signature**, par le bouton, et **qui lance la commande d'installation** sur ton PC (comme en
 0.1). Pas Claude, ni ses commandes, ni ses pages, ni une autre page web, ni quelqu'un sur le

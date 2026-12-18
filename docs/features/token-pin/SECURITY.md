@@ -56,9 +56,10 @@ a network failure does not erase) delete the record from IndexedDB. The browser 
 bytes in its files until it compacts them : erasing stops the studio from using the record, it
 does not wipe the disk.
 
-**Who can replace `web/` from 0.2.0** — as designed in
-[docs/features/core-split/README.md](../core-split/README.md), not built yet. The « Mettre à
-jour » button writes `server/`, `web/`, `runtime/` and `template/` only, after checking the
+**Who can replace `web/` from 0.2.0** — built in 0.2.0
+(`gateway/update.mjs`, `core/launch.mjs`, [docs/features/core-split/README.md](../core-split/README.md)) ; the
+real signing key waits on Kev's choice of where it lives. The « Mettre à jour » button writes `server/`, `web/`,
+`runtime/`, `template/` and `package.json` only, after checking the
 release's Ed25519 signature, without downgrade. So **the holder of the release signing key**,
 through the button, and **whoever runs the install command** on your PC (as in 0.1). Not
 Claude, its commands or its pages (the app's code read-only in its container, the gateway out
