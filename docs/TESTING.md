@@ -4,7 +4,7 @@
 
 ```
 npm test                              the whole suite : 56 files, about 26 s
-node --test test/gateway.test.mjs     one file
+node --test test/network/gateway.test.mjsone file
 npm run gate -- --base main           format, style, and only the tests the change reaches
 ```
 
@@ -56,13 +56,13 @@ token.
 
 ## The flaky test
 
-`test/chat-projects.test.mjs:82`, « chat : a session started in a project loads its
+`test/projects/chat-projects.test.mjs:107`, « chat : a session started in a project loads its
 CLAUDE.md, is recorded at init, tags what it made » (line 74 before the tree was
 reformatted). It fails now and then when the whole suite runs in parallel under
 load, and passes when run again or alone :
 
 ```
-node --test test/chat-projects.test.mjs
+node --test test/projects/chat-projects.test.mjs
 ```
 
 The cause is not established. When it fails in the pre-commit hook, commit again ;
@@ -73,7 +73,7 @@ never skip the hook.
 - **Three code files no test reaches** : `gateway/network.js` (the script of the
   « Sites autorisés » page), `scripts/clean-transcript.mjs`, `scripts/dev-forward.mjs`.
   The list is kept by the script : [features/README.md](features/README.md#not-tested).
-- **The shipped examples are read, never started.** `test/examples-shipped.test.mjs`
+- **The shipped examples are read, never started.** `test/examples/examples-shipped.test.mjs`
   searches `template/examples/` for a token, a name or a path of the machine that
   made them ; no test runs those 13 animations, nor the wrapper
   `sucre-bocaux/assets/sucre-100g.csv.js`.

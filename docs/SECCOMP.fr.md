@@ -22,7 +22,7 @@ sa première étape et aucune commande ne tourne.
 `test/fixtures/seccomp-default-v27.5.1.json` est
 `profiles/seccomp/default.json` de moby `v27.5.1` (commit `4c9b3b0`), la
 version de Docker Engine du daemon dind sur lequel ces images sont construites
-et lancées. `test/seccomp.test.mjs` vérifie que `seccomp.json` est égal à ce
+et lancées. `test/shared/seccomp.test.mjs` vérifie que `seccomp.json` est égal à ce
 fichier plus les deux règles ci-dessous, et rien d'autre.
 
 ## Ce qui est ajouté

@@ -4,7 +4,7 @@
 
 ```
 npm test                              toute la suite : 56 fichiers, environ 26 s
-node --test test/gateway.test.mjs     un seul fichier
+node --test test/network/gateway.test.mjsun seul fichier
 npm run gate -- --base main           format, style, et seulement les tests que le changement atteint
 ```
 
@@ -58,13 +58,13 @@ journalise chaque requête : un test peut y chercher un token.
 
 ## Le test instable
 
-`test/chat-projects.test.mjs:82`, « chat : a session started in a project loads its
+`test/projects/chat-projects.test.mjs:107`, « chat : a session started in a project loads its
 CLAUDE.md, is recorded at init, tags what it made » (ligne 74 avant le reformatage
 de l'arbre). Il échoue de temps en temps quand toute la suite tourne en parallèle
 sous charge, et passe quand on le relance ou qu'on le lance seul :
 
 ```
-node --test test/chat-projects.test.mjs
+node --test test/projects/chat-projects.test.mjs
 ```
 
 La cause n'est pas établie. S'il échoue dans le hook de pré-commit, refais le
@@ -76,7 +76,7 @@ commit ; ne saute jamais le hook.
   script de la page « Sites autorisés »), `scripts/clean-transcript.mjs`,
   `scripts/dev-forward.mjs`. La liste est tenue par le script :
   [features/README.md](features/README.md#not-tested).
-- **Les exemples livrés sont lus, jamais lancés.** `test/examples-shipped.test.mjs`
+- **Les exemples livrés sont lus, jamais lancés.** `test/examples/examples-shipped.test.mjs`
   cherche dans `template/examples/` un token, un nom ou un chemin de la machine qui
   les a faits ; aucun test ne lance ces 13 animations, ni l'enveloppe
   `sucre-bocaux/assets/sucre-100g.csv.js`.

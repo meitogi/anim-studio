@@ -54,7 +54,7 @@ feature or under « shared » ; `node scripts/feature-map.mjs --check` (run by
 | a keyboard shortcut, or add one | `SHORTCUTS` in `web/shortcuts.js` | [layout](features/README.md#layout) |
 | an export format, frame rate or blur level | the `<select>`s of `web/index.html`, then `web/export.js` (encoding) and `web/blur.js` | [export](features/README.md#export) |
 | what a `PLAN.md` may contain | `server/plans.mjs`, [PLAN-FORMAT.md](PLAN-FORMAT.md) and `template/.claude/skills/planifier-video/SKILL.md`, together | [plans](features/README.md#plans) |
-| a command shown in Aide and in the READMEs | `COMMANDS` / `UNIX_COMMANDS` in `web/version.js` ; both READMEs must carry the same text (`test/readme.test.mjs`) | [version](features/README.md#version) |
+| a command shown in Aide and in the READMEs | `COMMANDS` / `UNIX_COMMANDS` in `web/version.js` ; both READMEs must carry the same text (`test/version/readme.test.mjs`) | [version](features/README.md#version) |
 | which files Fichiers hides or refuses to delete | `server/files.mjs` (`STUBS` ; `deleteRefusal`, `claudeDeleteRefusal`) | [files](features/README.md#files) |
 | what a page made by Claude may do in the studio | `server/page-guard.mjs` (refusals) and `web/page-bridge.js` (the calls offered) | [pages](features/README.md#pages) |
 | a library of the animation toolkit | `template/toolkit/package.json` (pinned), its note in `NOTES` of `web/help.js`, the table of [STACK.md](STACK.md#animation-toolkit) | shared |
