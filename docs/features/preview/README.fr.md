@@ -44,7 +44,7 @@ cinq instants.
 | Aperçu | la page | la barre, la ligne de temps, les touches, un cadre par onglet, « Comme la vidéo » |
 | Réglages | la page, sous ou à côté d'Aperçu | le formulaire, les valeurs en direct, « Enregistrer » |
 | Le runtime | dans le cadre de l'animation, sur l'origine d'aperçu | `register()`, les messages, la lecture de `params.json` |
-| Le serveur d'aperçu | le conteneur `app`, Vite | sert `/work` en lecture seule sur le port de la page + 1 |
+| Le serveur d'aperçu | son propre processus dans le conteneur `app` (Vite sous bubblewrap), jamais celui du serveur du studio | sert `/work` en lecture seule sur le port de la page + 1 |
 | La vérification | un processus Node que Claude lance | démarre l'animation sans navigateur, la place à 0, 25, 50, 75, 100 % |
 
 ### Les données
@@ -73,6 +73,9 @@ onglets. Formes : [DATA.md](DATA.md).
   bon, 1 échec, 2 non vérifiable sans navigateur (WebGL).
 - `runtime/vite.config.mjs` — `runtimes(dir)`, le greffon qui sert les runtimes depuis l'image ;
   son export par défaut sert au `vite build` de Claude.
+- `server/preview.mjs` — `startPreviewProcess()` lance l'aperçu dans son propre processus, en bac
+  à sable, le relance s'il meurt et l'arrête avec le serveur ; `sandboxArgs()`, `previewEnv()`.
+  `server/preview-child.mjs` — ce processus : Vite sur `/work`, un tuyau vers le serveur.
 - Hors de la fonctionnalité : `startPreview()` dans `server/gallery.mjs`, le flou de mouvement
   dans `web/blur.js`, la barre d'export dans `web/export.js`, les touches dans `web/shortcuts.js`.
 
@@ -90,6 +93,9 @@ onglets. Formes : [DATA.md](DATA.md).
 - `test/preview/preview-goto.test.mjs`, `preview-tabs.test.mjs` — « Aller à », les boutons
   image par image, un cadre par onglet, l'état après rechargement, la ligne de temps.
 - `test/preview/check.test.mjs`, `check-slow-build.test.mjs` — la vérification sur des exemples de test.
+- `test/preview/process.test.mjs`, `postcss-config.test.mjs` — le code de `/work` tourne dans le
+  processus de l'aperçu, sans le token ; sous bubblewrap il ne voit aucun autre processus et n'écrit que `/work/pages` (sauté là
+  où bubblewrap n'est pas installé, lancé dans l'image de l'app : [SECURITY.fr.md](../token-pin/SECURITY.fr.md)).
 - `test/gallery/gallery.test.mjs` — le placement et les messages du runtime, l'origine d'aperçu.
 - `test/export/export-preview.test.mjs` — « Comme la vidéo » avec et sans flou de mouvement.
 - Pas testé : le rechargement par Vite quand Claude enregistre un fichier, la vérification sur une
@@ -98,6 +104,9 @@ onglets. Formes : [DATA.md](DATA.md).
 
 ### Invariants
 
+- Vite ne tourne jamais dans le processus du serveur du studio. Le sien ne reçoit ni token ni
+  moyen de nommer un autre processus, le serveur ne lui envoie rien, et il n'écrit que
+  `/work/pages` : ce que Claude écrit dans `/work` s'exécute là.
 - L'animation ne tourne jamais dans la page : seulement sur l'origine d'aperçu, qui sert `/work`
   en lecture seule et les runtimes (ni `/api`, ni `..` ; l'API de fichiers des pages à part).
 - Aperçu n'accepte les messages que de cette origine ; le runtime que de sa fenêtre parente.

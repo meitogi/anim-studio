@@ -63,6 +63,8 @@
 				"web/params.js",
 				"web/params.css",
 				"server/params.mjs",
+				"server/preview.mjs",
+				"server/preview-child.mjs",
 				"runtime/anim-runtime.js",
 				"runtime/check.mjs",
 				"runtime/vite.config.mjs"

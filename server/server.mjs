@@ -30,7 +30,8 @@ import { createFiles } from './files.mjs'
 import { createProjects } from './projects.mjs'
 import { createSessions, railSessions } from './sessions.mjs'
 import { createTerminal } from './terminal.mjs'
-import { handleGallery, pageCsp, startPreview } from './gallery.mjs'
+import { handleGallery, pageCsp } from './gallery.mjs'
+import { startPreviewProcess } from './preview.mjs'
 import { deliverExamples } from './examples.mjs'
 import { handleParams } from './params.mjs'
 import { handlePagesList } from './pages.mjs'
@@ -86,6 +87,7 @@ const RUNTIME = join(ROOT, 'runtime')
 // which examples.mjs delivers once.
 const NOT_COPIED = { toolkit: true, examples: true, animations: true }
 
+/** The sha256 of `buf`, in hex. */
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 
 /**
@@ -201,6 +203,7 @@ function packagesIn(dir) {
 export function clearOldPlumbing({ work, stamp, runtime = RUNTIME, toolkit = TOOLKIT, log }) {
 	const moved = []
 	const kept = []
+	/** Removes `rel` from /work and from the stamps. */
 	const drop = (rel) => {
 		rmSync(join(work, rel), { recursive: true, force: true })
 		delete stamp[rel]
@@ -343,6 +346,7 @@ export function prepareClaudeHome({
 
 // ── HTTP ────────────────────────────────────────────────────────────────
 
+/** The request body as text, refused over `limit` characters. */
 function readBody(req, limit) {
 	return new Promise((resolve, reject) => {
 		let body = ''
@@ -359,6 +363,7 @@ function readBody(req, limit) {
 	})
 }
 
+/** A JSON answer. */
 function json(res, status, body) {
 	res.writeHead(status, { ...PAGE_HEADERS, 'content-type': 'application/json' })
 	res.end(JSON.stringify(body))
@@ -384,6 +389,7 @@ function webPage(pkg) {
 // then the rest by name, then icon sets, then fonts (one line each, many).
 const FIRST = ['three', 'gsap', 'pixi.js', 'lottie-web', 'd3']
 const ICON_SETS = { '@tabler/icons': true, 'lucide-static': true, 'simple-icons': true }
+/** Where `name` comes in Aide's list (see FIRST). */
 function libraryRank(name) {
 	const i = FIRST.indexOf(name)
 	if (i >= 0) return i
@@ -563,6 +569,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		cwd: WORK,
 		projects,
 	})
+	/** The rail's sessions : Claude's own list, the delivered examples marked. */
 	const sessions = async () => {
 		const list = await listSessions({ dir: WORK }).catch(() => [])
 		let delivered = {}
@@ -576,8 +583,19 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	createServer({ tokens, chat, sessions, deletion, projects, packs }).listen(PAGE_PORT, () =>
 		console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`),
 	)
-	startPreview({ work: WORK, port: PREVIEW_PORT, onPackUse: packs.used }).catch((e) =>
-		console.error(`preview: ${e.message}`),
-	)
-	process.on('SIGTERM', () => process.exit(0))
+	// The preview's Vite runs what Claude writes in /work : in its own sandboxed process, which never sees the token.
+	const preview = startPreviewProcess({
+		work: WORK,
+		port: PREVIEW_PORT,
+		toolkit: TOOLKIT,
+		onPackUse: packs.used,
+		hide: [
+			process.env.CLAUDE_CONFIG_DIR || '/home/node/.claude',
+			process.env.CLAUDE_LEGACY_DIR || '/home/node/.claude-legacy',
+		],
+	})
+	process.on('SIGTERM', () => {
+		preview.stop()
+		process.exit(0)
+	})
 }

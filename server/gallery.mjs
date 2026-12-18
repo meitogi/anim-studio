@@ -5,6 +5,8 @@
 //   mediabunny's browser build under /vendor/.
 // - Preview origin (26301) : /work served read-only by Vite, so Claude's
 //   JavaScript runs on another origin than the page and cannot call its /api.
+//   startPreview() runs in the preview's own process (preview.mjs), never in
+//   the server : Vite loads code from /work, and the server holds the token.
 
 import http from 'node:http'
 import { createRequire } from 'node:module'
@@ -50,6 +52,7 @@ export function pageCsp(csp, host) {
 	return `${csp}; frame-src ${preview}; media-src 'self' ${preview}`
 }
 
+/** The preview origin's headers : its CSP, framed by the page only. */
 function previewHeaders(host) {
 	const m = /^(.*):(\d+)$/.exec(host || '')
 	const page = m ? `http://${m[1]}:${Number(m[2]) - 1}` : 'http://localhost:26300'
@@ -63,6 +66,7 @@ function previewHeaders(host) {
 	}
 }
 
+/** A plain-text answer. */
 function plain(res, status, text) {
 	res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' })
 	res.end(text)
@@ -91,7 +95,7 @@ export async function startPreview({
 		configFile: false,
 		root: work,
 		cacheDir: '/tmp/anim-studio-vite',
-		// Inline, so Vite never looks for a postcss.config.* in /work : Claude writes there, and this process holds the token.
+		// Inline, so Vite never looks for a postcss.config.* in /work : Claude writes there.
 		css: { postcss: {} },
 		appType: 'mpa',
 		logLevel: 'warn',
@@ -129,6 +133,7 @@ export async function startPreview({
 
 // ── page /api ───────────────────────────────────────────────────────────
 
+/** A JSON answer, never cached. */
 function json(res, status, body) {
 	res.writeHead(status, {
 		'content-type': 'application/json',
@@ -210,6 +215,7 @@ export function listReferences(work = WORK) {
 	}
 }
 
+/** Streams an uploaded video into work/exports/ under a free name. */
 async function saveExport(req, res, name, work) {
 	const type = (req.headers['content-type'] || '').split(';')[0].trim()
 	const ext = name.slice(name.lastIndexOf('.') + 1)

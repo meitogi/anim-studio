@@ -36,7 +36,7 @@ Les numéros sont les flèches du schéma.
 | Le catalogue | `runtime/packs.json`, dans l'app | les huit packs, leurs paquets en versions figées |
 | `anim-pack.mjs` | le bac à sable de Claude | installe un pack, liste le catalogue |
 | Le magasin | le volume `packs` sur `/packs`, conteneur app seulement | un dossier par pack |
-| Les résolveurs | le Vite de l'aperçu (serveur), la vérification de build et `check.mjs` (bac à sable de Claude) | le magasin après le dossier et la boîte à outils |
+| Les résolveurs | le Vite de l'aperçu (son propre processus), la vérification de build et `check.mjs` (bac à sable de Claude) | le magasin après le dossier et la boîte à outils |
 | `/api/packs` | le serveur | la liste, le retrait, la date de dernier usage |
 | « Stockage » | Paramètres | les lignes et leurs boutons |
 

@@ -118,6 +118,9 @@ waited out the check's own timers. The animation with no `register()` now runs w
   searches `template/examples/` for a token, a name or a path of the machine that
   made them ; no test runs those 13 animations, nor the wrapper
   `sucre-bocaux/assets/sucre-100g.csv.js`.
+- **The preview's sandbox, in `npm test`** : `test/preview/process.test.mjs` skips its
+  bubblewrap case where bubblewrap is not installed (the dev container) ; it runs in the
+  app image, by hand ([the command](features/token-pin/SECURITY.md#the-previews-process--what-it-reaches-measured)).
 - **3D animations** : `runtime/check.mjs` answers « not checkable » for a WebGL
   animation ; only 2D canvas drawing is verified.
 - **The real export** : encoding (WebCodecs), muxing (mediabunny) and the blur on a

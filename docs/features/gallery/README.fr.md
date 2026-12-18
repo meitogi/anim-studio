@@ -41,7 +41,7 @@ s'annule pas. « + Ajouter des fichiers », ou des fichiers déposés sur la Gal
 | La Galerie | la page | cartes, « Afficher plus », tri, lecture au survol, ajout de fichiers, suppression |
 | Les vignettes | la page, un cadre caché sur l'origine d'aperçu | une capture à la fois, le cache du navigateur |
 | La liste | le conteneur `app` | `/api/animations`, lue dans les dossiers à chaque demande |
-| L'origine d'aperçu | le conteneur `app` (Vite) | sert `/work` en lecture seule aux cadres (l'API de fichiers des pages à part), sur le port de la page + 1 |
+| L'origine d'aperçu | son propre processus dans le conteneur `app` (Vite) | sert `/work` en lecture seule aux cadres (l'API de fichiers des pages à part), sur le port de la page + 1 |
 
 ### Les données
 
@@ -57,7 +57,7 @@ garde une vignette par animation et le tri choisi. Formes : [DATA.md](DATA.md).
 
 - `server/gallery.mjs` — `listAnimations(work)`, `listReferences(work)` (les vidéos de référence
   d'Aperçu), `handleGallery()` (les routes), `startPreview()` (l'origine d'aperçu : Vite en mode
-  middleware, ses en-têtes et sa politique de sécurité du contenu). `saveExport()` et les routes
+  middleware, ses en-têtes et sa politique de sécurité du contenu ; lancé par `server/preview-child.mjs`). `saveExport()` et les routes
   `/vendor/mediabunny` qui s'y trouvent relèvent d'`export`.
 - `web/gallery.js` — `refresh()`, les cartes, `pager()`, `sorted()`, `play()` / `stop()` (un seul
   cadre vivant), `remove()`, `addFiles()`. `formatLabel()` donne `16:9`, `9:16`, `1:1`, `4:3`, `3:4`.

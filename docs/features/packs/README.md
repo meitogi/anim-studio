@@ -34,7 +34,7 @@ The numbers are the schema's arrows.
 | The catalogue | `runtime/packs.json`, in the app | the eight packs, their packages at pinned versions |
 | `anim-pack.mjs` | Claude's sandbox | installs a pack, lists the catalogue |
 | The store | the `packs` volume at `/packs`, app container only | one folder per pack |
-| The resolvers | the preview's Vite (server), the build check and `check.mjs` (Claude's sandbox) | the store after the folder and the toolkit |
+| The resolvers | the preview's Vite (its own process), the build check and `check.mjs` (Claude's sandbox) | the store after the folder and the toolkit |
 | `/api/packs` | the server | the list, the removal, the last-use stamp |
 | « Stockage » | Paramètres | the lines and their buttons |
 

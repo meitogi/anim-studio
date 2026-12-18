@@ -30,7 +30,8 @@ The `.excalidraw` sources of the three pictures are next to them in
   the network page (kept in the `gateway-data` volume), and refuses private
   addresses.
 - **app** holds the page's server, the Agent SDK, Claude Code and the Vite
-  preview. It is on the `internal: true` network only : its one way out is
+  preview (a process of its own, sandboxed : it runs what Claude writes in
+  `/work`, and the server holds the token). It is on the `internal: true` network only : its one way out is
   the gateway's proxy (`HTTPS_PROXY=http://gateway:3128`). It runs as uid
   1000 with no capabilities, `no-new-privileges`, a read-only root and a
   2 GB tmpfs on `/tmp`.
@@ -171,7 +172,8 @@ télécharger » downloads it from the browser instead and writes nothing in
 - **Version** : `vite` `8.4.1` (app package.json, and the same in the
   toolkit).
 - **Why** : [`server/gallery.mjs`](../server/gallery.mjs) runs it in
-  middleware mode on `26301` to serve `/work` (the only writes on that
+  middleware mode on `26301`, in the preview's own process
+  ([`server/preview.mjs`](../server/preview.mjs)), to serve `/work` (the only writes on that
   origin are the pages' file API, each page inside its own
   `/work/pages/<name>/`), resolving bare
   imports up the folder tree (an animation's own `node_modules`, then the
