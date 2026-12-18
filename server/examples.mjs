@@ -14,7 +14,16 @@
 // same start, appended to what it holds (the person's title, moves and tags
 // stay) ; a project the person deleted is not made again.
 
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+	copyFileSync,
+	cpSync,
+	existsSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	utimesSync,
+	writeFileSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 
 const readJson = (path, fallback) => {
@@ -24,7 +33,7 @@ const readJson = (path, fallback) => {
 		return fallback
 	}
 }
-const list = dir => {
+const list = (dir) => {
 	try {
 		return readdirSync(dir).sort()
 	} catch {
@@ -59,7 +68,12 @@ export function deliverExamples({ work, template, claude, log = console.log, now
 	for (const base of [join(template, 'animations'), join(template, 'examples', 'animations')]) {
 		for (const name of list(base)) {
 			const src = join(base, name)
-			if (take(`animations/${name}`, join(work, 'animations', name), () => cpSync(src, join(work, 'animations', name), { recursive: true }))) newAnimations[name] = true
+			if (
+				take(`animations/${name}`, join(work, 'animations', name), () =>
+					cpSync(src, join(work, 'animations', name), { recursive: true }),
+				)
+			)
+				newAnimations[name] = true
 		}
 	}
 
@@ -106,7 +120,10 @@ export function deliverExamples({ work, template, claude, log = console.log, now
 				mkdirSync(dir, { recursive: true })
 				const claudeMd = join(projectsDir, nom, 'CLAUDE.md')
 				if (existsSync(claudeMd)) copyFileSync(claudeMd, join(dir, 'CLAUDE.md'))
-				writeFileSync(join(dir, 'project.json'), JSON.stringify({ title: data.title || nom, sessions: [], animations: [], pages: [], plans: [] }, null, '\t'))
+				writeFileSync(
+					join(dir, 'project.json'),
+					JSON.stringify({ title: data.title || nom, sessions: [], animations: [], pages: [], plans: [] }, null, '\t'),
+				)
 				copied.push(key)
 			}
 			delivered[key] = new Date(now).toISOString()
@@ -116,7 +133,10 @@ export function deliverExamples({ work, template, claude, log = console.log, now
 		const have = readJson(path, null)
 		if (!have || typeof have !== 'object') continue
 		let changed = false
-		for (const [kind, isNew] of [['sessions', newSessions], ['animations', newAnimations]]) {
+		for (const [kind, isNew] of [
+			['sessions', newSessions],
+			['animations', newAnimations],
+		]) {
 			const items = Array.isArray(data[kind]) ? data[kind] : []
 			if (!Array.isArray(have[kind])) have[kind] = []
 			for (const item of items) {

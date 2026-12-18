@@ -18,54 +18,77 @@ after(() => {
 	for (const w of windows) w.close()
 })
 
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const module = (file, names) => `(() => {${source(file)}\nreturn { ${names} } })()`
-const tick = () => new Promise(r => setTimeout(r, 0))
+const tick = () => new Promise((r) => setTimeout(r, 0))
 const settle = async () => {
 	for (let i = 0; i < 5; i++) await tick()
 }
 
 /** 120 animations, newest first : a-1 … a-120 ; a-101 … a-120 are titled « Zèbre ». */
-const ANIMS = () => Array.from({ length: 120 }, (_, i) => ({ name: `a-${i + 1}`, title: i >= 100 ? 'Zèbre qui court' : `Animation ${i + 1}`, mtime: 1_765_000_000_000 - i * 1000 }))
+const ANIMS = () =>
+	Array.from({ length: 120 }, (_, i) => ({
+		name: `a-${i + 1}`,
+		title: i >= 100 ? 'Zèbre qui court' : `Animation ${i + 1}`,
+		mtime: 1_765_000_000_000 - i * 1000,
+	}))
 const IN_PROJECT = Array.from({ length: 60 }, (_, i) => `a-${2 * i + 1}`)
 
 function page({ stored = {}, thumb } = {}) {
-	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
+		url: 'http://127.0.0.1:26300/',
+		runScripts: 'outside-only',
+	})
 	const w = dom.window
 	windows.push(w)
 	for (const k in stored) w.localStorage.setItem(k, stored[k])
 	let anims = ANIMS()
-	w.fetch = async path => {
-		const reply = body => ({ ok: true, status: 200, json: async () => body })
+	w.fetch = async (path) => {
+		const reply = (body) => ({ ok: true, status: 200, json: async () => body })
 		if (path === '/api/animations') return reply(anims)
 		if (path === '/api/references') return reply([])
-		if (path === '/api/projects') return reply([{ nom: 'zoo', title: 'Zoo', sessions: ['s1'], animations: IN_PROJECT, pages: [], plans: [], claudeMdMtime: 1 }])
+		if (path === '/api/projects')
+			return reply([
+				{ nom: 'zoo', title: 'Zoo', sessions: ['s1'], animations: IN_PROJECT, pages: [], plans: [], claudeMdMtime: 1 },
+			])
 		return new Promise(() => {})
 	}
 	w.PREVIEW = PREVIEW
-	w.preview = { PREVIEW, open() {}, setAnimations() {}, setReferences() {}, animationUrl: n => `${PREVIEW}/animations/${n}/` }
+	w.preview = {
+		PREVIEW,
+		open() {},
+		setAnimations() {},
+		setReferences() {},
+		animationUrl: (n) => `${PREVIEW}/animations/${n}/`,
+	}
 	w.confirmBox = async () => false
 	w.deletePath = async () => ''
 	w.newSession = w.resumeSession = () => {}
 	Object.assign(w, { TRASH: '', dragsPath() {}, mention() {}, sendFile: async () => ({ status: 201, body: {} }) })
 	const p = w.eval(module('projects.js', 'setCurrent, applyFilters, tagMenu'))
 	Object.assign(w, p)
-	w.thumbKey = a => `${a.name}@${a.mtime}`
+	w.thumbKey = (a) => `${a.name}@${a.mtime}`
 	// tabs.js : no animation tab open here.
 	w.tabsOf = () => []
 	w.setTitle = () => {}
 	const asked = []
-	w.thumbnail = a => {
+	w.thumbnail = (a) => {
 		asked.push(w.thumbKey(a))
 		return thumb ? thumb(a) : new Promise(() => {})
 	}
 	const g = w.eval(module('gallery.js', 'refresh, pager, sorted, PAGE'))
-	const $ = id => w.document.getElementById(id)
-	return { w, $, p, g, asked, set: list => (anims = list) }
+	const $ = (id) => w.document.getElementById(id)
+	return { w, $, p, g, asked, set: (list) => (anims = list) }
 }
 
-const cardsOf = list => [...list.children]
-const shown = list => cardsOf(list).filter(li => !li.hidden && !li.classList.contains('beyond')).map(li => li.dataset.name)
+const cardsOf = (list) => [...list.children]
+const shown = (list) =>
+	cardsOf(list)
+		.filter((li) => !li.hidden && !li.classList.contains('beyond'))
+		.map((li) => li.dataset.name)
 
 test('« Afficher plus » : 48 cards, then 48 more per click ; the count says how many', async () => {
 	const { w, $, g } = page()
@@ -95,7 +118,11 @@ test('search and project box filter the whole list, not only the shown cards ; �
 	field.value = 'zebre'
 	field.dispatchEvent(new w.Event('input'))
 	await settle()
-	assert.deepEqual(shown(list), Array.from({ length: 20 }, (_, i) => `a-${101 + i}`), 'cards 101-120 were beyond the first 48 : found anyway')
+	assert.deepEqual(
+		shown(list),
+		Array.from({ length: 20 }, (_, i) => `a-${101 + i}`),
+		'cards 101-120 were beyond the first 48 : found anyway',
+	)
 	assert.equal($('gallery-count').textContent, '20 sur 120')
 	assert.equal($('gallery-more').hidden, true)
 	field.value = ''
@@ -107,7 +134,7 @@ test('search and project box filter the whole list, not only the shown cards ; �
 	await settle()
 	assert.equal($('gallery-count').textContent, '60 sur 120')
 	assert.equal(shown(list).length, 48)
-	assert.ok(shown(list).every(n => IN_PROJECT.includes(n)))
+	assert.ok(shown(list).every((n) => IN_PROJECT.includes(n)))
 	assert.equal($('gallery-more').hidden, false)
 	$('gallery-more').click()
 	assert.equal(shown(list).length, 60)
@@ -118,7 +145,10 @@ test('sort : « Récentes » or « Nom » (numbers in order), remembered', async
 	const { w, $, g } = page()
 	await settle()
 	const sort = $('gallery-sort')
-	assert.deepEqual([...sort.options].map(o => o.textContent), ['Récentes', 'Nom'])
+	assert.deepEqual(
+		[...sort.options].map((o) => o.textContent),
+		['Récentes', 'Nom'],
+	)
 	const view = w.document.querySelector('.view-search[data-view="gallery"]')
 	assert.equal(view.nextElementSibling, sort, 'right after the search field')
 	sort.value = 'name'
@@ -127,7 +157,11 @@ test('sort : « Récentes » or « Nom » (numbers in order), remembered', async
 	assert.deepEqual(shown($('gallery-list')).slice(0, 4), ['a-1', 'a-2', 'a-3', 'a-4'])
 	assert.equal(cardsOf($('gallery-list'))[9].dataset.name, 'a-10', 'a-10 after a-9, not after a-1')
 	assert.equal(w.localStorage.getItem('anim-studio.gallerySort'), 'name')
-	assert.deepEqual(g.sorted([{ name: 'b' }, { name: 'A' }], 'recent').map(a => a.name), ['b', 'A'], '« Récentes » keeps the server\'s order')
+	assert.deepEqual(
+		g.sorted([{ name: 'b' }, { name: 'A' }], 'recent').map((a) => a.name),
+		['b', 'A'],
+		"« Récentes » keeps the server's order",
+	)
 
 	const again = page({ stored: { 'anim-studio.gallerySort': 'name' } })
 	again.set(ANIMS().reverse())
@@ -141,14 +175,15 @@ test('one live card at a time : hover or focus plays it, leaving stops it', asyn
 	const { w, $ } = page()
 	await settle()
 	const [a, b] = cardsOf($('gallery-list'))
-	const lives = () => [...w.document.querySelectorAll('#gallery-list iframe.live')].map(f => f.closest('li').dataset.name)
+	const lives = () =>
+		[...w.document.querySelectorAll('#gallery-list iframe.live')].map((f) => f.closest('li').dataset.name)
 	a.dispatchEvent(new w.MouseEvent('mouseenter'))
 	assert.deepEqual(lives(), ['a-1'])
 	assert.equal(a.querySelector('iframe.live').src, `${PREVIEW}/animations/a-1/`, 'plays from the start, not ?thumb')
 	const frame = a.querySelector('iframe.live')
 	assert.equal(frame.classList.contains('ready'), false, 'invisible over the still image until ready (no white flash)')
 	w.dispatchEvent(new w.MessageEvent('message', { data: { type: 'anim:ready' }, source: w }))
-	assert.equal(frame.classList.contains('ready'), false, 'another window\'s anim:ready does not show it')
+	assert.equal(frame.classList.contains('ready'), false, "another window's anim:ready does not show it")
 	w.dispatchEvent(new w.MessageEvent('message', { data: { type: 'anim:ready' }, source: frame.contentWindow }))
 	assert.equal(frame.classList.contains('ready'), true)
 	b.dispatchEvent(new w.MouseEvent('mouseenter'))
@@ -163,7 +198,10 @@ test('one live card at a time : hover or focus plays it, leaving stops it', asyn
 
 test('thumbnails : asked only for the shown cards, once per date ; the picture, the format, a clear failure', async () => {
 	const { w, $, g, asked, set } = page({
-		thumb: a => (a.name === 'a-2' ? Promise.reject(new Error('pas de canvas')) : Promise.resolve({ url: `blob:${a.name}`, width: 1080, height: 1920 })),
+		thumb: (a) =>
+			a.name === 'a-2'
+				? Promise.reject(new Error('pas de canvas'))
+				: Promise.resolve({ url: `blob:${a.name}`, width: 1080, height: 1920 }),
 	})
 	await settle()
 	assert.equal(asked.length, 48, 'not the 72 cards beyond « Afficher plus »')
@@ -199,10 +237,10 @@ test('Pages list : « Afficher plus » beyond 48 pages too', async () => {
 	}
 	await settle()
 	const more = list.parentElement.querySelector('.more-items')
-	assert.equal(cardsOf(list).filter(li => !li.classList.contains('beyond')).length, 48)
+	assert.equal(cardsOf(list).filter((li) => !li.classList.contains('beyond')).length, 48)
 	assert.equal(more.hidden, false)
 	more.click()
-	assert.equal(cardsOf(list).filter(li => li.classList.contains('beyond')).length, 0)
+	assert.equal(cardsOf(list).filter((li) => li.classList.contains('beyond')).length, 0)
 	assert.equal(more.hidden, true)
 })
 
@@ -213,8 +251,8 @@ function thumbs(db = {}) {
 	const dom = new JSDOM('<!doctype html><body></body>', { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
 	const w = dom.window
 	windows.push(w)
-	const later = fn => setTimeout(fn, 0)
-	const request = run => {
+	const later = (fn) => setTimeout(fn, 0)
+	const request = (run) => {
 		const req = {}
 		later(() => {
 			req.result = run()
@@ -222,7 +260,7 @@ function thumbs(db = {}) {
 		})
 		return req
 	}
-	const objectStore = { get: name => request(() => db[name]), put: (record, name) => (db[name] = record) }
+	const objectStore = { get: (name) => request(() => db[name]), put: (record, name) => (db[name] = record) }
 	w.indexedDB = { open: () => request(() => ({ transaction: () => ({ objectStore: () => objectStore }) })) }
 	w.HTMLCanvasElement.prototype.getContext = () => ({ drawImage() {} })
 	w.HTMLCanvasElement.prototype.toBlob = function (cb) {
@@ -232,7 +270,7 @@ function thumbs(db = {}) {
 	w.URL.createObjectURL = () => `blob:${++n}`
 	w.URL.revokeObjectURL = () => {}
 	w.PREVIEW = PREVIEW
-	w.animationUrl = name => `${PREVIEW}/animations/${name}/`
+	w.animationUrl = (name) => `${PREVIEW}/animations/${name}/`
 	const seeks = []
 	w.frameAt = (t, win) => {
 		seeks.push(t)
@@ -241,7 +279,14 @@ function thumbs(db = {}) {
 	const t = w.eval(module('thumbs.js', 'thumbnail, thumbKey, posterTime'))
 	/** The capture frames on the page ; `ready(frame, info)` answers anim:ready from one. */
 	const frames = () => [...w.document.querySelectorAll('iframe.thumb-frame')]
-	const ready = (frame, info) => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: frame.contentWindow, data: { type: 'anim:ready', ...info } }))
+	const ready = (frame, info) =>
+		w.dispatchEvent(
+			new w.MessageEvent('message', {
+				origin: PREVIEW,
+				source: frame.contentWindow,
+				data: { type: 'anim:ready', ...info },
+			}),
+		)
 	return { w, t, db, seeks, frames, ready }
 }
 

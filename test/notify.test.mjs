@@ -12,14 +12,23 @@ import { parseMessage } from '../web/messages.js'
 
 const web = new URL('../web/', import.meta.url)
 const html = readFileSync(new URL('index.html', web), 'utf8')
-const source = readFileSync(new URL('notify.js', web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = readFileSync(new URL('notify.js', web), 'utf8')
+	.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+	.replace(/^export /gm, '')
 const windows = []
 after(() => {
 	for (const w of windows) w.close()
 })
 
 /** The page with `permission` as the browser's answer so far ; `answer` is what requestPermission gives. */
-function page({ permission = 'default', answer = 'granted', stored = null, api = true, storage = true, focused = false } = {}) {
+function page({
+	permission = 'default',
+	answer = 'granted',
+	stored = null,
+	api = true,
+	storage = true,
+	focused = false,
+} = {}) {
 	const dom = new JSDOM(html, { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
 	const w = dom.window
 	windows.push(w)
@@ -49,13 +58,13 @@ function page({ permission = 'default', answer = 'granted', stored = null, api =
 	w.document.hasFocus = () => focused
 	w.parseMessage = parseMessage
 	w.eval(source)
-	const $ = id => w.document.getElementById(id)
-	const server = m => w.document.dispatchEvent(new w.CustomEvent('anim:server', { detail: m }))
+	const $ = (id) => w.document.getElementById(id)
+	const server = (m) => w.document.dispatchEvent(new w.CustomEvent('anim:server', { detail: m }))
 	const flip = async () => {
 		$('notify-switch').click()
-		await new Promise(r => setTimeout(r, 0))
+		await new Promise((r) => setTimeout(r, 0))
 	}
-	const setFocus = v => (w.document.hasFocus = () => v)
+	const setFocus = (v) => (w.document.hasFocus = () => v)
 	return { w, $, sent, asked, server, flip, setFocus }
 }
 
@@ -69,13 +78,15 @@ test('on by default : the browser is asked at the first « Exporter » or messag
 	p.w.notify('rien')
 	assert.equal(p.sent.length, 0, 'not allowed yet : nothing sent')
 	p.$('composer').dispatchEvent(new p.w.Event('submit', { cancelable: true }))
-	await new Promise(r => setTimeout(r, 0))
+	await new Promise((r) => setTimeout(r, 0))
 	assert.equal(p.asked.length, 1, 'asked at the first message sent')
 	p.$('export-start').click()
-	await new Promise(r => setTimeout(r, 0))
+	await new Promise((r) => setTimeout(r, 0))
 	assert.equal(p.asked.length, 1, 'answered : not asked again')
 	p.w.notify('Export terminé : exemple.webm', 'Enregistré dans /work/exports/exemple.webm')
-	assert.deepEqual(p.sent, [{ title: 'Export terminé : exemple.webm', body: 'Enregistré dans /work/exports/exemple.webm' }])
+	assert.deepEqual(p.sent, [
+		{ title: 'Export terminé : exemple.webm', body: 'Enregistré dans /work/exports/exemple.webm' },
+	])
 	await p.flip()
 	assert.equal(box.checked, false)
 	assert.equal(p.w.localStorage.getItem('anim-studio.notify'), 'off')
@@ -84,13 +95,13 @@ test('on by default : the browser is asked at the first « Exporter » or messag
 
 	const e = page()
 	e.$('export-start').click()
-	await new Promise(r => setTimeout(r, 0))
+	await new Promise((r) => setTimeout(r, 0))
 	assert.equal(e.asked.length, 1, 'asked at the first « Exporter »')
 
 	const off = page({ stored: 'off' })
 	assert.equal(off.$('notify-switch').checked, false, '« off » remembered across reloads')
 	off.$('export-start').click()
-	await new Promise(r => setTimeout(r, 0))
+	await new Promise((r) => setTimeout(r, 0))
 	assert.equal(off.asked.length, 0, 'turned off : never asked')
 	await off.flip()
 	assert.equal(off.asked.length, 1, 'switching on asks')
@@ -100,7 +111,7 @@ test('on by default : the browser is asked at the first « Exporter » or messag
 test('switch : a refusal shows « bloquées par le navigateur » and nothing is sent', async () => {
 	const p = page({ answer: 'denied' })
 	p.$('export-start').click()
-	await new Promise(r => setTimeout(r, 0))
+	await new Promise((r) => setTimeout(r, 0))
 	assert.equal(p.asked.length, 1)
 	assert.equal(p.$('notify-switch').checked, false)
 	assert.equal(p.$('notify-state').hidden, false)
@@ -173,7 +184,10 @@ test('end of turn : focused, or a row still running → nothing ; no card → «
 	p.server({ type: 'user', text: 'y' })
 	p.server({ type: 'delta', text: 'Plan prêt : [Les nitrites](/videos/nitrites/PLAN.md)' })
 	p.server({ type: 'result' })
-	assert.deepEqual(p.sent.map(s => s.title), ['Claude a fini', 'Plan prêt : Les nitrites'])
+	assert.deepEqual(
+		p.sent.map((s) => s.title),
+		['Claude a fini', 'Plan prêt : Les nitrites'],
+	)
 
 	const off = page({ permission: 'granted', stored: 'off' })
 	off.server({ type: 'delta', text: card })
@@ -184,7 +198,10 @@ test('end of turn : focused, or a row still running → nothing ; no card → «
 test('another session ends its turn : « Claude a fini » named by its rail title, tagged once per session ; not the session shown, not when focused', () => {
 	const p = page({ permission: 'granted', stored: 'on' })
 	const list = p.$('session-list')
-	for (const [id, title] of [['A', 'Titre des nitrites'], ['B', 'Logo animé']]) {
+	for (const [id, title] of [
+		['A', 'Titre des nitrites'],
+		['B', 'Logo animé'],
+	]) {
 		const b = p.w.document.createElement('button')
 		b.className = 'session-open'
 		b.dataset.id = id
@@ -193,9 +210,21 @@ test('another session ends its turn : « Claude a fini » named by its rail titl
 	}
 	const status = (...sessions) => p.server({ type: 'status', now: 0, sessions })
 	p.server({ type: 'state', busy: true, sessionId: 'A', pending: [] })
-	status({ id: 'A', running: true, since: 1, waiting: false }, { id: 'B', running: true, since: 1, waiting: false }, { id: 'C', running: true, since: 1, waiting: false })
-	status({ id: 'A', running: false, since: null, waiting: false }, { id: 'B', running: false, since: null, waiting: false }, { id: 'C', running: true, since: 1, waiting: false })
-	assert.deepEqual(p.sent, [{ title: 'Claude a fini', body: 'Logo animé', tag: 'turn-B' }], 'B only : A is the session shown, its result says it')
+	status(
+		{ id: 'A', running: true, since: 1, waiting: false },
+		{ id: 'B', running: true, since: 1, waiting: false },
+		{ id: 'C', running: true, since: 1, waiting: false },
+	)
+	status(
+		{ id: 'A', running: false, since: null, waiting: false },
+		{ id: 'B', running: false, since: null, waiting: false },
+		{ id: 'C', running: true, since: 1, waiting: false },
+	)
+	assert.deepEqual(
+		p.sent,
+		[{ title: 'Claude a fini', body: 'Logo animé', tag: 'turn-B' }],
+		'B only : A is the session shown, its result says it',
+	)
 	p.setFocus(true)
 	status({ id: 'C', running: false, since: null, waiting: false })
 	assert.equal(p.sent.length, 1, 'the tab is in front')
@@ -210,7 +239,17 @@ test('another session ends its turn : « Claude a fini » named by its rail titl
 test('turnTitle : the last card of the turn wins ; a card inside a code block is code', () => {
 	const { turnTitle } = page().w
 	const rows = []
-	assert.equal(turnTitle({ text: `${card}\nPlan prêt : [Suite](/videos/suite/PLAN.md)`, rows, focused: false }), 'Plan prêt : Suite')
-	assert.equal(turnTitle({ text: '```\nAnimation prête : [X](/animations/x/)\n```', rows, focused: false }), 'Claude a fini')
-	assert.equal(turnTitle({ text: card, rows: [{ state: 'failed' }], focused: false }), 'Animation prête : Titre des nitrites', 'an ended row does not hold it back')
+	assert.equal(
+		turnTitle({ text: `${card}\nPlan prêt : [Suite](/videos/suite/PLAN.md)`, rows, focused: false }),
+		'Plan prêt : Suite',
+	)
+	assert.equal(
+		turnTitle({ text: '```\nAnimation prête : [X](/animations/x/)\n```', rows, focused: false }),
+		'Claude a fini',
+	)
+	assert.equal(
+		turnTitle({ text: card, rows: [{ state: 'failed' }], focused: false }),
+		'Animation prête : Titre des nitrites',
+		'an ended row does not hold it back',
+	)
 })

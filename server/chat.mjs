@@ -10,9 +10,22 @@
 
 // Variables a `claude` child may inherit from the server ; nothing else.
 const PASS_ENV = [
-	'PATH', 'HOME', 'LANG', 'LC_ALL', 'TZ', 'TERM',
-	'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY', 'https_proxy', 'http_proxy', 'no_proxy',
-	'CLAUDE_CONFIG_DIR', 'DISABLE_AUTOUPDATER', 'DISABLE_TELEMETRY', 'DISABLE_ERROR_REPORTING',
+	'PATH',
+	'HOME',
+	'LANG',
+	'LC_ALL',
+	'TZ',
+	'TERM',
+	'HTTPS_PROXY',
+	'HTTP_PROXY',
+	'NO_PROXY',
+	'https_proxy',
+	'http_proxy',
+	'no_proxy',
+	'CLAUDE_CONFIG_DIR',
+	'DISABLE_AUTOUPDATER',
+	'DISABLE_TELEMETRY',
+	'DISABLE_ERROR_REPORTING',
 	'CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC',
 	// Test hook : the compose override in test/ points Claude at a mock API.
 	'ANTHROPIC_BASE_URL',
@@ -47,7 +60,7 @@ function inputQueue() {
 			while (true) {
 				while (items.length) yield items.shift()
 				if (closed) return
-				await new Promise(r => (wake = r))
+				await new Promise((r) => (wake = r))
 				wake = null
 			}
 		},
@@ -75,8 +88,8 @@ function stepOf(blocks) {
 
 /** Asked in the running session by « Nouvelle session » ; its reply opens the next one. */
 export const HANDOFF_PROMPT =
-	'Écris, en un seul paragraphe et sans rien d\'autre, le passage de relais pour une nouvelle session : ' +
-	'ce qui a été fait, quels fichiers de /work comptent, ce qu\'il reste à faire. ' +
+	"Écris, en un seul paragraphe et sans rien d'autre, le passage de relais pour une nouvelle session : " +
+	"ce qui a été fait, quels fichiers de /work comptent, ce qu'il reste à faire. " +
 	'Il sera le premier message de la nouvelle session.'
 
 /** Text of a stored message, for the history shown on resume. */
@@ -101,7 +114,11 @@ const WINDOWS = { five_hour: true, seven_day: true, seven_day_opus: true, seven_
  */
 export function windowsFromEvent(info) {
 	const out = {}
-	const window = (utilization, resetsAt, status) => ({ percent: Math.round(utilization * 100), resetsAt: resetsAt ? resetsAt * 1000 : null, status: status || 'allowed' })
+	const window = (utilization, resetsAt, status) => ({
+		percent: Math.round(utilization * 100),
+		resetsAt: resetsAt ? resetsAt * 1000 : null,
+		status: status || 'allowed',
+	})
 	const all = info?.unifiedWindows
 	if (all) {
 		for (const key in all) {
@@ -126,7 +143,11 @@ export function windowsFromUsage(usage) {
 		const utilization = w?.utilization
 		if (typeof utilization !== 'number') continue
 		const resetsAt = w.resets_at
-		out[key] = { percent: Math.round(utilization), resetsAt: resetsAt ? Date.parse(resetsAt) : null, status: utilization >= 100 ? 'rejected' : 'allowed' }
+		out[key] = {
+			percent: Math.round(utilization),
+			resetsAt: resetsAt ? Date.parse(resetsAt) : null,
+			status: utilization >= 100 ? 'rejected' : 'allowed',
+		}
 	}
 	return out
 }
@@ -150,7 +171,15 @@ const NO_PROJECTS = { projectOf: async () => null, add: async () => {}, record: 
 export const MAX_RUNNING = 3
 export const CAP_MESSAGE = `Claude travaille déjà dans ${MAX_RUNNING} sessions : envoie ce message quand l'une d'elles a fini (il reste dans la boîte).`
 
-export function createChat({ query, getSessionMessages, getToken, version, cwd = '/work', projects = NO_PROJECTS, log = console.log }) {
+export function createChat({
+	query,
+	getSessionMessages,
+	getToken,
+	version,
+	cwd = '/work',
+	projects = NO_PROJECTS,
+	log = console.log,
+}) {
 	// One record per session, keyed by its id ; a new session not yet given
 	// its id by `init` is keyed `new-<n>` and re-keyed at `init`.
 	const sessions = {}
@@ -198,7 +227,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		sessions[key] = s
 		return s
 	}
-	const fresh = project => record(`new-${++newKeys}`, null, project)
+	const fresh = (project) => record(`new-${++newKeys}`, null, project)
 	lastKey = fresh(null).key
 
 	const reply = (client, msg) => client?.send(JSON.stringify(msg))
@@ -208,23 +237,29 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		for (const v of views) if (v.key === s.key) v.client.send(text)
 	}
 	/** To every client : account-wide news only. */
-	const broadcast = msg => {
+	const broadcast = (msg) => {
 		const text = JSON.stringify(msg)
 		for (const v of views) v.client.send(text)
 	}
-	const viewed = s => views.some(v => v.key === s.key)
+	const viewed = (s) => views.some((v) => v.key === s.key)
 	const runningCount = () => {
 		let n = 0
 		for (const key in sessions) if (sessions[key].busy) n++
 		return n
 	}
 
-	const pendingList = s => {
+	const pendingList = (s) => {
 		const out = []
 		for (const id in s.pending) out.push({ type: s.pending[id].kind, id, ...s.pending[id].payload })
 		return out
 	}
-	const state = s => ({ type: 'state', busy: s.busy, sessionId: s.sessionId, project: s.project, pending: pendingList(s) })
+	const state = (s) => ({
+		type: 'state',
+		busy: s.busy,
+		sessionId: s.sessionId,
+		project: s.project,
+		pending: pendingList(s),
+	})
 
 	/** Every live session : ids and flags, no content. */
 	function status() {
@@ -247,18 +282,28 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		sendStatus()
 	}
 
-	const activity = s => {
+	const activity = (s) => {
 		const list = []
 		for (const id in s.rows) list.push(s.rows[id])
 		return { type: 'activity', rows: list }
 	}
-	const clearActivity = s => {
+	const clearActivity = (s) => {
 		s.rows = {}
 		s.taskKeys = {}
 		toSession(s, activity(s))
 	}
 	function addRow(s, id, kind, description, subagentType) {
-		if (!s.rows[id]) s.rows[id] = { id, kind, description: description || '', subagentType: subagentType || null, state: 'running', started: Date.now(), ended: null, lastStep: '' }
+		if (!s.rows[id])
+			s.rows[id] = {
+				id,
+				kind,
+				description: description || '',
+				subagentType: subagentType || null,
+				state: 'running',
+				started: Date.now(),
+				ended: null,
+				lastStep: '',
+			}
 		return s.rows[id]
 	}
 	function endRow(s, row, state) {
@@ -273,13 +318,18 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		if (!current) return
 		Promise.resolve()
 			.then(() => current.getContextUsage({ detail: 'summary' }))
-			.then(u => {
+			.then((u) => {
 				if (s.q !== current) return
 				const max = u.maxTokens
-				s.context = { type: 'context', used: u.totalTokens, max, percent: max ? Math.round((u.totalTokens * 100) / max) : 0 }
+				s.context = {
+					type: 'context',
+					used: u.totalTokens,
+					max,
+					percent: max ? Math.round((u.totalTokens * 100) / max) : 0,
+				}
 				toSession(s, s.context)
 			})
-			.catch(e => log(`context: ${e.message}`))
+			.catch((e) => log(`context: ${e.message}`))
 	}
 
 	function mergeLimits(windows) {
@@ -301,13 +351,13 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		if (!current?.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET) return
 		Promise.resolve()
 			.then(() => current.usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET({ skipBehaviors: true }))
-			.then(u => {
+			.then((u) => {
 				const windows = windowsFromUsage(u)
 				if (!windows) return
 				usageAnswered = true
 				mergeLimits(windows)
 			})
-			.catch(e => log(`usage: ${e.message}`))
+			.catch((e) => log(`usage: ${e.message}`))
 	}
 
 	function onTask(s, m) {
@@ -315,7 +365,8 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		const rows = s.rows
 		const key = m.tool_use_id || s.taskKeys[m.task_id] || m.task_id
 		if (m.subtype === 'task_started') {
-			const row = rows[key] || addRow(s, key, m.task_type === 'local_agent' ? 'agent' : 'task', m.description, m.subagent_type)
+			const row =
+				rows[key] || addRow(s, key, m.task_type === 'local_agent' ? 'agent' : 'task', m.description, m.subagent_type)
 			if (m.subagent_type) row.subagentType = m.subagent_type
 			s.taskKeys[m.task_id] = key
 			toSession(s, activity(s))
@@ -331,7 +382,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 
 	function ask(s, kind, payload, signal) {
 		const id = String(++seq)
-		return new Promise(resolve => {
+		return new Promise((resolve) => {
 			s.pending[id] = { kind, payload, resolve }
 			toSession(s, { type: kind, id, ...payload })
 			sendStatus()
@@ -376,12 +427,21 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			s.sessionId = m.session_id
 			rekey(s, m.session_id)
 			const project = s.project
-			if (project) projects.add(project, 'sessions', s.sessionId).then(() => broadcast({ type: 'projects' }), e => log(`project ${project}: ${e.message}`))
+			if (project)
+				projects.add(project, 'sessions', s.sessionId).then(
+					() => broadcast({ type: 'projects' }),
+					(e) => log(`project ${project}: ${e.message}`),
+				)
 			toSession(s, state(s))
 			sendStatus()
 		} else if (m.type === 'system' && m.subtype === 'compact_boundary') {
 			const meta = m.compact_metadata
-			toSession(s, { type: 'compacted', trigger: meta.trigger, preTokens: meta.pre_tokens, postTokens: meta.post_tokens ?? null })
+			toSession(s, {
+				type: 'compacted',
+				trigger: meta.trigger,
+				preTokens: meta.pre_tokens,
+				postTokens: meta.post_tokens ?? null,
+			})
 			refreshContext(s)
 		} else if (m.type === 'system' && m.subtype?.startsWith('task_')) {
 			onTask(s, m)
@@ -424,19 +484,25 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 					toSession(s, { type: 'tool', name: b.name, summary: toolSummary(b.name, b.input) })
 				}
 				if (AGENT_TOOLS[b.name]) addRow(s, b.id, 'agent', b.input?.description, b.input?.subagent_type)
-				else if (b.name === 'Bash' && b.input?.run_in_background) addRow(s, b.id, 'task', b.input.description || b.input.command)
+				else if (b.name === 'Bash' && b.input?.run_in_background)
+					addRow(s, b.id, 'task', b.input.description || b.input.command)
 				else continue
 				launched = true
 			}
 			if (launched) toSession(s, activity(s))
 		} else if (m.type === 'user' && !m.parent_tool_use_id && Array.isArray(m.message?.content)) {
 			// A launch that failed outright never gets a task_notification.
-			for (const b of m.message.content) if (b.type === 'tool_result' && b.is_error) endRow(s, s.rows[b.tool_use_id], 'failed')
+			for (const b of m.message.content)
+				if (b.type === 'tool_result' && b.is_error) endRow(s, s.rows[b.tool_use_id], 'failed')
 		} else if (m.type === 'result') {
 			s.streamed = false
 			s.partial = ''
 			const project = s.project
-			if (project && s.turnText) projects.record(project, s.turnText).then(() => broadcast({ type: 'projects' }), e => log(`project ${project}: ${e.message}`))
+			if (project && s.turnText)
+				projects.record(project, s.turnText).then(
+					() => broadcast({ type: 'projects' }),
+					(e) => log(`project ${project}: ${e.message}`),
+				)
 			s.turnText = ''
 			toSession(s, { type: 'result', subtype: m.subtype, isError: m.is_error === true })
 			setBusy(s, false)
@@ -479,7 +545,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		s.handoff = null
 		if (!text) {
 			refreshContext(s)
-			return toSession(s, { type: 'error', message: 'Le résumé pour la nouvelle session n\'a pas pu être écrit.' })
+			return toSession(s, { type: 'error', message: "Le résumé pour la nouvelle session n'a pas pu être écrit." })
 		}
 		// The next session stays in the same project.
 		const next = fresh(s.project)
@@ -541,7 +607,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			includePartialMessages: true,
 			settingSources: ['user', 'project', 'local'],
 			canUseTool: (name, input, extra) => canUseTool(s, name, input, extra),
-			stderr: line => log(`[claude] ${line.trimEnd()}`),
+			stderr: (line) => log(`[claude] ${line.trimEnd()}`),
 		}
 		if (s.sessionId) options.resume = s.sessionId
 		// A project's CLAUDE.md, loaded in addition to /work/.claude/CLAUDE.md and claude/CLAUDE.md.
@@ -614,7 +680,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 	 * every client showing that session along.
 	 */
 	function viewOf(client) {
-		const v = client && views.find(x => x.client === client)
+		const v = client && views.find((x) => x.client === client)
 		if (v) return v
 		return { client: null, key: lastKey, server: true }
 	}
@@ -629,7 +695,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		const old = shown(view)
 		if (old === s) {
 			lastKey = s.key
-			return view.server ? views.filter(v => v.key === s.key).map(v => v.client) : [view.client]
+			return view.server ? views.filter((v) => v.key === s.key).map((v) => v.client) : [view.client]
 		}
 		let moved
 		if (view.server) moved = moveViewers(old, s)
@@ -647,7 +713,11 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			if (typeof text !== 'string' || !text.trim()) return
 			const s = shown(viewOf(client))
 			const why = refusal(s)
-			if (why) return reply(client, why === 'no-token' ? { type: 'error', message: why } : { type: 'error', message: why, text })
+			if (why)
+				return reply(
+					client,
+					why === 'no-token' ? { type: 'error', message: why } : { type: 'error', message: why, text },
+				)
 			say(s, text)
 		},
 		/** « Résumer maintenant » : Claude Code's own /compact. */
@@ -682,7 +752,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		},
 		async stop(client) {
 			const s = shown(viewOf(client))
-			if (s.q) await s.q.interrupt().catch(e => toSession(s, { type: 'error', message: e.message }))
+			if (s.q) await s.q.interrupt().catch((e) => toSession(s, { type: 'error', message: e.message }))
 		},
 		/** A new session ; `project` : the project it starts in (its folder name), else none. Nothing else stops. */
 		new(client, msg) {
@@ -711,7 +781,11 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			} catch (e) {
 				log(`resume ${id}: ${e.message}`)
 			}
-			const out = [{ type: 'history', sessionId: id, messages, streaming: s.busy ? s.partial : '', running: s.busy }, state(s), activity(s)]
+			const out = [
+				{ type: 'history', sessionId: id, messages, streaming: s.busy ? s.partial : '', running: s.busy },
+				state(s),
+				activity(s),
+			]
 			if (s.context) out.push(s.context)
 			if (s.cache) out.push({ ...s.cache, now: Date.now() })
 			for (const c of clients) for (const msg of out) reply(c, msg)
@@ -737,7 +811,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 			reply(client, status())
 		},
 		detach(client) {
-			const i = views.findIndex(v => v.client === client)
+			const i = views.findIndex((v) => v.client === client)
 			if (i === -1) return
 			const [view] = views.splice(i, 1)
 			release(sessions[view.key])
@@ -746,7 +820,7 @@ export function createChat({ query, getSessionMessages, getToken, version, cwd =
 		handle(client, msg) {
 			const h = handlers[msg?.type]
 			if (!h) return Promise.resolve()
-			queue = queue.then(() => h(client, msg)).catch(e => log(`chat: ${e.message}`))
+			queue = queue.then(() => h(client, msg)).catch((e) => log(`chat: ${e.message}`))
 			return queue
 		},
 		/** True while session `id` runs a turn (the Terminal tab must not resume it then). */

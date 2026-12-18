@@ -62,7 +62,12 @@ function titleOf(file) {
 		closeSync(fd)
 	}
 	const m = /<title[^>]*>([^<]*)<\/title>/i.exec(buf.toString('utf8', 0, n))
-	return m ? m[1].replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, e) => ENTITIES[e]).replace(/\s+/g, ' ').trim() : ''
+	return m
+		? m[1]
+				.replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, e) => ENTITIES[e])
+				.replace(/\s+/g, ' ')
+				.trim()
+		: ''
 }
 
 /** work/pages/<name>/index.html, newest first. */
@@ -115,7 +120,14 @@ function pageName(raw) {
 	} catch {
 		return null
 	}
-	if (name === '.' || name === '..' || name.startsWith('.') || Buffer.byteLength(name) > 255 || !/^[^/\\\0]+$/.test(name)) return null
+	if (
+		name === '.' ||
+		name === '..' ||
+		name.startsWith('.') ||
+		Buffer.byteLength(name) > 255 ||
+		!/^[^/\\\0]+$/.test(name)
+	)
+		return null
 	return name
 }
 
@@ -244,7 +256,7 @@ async function writeOwn(req, res, root, rel) {
 	try {
 		if (!(await isOpened(fh, tmp))) throw new Refused(403, 'symbolic link refused')
 		let size = 0
-		req.on('data', chunk => {
+		req.on('data', (chunk) => {
 			size += chunk.length
 			if (size > MAX_PAGE_FILE) req.destroy(new Refused(413, 'too large (16 MB at most)'))
 		})
@@ -308,7 +320,7 @@ export function handlePagesApi(req, res, work = WORK) {
 	if (!originAllowed(req, { unsafe: req.method !== 'GET' })) refuse(403, 'origin refused')
 	else if (!m) refuse(404, 'not found')
 	else
-		serve(req, res, work, m).catch(e => {
+		serve(req, res, work, m).catch((e) => {
 			if (res.headersSent) return res.destroy()
 			if (e instanceof Refused) return refuse(e.status, e.message)
 			if (e.code === 'ENOENT' || e.code === 'ENOTDIR') return refuse(404, 'not found')

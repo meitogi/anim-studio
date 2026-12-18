@@ -31,11 +31,16 @@ function fixture() {
 	write(template, `examples/sessions/${A}.jsonl`, 'a\n')
 	write(template, `examples/sessions/${B}.jsonl`, 'b\n')
 	write(template, 'examples/projects/exemples/CLAUDE.md', '# Projet')
-	write(template, 'examples/projects/exemples/project.json', JSON.stringify({ title: 'Exemples', sessions: [A, B], animations: ['un', 'deux'] }))
+	write(
+		template,
+		'examples/projects/exemples/project.json',
+		JSON.stringify({ title: 'Exemples', sessions: [A, B], animations: ['un', 'deux'] }),
+	)
 	write(template, 'examples/videos/nitrites/PLAN.md', 'not delivered')
 	const logs = []
 	let clock = Date.parse('2026-12-10T12:00:00Z')
-	const run = (opts = {}) => deliverExamples({ work, template, claude, log: l => logs.push(l), now: (clock += 60_000), ...opts })
+	const run = (opts = {}) =>
+		deliverExamples({ work, template, claude, log: (l) => logs.push(l), now: (clock += 60_000), ...opts })
 	return { template, work, claude, run, logs, done: () => rmSync(root, { recursive: true, force: true }) }
 }
 
@@ -43,7 +48,17 @@ test('fresh studio : the sample, the showcase animations, their conversations an
 	const f = fixture()
 	try {
 		const keys = f.run()
-		assert.deepEqual(keys.sort(), ['animations/deux', 'animations/exemple', 'animations/un', `sessions/${A}`, `sessions/${B}`, 'projects/exemples'].sort())
+		assert.deepEqual(
+			keys.sort(),
+			[
+				'animations/deux',
+				'animations/exemple',
+				'animations/un',
+				`sessions/${A}`,
+				`sessions/${B}`,
+				'projects/exemples',
+			].sort(),
+		)
 		assert.equal(read(f.work, 'animations/exemple/index.html'), 'sample')
 		assert.equal(read(f.work, 'animations/un/index.html'), 'un')
 		assert.equal(read(f.claude, `projects/-work/${A}.jsonl`), 'a\n')
@@ -67,7 +82,8 @@ test('deleted by the person = never comes back : the sample, an animation, a ses
 	const f = fixture()
 	try {
 		f.run()
-		for (const rel of ['animations/exemple', 'animations/un', 'projects/exemples']) rmSync(join(f.work, rel), { recursive: true })
+		for (const rel of ['animations/exemple', 'animations/un', 'projects/exemples'])
+			rmSync(join(f.work, rel), { recursive: true })
 		rmSync(join(f.claude, `projects/-work/${A}.jsonl`))
 		assert.deepEqual(f.run(), [])
 		assert.equal(has(f.work, 'animations/exemple'), false)
@@ -111,7 +127,11 @@ test('a later version with one more example delivers only that one, appended to 
 		// The next image ships a third example.
 		write(f.template, 'examples/animations/trois/index.html', 'trois')
 		write(f.template, `examples/sessions/${C}.jsonl`, 'c\n')
-		write(f.template, 'examples/projects/exemples/project.json', JSON.stringify({ title: 'Exemples', sessions: [A, B, C], animations: ['un', 'deux', 'trois'] }))
+		write(
+			f.template,
+			'examples/projects/exemples/project.json',
+			JSON.stringify({ title: 'Exemples', sessions: [A, B, C], animations: ['un', 'deux', 'trois'] }),
+		)
 		assert.deepEqual(f.run().sort(), ['animations/trois', `sessions/${C}`])
 		const after = json(f.work, 'projects/exemples/project.json')
 		assert.equal(after.title, 'Mes exemples')
@@ -130,7 +150,11 @@ test('a deleted project is not made again when a later version ships one more ex
 		f.run()
 		rmSync(join(f.work, 'projects/exemples'), { recursive: true })
 		write(f.template, `examples/sessions/${C}.jsonl`, 'c\n')
-		write(f.template, 'examples/projects/exemples/project.json', JSON.stringify({ title: 'Exemples', sessions: [A, B, C], animations: ['un', 'deux'] }))
+		write(
+			f.template,
+			'examples/projects/exemples/project.json',
+			JSON.stringify({ title: 'Exemples', sessions: [A, B, C], animations: ['un', 'deux'] }),
+		)
 		assert.deepEqual(f.run(), [`sessions/${C}`])
 		assert.equal(has(f.work, 'projects/exemples'), false)
 		assert.equal(read(f.claude, `projects/-work/${C}.jsonl`), 'c\n')
@@ -139,12 +163,16 @@ test('a deleted project is not made again when a later version ships one more ex
 	}
 })
 
-test('an install older than the list : what is there stays as it is and counts as delivered ; the person\'s own « exemples » project is merged into', () => {
+test("an install older than the list : what is there stays as it is and counts as delivered ; the person's own « exemples » project is merged into", () => {
 	const f = fixture()
 	try {
 		write(f.work, 'animations/exemple/index.html', 'sample edited by Claude')
 		write(f.work, 'animations/un/index.html', 'their own « un »')
-		write(f.work, 'projects/exemples/project.json', JSON.stringify({ title: 'À moi', sessions: [], animations: ['x'], pages: [], plans: [] }))
+		write(
+			f.work,
+			'projects/exemples/project.json',
+			JSON.stringify({ title: 'À moi', sessions: [], animations: ['x'], pages: [], plans: [] }),
+		)
 		write(f.work, 'projects/exemples/CLAUDE.md', 'mine')
 		f.run()
 		assert.equal(read(f.work, 'animations/exemple/index.html'), 'sample edited by Claude')
@@ -165,7 +193,12 @@ test('an install older than the list : what is there stays as it is and counts a
 test('no Claude home : the conversations wait for one, the rest is delivered', () => {
 	const f = fixture()
 	try {
-		assert.deepEqual(f.run({ claude: undefined }).sort(), ['animations/deux', 'animations/exemple', 'animations/un', 'projects/exemples'])
+		assert.deepEqual(f.run({ claude: undefined }).sort(), [
+			'animations/deux',
+			'animations/exemple',
+			'animations/un',
+			'projects/exemples',
+		])
 		assert.deepEqual(json(f.work, 'projects/exemples/project.json').sessions, [])
 		assert.deepEqual(f.run().sort(), [`sessions/${A}`, `sessions/${B}`])
 		assert.deepEqual(json(f.work, 'projects/exemples/project.json').sessions, [A, B])

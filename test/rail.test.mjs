@@ -14,15 +14,33 @@ after(() => {
 	for (const w of windows) w.close()
 })
 
-const TITLES = ['Crée animations/essai-confetti/ : 3 s de confettis', 'Crée l\'animation de la séquence S01', '/planifier-video Planifie une vidéo', 'Quel est le mot de contrôle', 'Quelle phrase exacte', 'Crée encore', 'Crée encore une', 'Ok', '']
+const TITLES = [
+	'Crée animations/essai-confetti/ : 3 s de confettis',
+	"Crée l'animation de la séquence S01",
+	'/planifier-video Planifie une vidéo',
+	'Quel est le mot de contrôle',
+	'Quelle phrase exacte',
+	'Crée encore',
+	'Crée encore une',
+	'Ok',
+	'',
+]
 
 test('rail : two letters per session, never the same twice, the title as tooltip', async () => {
-	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
+		url: 'http://127.0.0.1:26300/',
+		runScripts: 'outside-only',
+	})
 	const w = dom.window
 	windows.push(w)
 	const sessions = TITLES.map((title, i) => ({ id: `s${i}`, title, lastModified: 1_765_000_000_000 }))
 	// No project : the flat list.
-	w.fetch = path => (path === '/api/sessions' ? Promise.resolve({ ok: true, json: async () => sessions }) : path === '/api/projects' ? Promise.resolve({ ok: true, json: async () => [] }) : new Promise(() => {}))
+	w.fetch = (path) =>
+		path === '/api/sessions'
+			? Promise.resolve({ ok: true, json: async () => sessions })
+			: path === '/api/projects'
+				? Promise.resolve({ ok: true, json: async () => [] })
+				: new Promise(() => {})
 	w.WebSocket = class {
 		static OPEN = 1
 		readyState = 0
@@ -31,15 +49,18 @@ test('rail : two letters per session, never the same twice, the title as tooltip
 	w.parseMessage = parseMessage
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
-	const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+	const source = (file) =>
+		readFileSync(new URL(file, web), 'utf8')
+			.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+			.replace(/^export /gm, '')
 	// projects.js draws the rail ; app.js hands it the sessions.
 	Object.assign(w, w.eval(`(() => {${source('projects.js')}\nreturn { setSessions, setCurrent, refreshProjects } })()`))
 	w.eval(source('copy.js'))
 	// Eval code keeps its consts to itself : app.js's receive() is handed out.
 	w.eval(`{\n${source('app.js')}\nwindow.receive = receive\n}`)
-	await new Promise(r => setTimeout(r, 10))
+	await new Promise((r) => setTimeout(r, 10))
 	const buttons = [...w.document.querySelectorAll('#session-list .session-open')]
-	const labels = buttons.map(b => b.querySelector('.initial').textContent)
+	const labels = buttons.map((b) => b.querySelector('.initial').textContent)
 	assert.deepEqual(labels, ['CA', 'CL', 'PV', 'QE', 'QP', 'CE', 'C2', 'OK', 'ST'])
 	assert.equal(new Set(labels).size, labels.length)
 	assert.equal(buttons[1].title, TITLES[1])
@@ -48,20 +69,27 @@ test('rail : two letters per session, never the same twice, the title as tooltip
 
 /** The studio's rail in jsdom, flat (no project) ; `reduced` : prefers-reduced-motion. */
 async function rail(sessions, { reduced = false } = {}) {
-	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
+		url: 'http://127.0.0.1:26300/',
+		runScripts: 'outside-only',
+	})
 	const w = dom.window
 	windows.push(w)
 	const fetched = []
-	w.fetch = path => {
+	w.fetch = (path) => {
 		fetched.push(path)
-		return path === '/api/sessions' ? Promise.resolve({ ok: true, json: async () => sessions }) : path === '/api/projects' ? Promise.resolve({ ok: true, json: async () => [] }) : new Promise(() => {})
+		return path === '/api/sessions'
+			? Promise.resolve({ ok: true, json: async () => sessions })
+			: path === '/api/projects'
+				? Promise.resolve({ ok: true, json: async () => [] })
+				: new Promise(() => {})
 	}
 	w.WebSocket = class {
 		static OPEN = 1
 		readyState = 0
 		addEventListener() {}
 	}
-	w.matchMedia = query => ({ matches: reduced && query === '(prefers-reduced-motion: reduce)' })
+	w.matchMedia = (query) => ({ matches: reduced && query === '(prefers-reduced-motion: reduce)' })
 	// jsdom lays nothing out : a row's top is its place in the list ; animate() is recorded.
 	const played = []
 	w.HTMLElement.prototype.getBoundingClientRect = function () {
@@ -70,32 +98,57 @@ async function rail(sessions, { reduced = false } = {}) {
 		return { top: li ? all.indexOf(li) * 40 : 0, left: 0, width: 200, height: 40 }
 	}
 	w.HTMLElement.prototype.animate = function (frames, options) {
-		played.push({ id: this.dataset.id, from: frames[0].transform, to: frames[1].transform, duration: options.duration, easing: options.easing })
+		played.push({
+			id: this.dataset.id,
+			from: frames[0].transform,
+			to: frames[1].transform,
+			duration: options.duration,
+			easing: options.easing,
+		})
 	}
 	w.parseMessage = parseMessage
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
-	const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
-	Object.assign(w, w.eval(`(() => {${source('projects.js')}\nreturn { setSessions, setCurrent, setStatus, refreshProjects } })()`))
+	const source = (file) =>
+		readFileSync(new URL(file, web), 'utf8')
+			.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+			.replace(/^export /gm, '')
+	Object.assign(
+		w,
+		w.eval(`(() => {${source('projects.js')}\nreturn { setSessions, setCurrent, setStatus, refreshProjects } })()`),
+	)
 	w.eval(source('copy.js'))
 	// Eval code keeps its consts to itself : app.js's receive() is handed out.
 	w.eval(`{\n${source('app.js')}\nwindow.receive = receive\n}`)
-	await new Promise(r => setTimeout(r, 10))
-	const ids = () => [...w.document.querySelectorAll('#session-list li.session')].map(li => li.dataset.id)
+	await new Promise((r) => setTimeout(r, 10))
+	const ids = () => [...w.document.querySelectorAll('#session-list li.session')].map((li) => li.dataset.id)
 	return { w, played, ids, fetched }
 }
 
-const LIST = ['a', 'b', 'c', 'd'].map((id, i) => ({ id, title: `Session ${id}`, lastModified: 1_765_000_000_000 - i * 1000 }))
+const LIST = ['a', 'b', 'c', 'd'].map((id, i) => ({
+	id,
+	title: `Session ${id}`,
+	lastModified: 1_765_000_000_000 - i * 1000,
+}))
 
 test('rail : « en cours » with its seconds, « attend ta réponse » for a waiting one ; the marks follow the status', async () => {
 	const { w } = await rail(LIST)
 	const now = Date.now()
-	w.receive({ type: 'status', now, sessions: [{ id: 'a', running: true, since: now - 42_000, waiting: false }, { id: 'c', running: true, since: now - 5000, waiting: true }, { id: 'd', running: false, since: null, waiting: false }, { id: null, running: true, since: now, waiting: false }] })
-	const row = id => w.document.querySelector(`#session-list .session-open[data-id="${id}"]`)
+	w.receive({
+		type: 'status',
+		now,
+		sessions: [
+			{ id: 'a', running: true, since: now - 42_000, waiting: false },
+			{ id: 'c', running: true, since: now - 5000, waiting: true },
+			{ id: 'd', running: false, since: null, waiting: false },
+			{ id: null, running: true, since: now, waiting: false },
+		],
+	})
+	const row = (id) => w.document.querySelector(`#session-list .session-open[data-id="${id}"]`)
 	assert.equal(row('a').dataset.live, 'running')
 	assert.equal(row('a').querySelector('.session-live .working-verb').textContent, 'en cours')
 	assert.equal(row('a').querySelector('.session-live .working-time').textContent, '42 s')
-	assert.ok(row('a').querySelector('.session-live .working-mark'), 'the working line\'s mark')
+	assert.ok(row('a').querySelector('.session-live .working-mark'), "the working line's mark")
 	assert.equal(row('c').dataset.live, 'waiting')
 	assert.equal(row('c').querySelector('.session-wait').textContent, 'attend ta réponse')
 	assert.equal(row('c').querySelector('.working-verb'), null)
@@ -131,8 +184,8 @@ test('rail : prefers-reduced-motion — the new order at once, no motion', async
 
 test('rail : a turn that starts or ends in any session fetches the list again (its place may change) ; a status with the same running sessions does not', async () => {
 	const { w, fetched } = await rail(LIST)
-	const lists = () => fetched.filter(p => p === '/api/sessions').length
-	const settle = () => new Promise(r => setTimeout(r, 10))
+	const lists = () => fetched.filter((p) => p === '/api/sessions').length
+	const settle = () => new Promise((r) => setTimeout(r, 10))
 	const at = lists()
 	const now = Date.now()
 	w.receive({ type: 'status', now, sessions: [{ id: 'b', running: true, since: now, waiting: false }] })

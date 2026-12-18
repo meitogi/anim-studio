@@ -20,11 +20,14 @@ const ORIGIN = () => `http://localhost:${port}`
 
 function request(method, path, body, headers = { origin: ORIGIN() }) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, method, path, agent: false, headers: { host: `localhost:${port}`, ...headers } }, res => {
-			let text = ''
-			res.on('data', d => (text += d))
-			res.on('end', () => resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null }))
-		})
+		const req = http.request(
+			{ host: '127.0.0.1', port, method, path, agent: false, headers: { host: `localhost:${port}`, ...headers } },
+			(res) => {
+				let text = ''
+				res.on('data', (d) => (text += d))
+				res.on('end', () => resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null }))
+			},
+		)
 		req.on('error', reject)
 		req.end(body === undefined ? undefined : JSON.stringify(body))
 	})
@@ -44,7 +47,7 @@ before(async () => {
 		projects,
 		terminal: { upgrade: () => false, serve: () => false },
 	})
-	await new Promise(r => server.listen(0, '127.0.0.1', r))
+	await new Promise((r) => server.listen(0, '127.0.0.1', r))
 	port = server.address().port
 })
 after(() => {
@@ -65,12 +68,22 @@ test('projects : create writes project.json and the CLAUDE.md template ; a taken
 	assert.equal(r.status, 201)
 	assert.equal(r.body.nom, 'nitrites-youtube')
 	assert.equal(r.body.title, 'Nitrites (YouTube)')
-	assert.deepEqual(file('nitrites-youtube', 'project.json'), { title: 'Nitrites (YouTube)', sessions: [], animations: [], pages: [], plans: [] })
+	assert.deepEqual(file('nitrites-youtube', 'project.json'), {
+		title: 'Nitrites (YouTube)',
+		sessions: [],
+		animations: [],
+		pages: [],
+		plans: [],
+	})
 	assert.equal(readFileSync(join(work, 'projects', 'nitrites-youtube', 'CLAUDE.md'), 'utf8'), CLAUDE_TEMPLATE)
 	assert.equal(typeof r.body.claudeMdMtime, 'number')
 	const again = await request('POST', '/api/projects', { title: 'Nitrites YouTube' })
 	assert.equal(again.body.nom, 'nitrites-youtube-2')
-	assert.deepEqual(readdirSync(join(work, 'projects', 'nitrites-youtube')).sort(), ['CLAUDE.md', 'project.json'], 'no temp file left')
+	assert.deepEqual(
+		readdirSync(join(work, 'projects', 'nitrites-youtube')).sort(),
+		['CLAUDE.md', 'project.json'],
+		'no temp file left',
+	)
 	assert.equal((await request('POST', '/api/projects', { title: '   ' })).status, 400)
 	assert.equal((await request('POST', '/api/projects', { title: 'x' }, {})).status, 403, 'Origin checked like the rest')
 	assert.equal((await request('POST', '/api/projects', { title: 'x' }, { origin: 'http://evil.example' })).status, 403)
@@ -102,7 +115,11 @@ test('projects : a session moved into a project leaves its former one ; DELETE p
 	await request('DELETE', `/api/projects/beta/sessions/${S1}`)
 	assert.deepEqual(file('beta', 'project.json').sessions, [])
 	assert.equal(await projects.projectOf(S1), null)
-	assert.deepEqual(moved, [[S1, 'alpha'], [S1, 'beta'], [S1, null]])
+	assert.deepEqual(moved, [
+		[S1, 'alpha'],
+		[S1, 'beta'],
+		[S1, null],
+	])
 	assert.equal((await request('PUT', '/api/projects/alpha/sessions/pas-un-id')).status, 400)
 	assert.equal((await request('PUT', '/api/projects/alpha/autre/x')).status, 400)
 })
@@ -113,8 +130,8 @@ test('projects : a session in two project.json belongs to the first by name ; th
 	writeFileSync(join(work, 'projects', 'zz-a', 'project.json'), JSON.stringify({ title: 'A', sessions: [S2] }))
 	writeFileSync(join(work, 'projects', 'zz-b', 'project.json'), JSON.stringify({ title: 'B', sessions: [S2, S1] }))
 	const list = (await request('GET', '/api/projects')).body
-	const a = list.find(p => p.nom === 'zz-a')
-	const b = list.find(p => p.nom === 'zz-b')
+	const a = list.find((p) => p.nom === 'zz-a')
+	const b = list.find((p) => p.nom === 'zz-b')
 	assert.deepEqual(a.sessions, [S2])
 	assert.deepEqual(b.sessions, [S1])
 	assert.deepEqual(a.animations, [], 'missing arrays read as empty')
@@ -123,7 +140,13 @@ test('projects : a session in two project.json belongs to the first by name ; th
 	// Any write : zz-b's file loses the id it does not own.
 	await request('PATCH', '/api/projects/zz-a', { title: 'A bis' })
 	assert.deepEqual(file('zz-b', 'project.json').sessions, [S1])
-	assert.deepEqual(file('zz-a', 'project.json'), { title: 'A bis', sessions: [S2], animations: [], pages: [], plans: [] })
+	assert.deepEqual(file('zz-a', 'project.json'), {
+		title: 'A bis',
+		sessions: [S2],
+		animations: [],
+		pages: [],
+		plans: [],
+	})
 })
 
 test('projects : tags — animations, pages and plans, no duplicate, an item in several projects', async () => {
@@ -134,7 +157,13 @@ test('projects : tags — animations, pages and plans, no duplicate, an item in 
 	await request('PUT', '/api/projects/tags-2/animations/nitrites-titre')
 	await request('PUT', '/api/projects/tags/pages/outil')
 	await request('PUT', '/api/projects/tags/plans/nitrites')
-	assert.deepEqual(file('tags', 'project.json'), { title: 'Tags', sessions: [], animations: ['nitrites-titre'], pages: ['outil'], plans: ['nitrites'] })
+	assert.deepEqual(file('tags', 'project.json'), {
+		title: 'Tags',
+		sessions: [],
+		animations: ['nitrites-titre'],
+		pages: ['outil'],
+		plans: ['nitrites'],
+	})
 	assert.deepEqual(file('tags-2', 'project.json').animations, ['nitrites-titre'])
 	await request('DELETE', '/api/projects/tags/animations/nitrites-titre')
 	assert.deepEqual(file('tags', 'project.json').animations, [])
@@ -142,7 +171,7 @@ test('projects : tags — animations, pages and plans, no duplicate, an item in 
 	assert.equal((await request('PUT', '/api/projects/tags/animations/..')).status, 400)
 })
 
-test('projects : a turn\'s « Animation prête » / « Page prête » / « Plan prêt » lines are recorded in the project', async () => {
+test("projects : a turn's « Animation prête » / « Page prête » / « Plan prêt » lines are recorded in the project", async () => {
 	await request('POST', '/api/projects', { title: 'Record' })
 	const text = [
 		'Voilà.',
@@ -155,8 +184,17 @@ test('projects : a turn\'s « Animation prête » / « Page prête » / « Plan 
 	].join('\n')
 	assert.deepEqual(resultsIn(text), { animations: ['nitrites-titre'], pages: ['outil'], plans: ['nitrites'] })
 	await projects.record('record', text)
-	await projects.record('record', 'Animation prête : [Titre](/animations/nitrites-titre/)\nAnimation prête : [B](/animations/b/)')
-	assert.deepEqual(file('record', 'project.json'), { title: 'Record', sessions: [], animations: ['nitrites-titre', 'b'], pages: ['outil'], plans: ['nitrites'] })
+	await projects.record(
+		'record',
+		'Animation prête : [Titre](/animations/nitrites-titre/)\nAnimation prête : [B](/animations/b/)',
+	)
+	assert.deepEqual(file('record', 'project.json'), {
+		title: 'Record',
+		sessions: [],
+		animations: ['nitrites-titre', 'b'],
+		pages: ['outil'],
+		plans: ['nitrites'],
+	})
 	await projects.record('absent', text)
 	assert.equal(existsSync(join(work, 'projects', 'absent')), false)
 })
@@ -169,7 +207,10 @@ test('projects : delete refused (409, in French, saying what is inside) unless o
 	mkdirSync(join(work, 'projects', 'gamma', 'sources'))
 	let r = await request('DELETE', '/api/projects/gamma')
 	assert.equal(r.status, 409)
-	assert.equal(r.body.message, 'Le dossier projects/gamma/ contient un CLAUDE.md écrit, le dossier sources/. Vide-le d\'abord (dans Fichiers, ou demande à Claude), ou garde le projet : rien n\'est effacé sans toi.')
+	assert.equal(
+		r.body.message,
+		"Le dossier projects/gamma/ contient un CLAUDE.md écrit, le dossier sources/. Vide-le d'abord (dans Fichiers, ou demande à Claude), ou garde le projet : rien n'est effacé sans toi.",
+	)
 	assert.ok(existsSync(join(work, 'projects', 'gamma', 'CLAUDE.md')))
 	rmSync(join(work, 'projects', 'gamma', 'sources'), { recursive: true })
 	writeFileSync(join(work, 'projects', 'gamma', 'CLAUDE.md'), '  \n')

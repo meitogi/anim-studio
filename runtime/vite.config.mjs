@@ -8,7 +8,11 @@ const here = new URL('.', import.meta.url).pathname
 const RUNTIMES = { '/anim-runtime.js': true, '/pages-runtime.js': true }
 
 export function runtimes(dir = here) {
-	return { name: 'anim-studio-runtimes', enforce: 'pre', resolveId: id => (RUNTIMES[id] ? `${dir.replace(/\/$/, '')}${id}` : null) }
+	return {
+		name: 'anim-studio-runtimes',
+		enforce: 'pre',
+		resolveId: (id) => (RUNTIMES[id] ? `${dir.replace(/\/$/, '')}${id}` : null),
+	}
 }
 
 // Vite's cache in /tmp : its default, node_modules/.vite under the build's root, would land in /work.

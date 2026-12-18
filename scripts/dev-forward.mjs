@@ -28,10 +28,12 @@ const IMAGE = 'node:26-slim'
 // Ends as soon as either side ends : server close → stdout ends → we exit.
 const PIPE =
 	"const s=require('net').connect(+process.argv[1],'127.0.0.1');" +
-	"process.stdin.pipe(s);s.pipe(process.stdout);" +
+	'process.stdin.pipe(s);s.pipe(process.stdout);' +
 	"s.on('close',()=>process.exit(0));s.on('error',()=>process.exit(1))"
 
-const running = spawnSync('docker', ['inspect', '-f', '{{.State.Running}} {{.Config.Image}}', HELPER], { encoding: 'utf8' })
+const running = spawnSync('docker', ['inspect', '-f', '{{.State.Running}} {{.Config.Image}}', HELPER], {
+	encoding: 'utf8',
+})
 if (running.stdout.trim() !== `true ${IMAGE}`) {
 	spawnSync('docker', ['rm', '-f', HELPER], { stdio: 'ignore' })
 	const run = spawnSync(
@@ -47,7 +49,7 @@ if (running.stdout.trim() !== `true ${IMAGE}`) {
 
 for (let port = first; port <= (last || first); port++) {
 	net
-		.createServer(client => {
+		.createServer((client) => {
 			const tunnel = spawn('docker', ['exec', '-i', HELPER, 'node', '-e', PIPE, String(port)], {
 				stdio: ['pipe', 'pipe', 'ignore'],
 			})
@@ -58,11 +60,13 @@ for (let port = first; port <= (last || first); port++) {
 			tunnel.stdin.on('error', () => {})
 			tunnel.on('close', () => client.end())
 		})
-		.on('error', e => {
+		.on('error', (e) => {
 			console.error(`localhost:${port} : ${e.message}`)
 			process.exit(1)
 		})
-		.listen(port, '127.0.0.1', () => console.log(`localhost:${port} → ${HELPER} → 127.0.0.1:${port} on the Docker host`))
+		.listen(port, '127.0.0.1', () =>
+			console.log(`localhost:${port} → ${HELPER} → 127.0.0.1:${port} on the Docker host`),
+		)
 }
 
 const quit = () => {

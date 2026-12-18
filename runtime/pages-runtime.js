@@ -52,7 +52,7 @@ export const pageName = decodeURIComponent(location.pathname.split('/')[2] || ''
 const base = `/_pages/${encodeURIComponent(pageName)}`
 const studio = `${location.protocol}//${location.hostname}:${Number(location.port) - 1}`
 
-const enc = path => String(path).split('/').map(encodeURIComponent).join('/')
+const enc = (path) => String(path).split('/').map(encodeURIComponent).join('/')
 
 async function call(url, init) {
 	const res = await fetch(url, init)
@@ -75,12 +75,13 @@ function as(res, type) {
 
 export const readFile = async (path, type = 'text') => as(await call(`${base}/files/${enc(path)}`), type)
 export const listFiles = async (dir = '') => (await call(`${base}/files/${enc(dir)}`)).json()
-export const deleteFile = async path => (await call(`${base}/files/${enc(path)}`, { method: 'DELETE' })).json()
+export const deleteFile = async (path) => (await call(`${base}/files/${enc(path)}`, { method: 'DELETE' })).json()
 export const readWork = async (path, type = 'text') => as(await call(`${base}/work/${enc(path)}`), type)
 export const listWork = async (dir = '') => (await call(`${base}/work/${enc(dir)}`)).json()
 
 export async function writeFile(path, data) {
-	const raw = typeof data === 'string' || data instanceof Blob || data instanceof ArrayBuffer || ArrayBuffer.isView(data)
+	const raw =
+		typeof data === 'string' || data instanceof Blob || data instanceof ArrayBuffer || ArrayBuffer.isView(data)
 	const body = raw ? data : JSON.stringify(data, null, '\t')
 	return (await call(`${base}/files/${enc(path)}`, { method: 'PUT', body })).json()
 }
@@ -120,30 +121,31 @@ function ask(fn, ...args) {
 export const listAnimations = () => ask('listAnimations')
 export const listReferences = () => ask('listReferences')
 export const writeParams = (nom, values) => ask('writeParams', nom, values)
-export const deleteAnimation = nom => ask('deleteAnimation', nom)
+export const deleteAnimation = (nom) => ask('deleteAnimation', nom)
 export const exportAnimation = (nom, options = {}) => ask('exportAnimation', nom, options)
 export const listExports = () => ask('listExports')
-export const cancelExport = id => ask('cancelExport', id)
+export const cancelExport = (id) => ask('cancelExport', id)
 export function writeWork(path, data, options = {}) {
-	const raw = typeof data === 'string' || data instanceof Blob || data instanceof ArrayBuffer || ArrayBuffer.isView(data)
+	const raw =
+		typeof data === 'string' || data instanceof Blob || data instanceof ArrayBuffer || ArrayBuffer.isView(data)
 	return ask('writeWork', path, raw ? data : JSON.stringify(data, null, '\t'), options)
 }
 export const uploadWork = (file, options = {}) => ask('uploadWork', file, options)
-export const deleteWork = path => ask('deleteWork', path)
-export const downloadFile = path => ask('downloadFile', path)
+export const deleteWork = (path) => ask('deleteWork', path)
+export const downloadFile = (path) => ask('downloadFile', path)
 export const downloadFolder = (dir = '') => ask('downloadFolder', dir)
-export const mention = path => ask('mention', path)
+export const mention = (path) => ask('mention', path)
 export const listPlans = () => ask('listPlans')
 export const listSessions = () => ask('listSessions')
 export const startSession = (prompt, options = {}) => ask('startSession', String(prompt), options)
-export const openSession = id => ask('openSession', id)
+export const openSession = (id) => ask('openSession', id)
 export const listProjects = () => ask('listProjects')
-export const createProject = title => ask('createProject', title)
-export const deleteProject = nom => ask('deleteProject', nom)
+export const createProject = (title) => ask('createProject', title)
+export const deleteProject = (nom) => ask('deleteProject', nom)
 export const moveSession = (id, nom) => ask('moveSession', id, nom ?? null)
 export const tagItem = (nom, kind, name) => ask('tagItem', nom, kind, name)
 export const untagItem = (nom, kind, name) => ask('untagItem', nom, kind, name)
 export const listPages = () => ask('listPages')
-export const openPage = nom => ask('openPage', nom)
-export const openView = view => ask('openView', view)
+export const openPage = (nom) => ask('openPage', nom)
+export const openView = (view) => ask('openView', view)
 export const studioInfo = () => ask('studioInfo')

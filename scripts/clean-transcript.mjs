@@ -37,7 +37,7 @@ export function clean(text) {
 		while (p && !kept[p]) p = parentOf[p] ?? null
 		r.parentUuid = p
 	}
-	return out.map(r => JSON.stringify(r)).join('\n') + '\n'
+	return out.map((r) => JSON.stringify(r)).join('\n') + '\n'
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {

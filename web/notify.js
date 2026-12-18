@@ -11,73 +11,74 @@
 import { parseMessage } from './messages.js'
 
 const KEY = 'anim-studio.notify'
-const $ = id => document.getElementById(id)
+const $ = (id) => document.getElementById(id)
 const box = $('notify-switch')
 const stateEl = $('notify-state')
 
 const supported = () => typeof Notification !== 'undefined'
 
 function stored() {
-  try {
-    return localStorage.getItem(KEY) !== 'off'
-  } catch {
-    return true
-  }
+	try {
+		return localStorage.getItem(KEY) !== 'off'
+	} catch {
+		return true
+	}
 }
 
 // The choice for this page ; remembered too when the browser keeps site data.
 let wanted = stored()
 function store(on) {
-  wanted = on
-  try {
-    localStorage.setItem(KEY, on ? 'on' : 'off')
-  } catch {}
+	wanted = on
+	try {
+		localStorage.setItem(KEY, on ? 'on' : 'off')
+	} catch {}
 }
 
 /** The switch as it should show : on unless turned off here or refused by the browser. */
 export function switchState() {
-  if (!supported()) return { on: false, disabled: true, text: 'non prises en charge par ce navigateur' }
-  const permission = Notification.permission
-  if (permission === 'denied') return { on: false, disabled: false, text: 'bloquées par le navigateur' }
-  return { on: wanted, disabled: false, text: '' }
+	if (!supported()) return { on: false, disabled: true, text: 'non prises en charge par ce navigateur' }
+	const permission = Notification.permission
+	if (permission === 'denied') return { on: false, disabled: false, text: 'bloquées par le navigateur' }
+	return { on: wanted, disabled: false, text: '' }
 }
 
 function show(s = switchState()) {
-  box.checked = s.on
-  box.disabled = s.disabled
-  stateEl.textContent = s.text
-  stateEl.hidden = !s.text
+	box.checked = s.on
+	box.disabled = s.disabled
+	stateEl.textContent = s.text
+	stateEl.hidden = !s.text
 }
 
 box.addEventListener('change', async () => {
-  if (!box.checked) {
-    store(false)
-    return show()
-  }
-  // The browser asks once ; a refusal stays until it is changed in the site's settings.
-  const permission = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
-  store(permission === 'granted')
-  show()
+	if (!box.checked) {
+		store(false)
+		return show()
+	}
+	// The browser asks once ; a refusal stays until it is changed in the site's settings.
+	const permission =
+		Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission
+	store(permission === 'granted')
+	show()
 })
 
 /** Asks the browser, once, while notifications are wanted and it has not answered yet. */
 export async function ask() {
-  if (!supported() || !wanted || Notification.permission !== 'default') return
-  await Notification.requestPermission()
-  show()
+	if (!supported() || !wanted || Notification.permission !== 'default') return
+	await Notification.requestPermission()
+	show()
 }
 // The first moments a notification makes sense, both a click of the person's.
-document.addEventListener('click', e => e.target.closest?.('#export-start, #export-download-now') && ask(), true)
+document.addEventListener('click', (e) => e.target.closest?.('#export-start, #export-download-now') && ask(), true)
 $('composer')?.addEventListener('submit', () => ask())
 
 /** One notification, when the switch is on and the browser allows it ; `tag` : one per tag (two tabs, one note). */
 export function notify(title, body = '', tag = '') {
-  if (!switchState().on || Notification.permission !== 'granted') return
-  const n = new Notification(title, tag ? { body, tag } : { body })
-  n.onclick = () => {
-    window.focus()
-    n.close()
-  }
+	if (!switchState().on || Notification.permission !== 'granted') return
+	const n = new Notification(title, tag ? { body, tag } : { body })
+	n.onclick = () => {
+		window.focus()
+		n.close()
+	}
 }
 
 /**
@@ -86,19 +87,19 @@ export function notify(title, body = '', tag = '') {
  * wrote an « Animation prête » / « Plan prêt » line names it (the last one).
  */
 export function turnTitle({ text, rows, focused }) {
-  if (focused) return ''
-  for (const r of rows) if (r.state === 'running') return ''
-  const parts = parseMessage(text)
-  for (let i = parts.length - 1; i >= 0; i--) {
-    const p = parts[i]
-    if (p.type === 'animation') return `Animation prête : ${p.title}`
-    if (p.type === 'plan') return `Plan prêt : ${p.title}`
-  }
-  return 'Claude a fini'
+	if (focused) return ''
+	for (const r of rows) if (r.state === 'running') return ''
+	const parts = parseMessage(text)
+	for (let i = parts.length - 1; i >= 0; i--) {
+		const p = parts[i]
+		if (p.type === 'animation') return `Animation prête : ${p.title}`
+		if (p.type === 'plan') return `Plan prêt : ${p.title}`
+	}
+	return 'Claude a fini'
 }
 
 /** A session's title as the rail shows it, '' when it is not there. */
-const titleIn = id => document.querySelector(`#session-list .session-open[data-id="${id}"]`)?.title || ''
+const titleIn = (id) => document.querySelector(`#session-list .session-open[data-id="${id}"]`)?.title || ''
 
 // What Claude wrote since the person's last message, and the Activité rows ;
 // the session shown, and the other sessions running at the last status.
@@ -106,28 +107,28 @@ let text = ''
 let rows = []
 let shown = null
 let running = {}
-document.addEventListener('anim:server', e => {
-  const m = e.detail
-  const type = m.type
-  if (type === 'user' || type === 'reset' || type === 'history') text = ''
-  else if (type === 'delta') text += m.text
-  else if (type === 'assistant-end') text += '\n'
-  else if (type === 'activity') rows = m.rows
-  else if (type === 'state') shown = m.sessionId
-  else if (type === 'result') {
-    const title = turnTitle({ text, rows, focused: document.hasFocus() })
-    text = ''
-    if (title) notify(title, shown ? titleIn(shown) : '', shown ? `turn-${shown}` : '')
-  } else if (type === 'status') {
-    const now = {}
-    for (const s of m.sessions) if (s.id && s.running) now[s.id] = true
-    for (const id in running) {
-      if (now[id] || id === shown) continue
-      const title = turnTitle({ text: '', rows: [], focused: document.hasFocus() })
-      if (title) notify(title, titleIn(id), `turn-${id}`)
-    }
-    running = now
-  }
+document.addEventListener('anim:server', (e) => {
+	const m = e.detail
+	const type = m.type
+	if (type === 'user' || type === 'reset' || type === 'history') text = ''
+	else if (type === 'delta') text += m.text
+	else if (type === 'assistant-end') text += '\n'
+	else if (type === 'activity') rows = m.rows
+	else if (type === 'state') shown = m.sessionId
+	else if (type === 'result') {
+		const title = turnTitle({ text, rows, focused: document.hasFocus() })
+		text = ''
+		if (title) notify(title, shown ? titleIn(shown) : '', shown ? `turn-${shown}` : '')
+	} else if (type === 'status') {
+		const now = {}
+		for (const s of m.sessions) if (s.id && s.running) now[s.id] = true
+		for (const id in running) {
+			if (now[id] || id === shown) continue
+			const title = turnTitle({ text: '', rows: [], focused: document.hasFocus() })
+			if (title) notify(title, titleIn(id), `turn-${id}`)
+		}
+		running = now
+	}
 })
 
 // A permission changed in the site's settings shows when the person comes back.

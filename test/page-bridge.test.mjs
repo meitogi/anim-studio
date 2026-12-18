@@ -18,7 +18,10 @@ after(() => {
 	for (const w of windows) w.close()
 })
 
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 /** A module's source as a function body returning `names` (imports dropped). */
 const module = (file, names) => `(() => {${source(file)}\nreturn { ${names} } })()`
 
@@ -33,7 +36,10 @@ const ANSWERS = {
 }
 
 function studio({ confirm = async () => true } = {}) {
-	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
+		url: 'http://127.0.0.1:26300/',
+		runScripts: 'outside-only',
+	})
 	const w = dom.window
 	windows.push(w)
 	// fetch : what api() reads of a Response (ok, status, json), nothing more ; calls recorded.
@@ -43,17 +49,22 @@ function studio({ confirm = async () => true } = {}) {
 		if (page === undefined) return new Promise(() => {})
 		calls.push({ path, method: init.method || 'GET', page, body: init.body })
 		const [route] = path.split('?')
-		const body = route === '/api/files/raw' ? { titre: 'Sauvé' } : ANSWERS[route] ?? { path: 'x' }
+		const body = route === '/api/files/raw' ? { titre: 'Sauvé' } : (ANSWERS[route] ?? { path: 'x' })
 		return Promise.resolve({ ok: true, status: 200, json: async () => body })
 	}
 	const opened = []
-	w.preview = { PREVIEW, state: () => ({ name: null }), open: name => opened.push(name), animationUrl: name => `${PREVIEW}/animations/${name}/` }
+	w.preview = {
+		PREVIEW,
+		state: () => ({ name: null }),
+		open: (name) => opened.push(name),
+		animationUrl: (name) => `${PREVIEW}/animations/${name}/`,
+	}
 	// preview.js shows an animation tab's animation.
-	w.document.addEventListener('anim:tab', e => e.detail.tab.kind === 'animation' && w.preview.open(e.detail.tab.key))
+	w.document.addEventListener('anim:tab', (e) => e.detail.tab.kind === 'animation' && w.preview.open(e.detail.tab.key))
 	w.PREVIEW = PREVIEW
 	w.matchMedia = () => ({ matches: false })
 	w.formatLabel = () => ''
-	w.titleOf = name => name
+	w.titleOf = (name) => name
 	// The socket, open : what app.js sends is recorded.
 	const sent = []
 	w.WebSocket = class {
@@ -84,12 +95,19 @@ function studio({ confirm = async () => true } = {}) {
 	}
 	const queued = []
 	const cancelled = []
-	w.addExport = spec => {
-		const job = { ...spec, id: queued.length + 1, file: `${spec.name}.${spec.format}`, state: 'waiting', progress: 0, text: '' }
+	w.addExport = (spec) => {
+		const job = {
+			...spec,
+			id: queued.length + 1,
+			file: `${spec.name}.${spec.format}`,
+			state: 'waiting',
+			progress: 0,
+			text: '',
+		}
 		queued.push(job)
 		return job
 	}
-	w.cancelJob = id => cancelled.push(id)
+	w.cancelJob = (id) => cancelled.push(id)
 	const bridge = w.eval(module('page-bridge.js', 'PROTECTED, isProtected'))
 
 	const frame = w.document.createElement('iframe')
@@ -99,14 +117,14 @@ function studio({ confirm = async () => true } = {}) {
 	const replies = []
 	frame.contentWindow.postMessage = (data, target) => replies.push({ data, target })
 	const composed = []
-	w.document.addEventListener('anim:compose', e => composed.push(e.detail.text))
+	w.document.addEventListener('anim:compose', (e) => composed.push(e.detail.text))
 	const mentioned = []
-	w.document.addEventListener('anim:mention', e => mentioned.push(e.detail.path))
+	w.document.addEventListener('anim:mention', (e) => mentioned.push(e.detail.path))
 	return { w, bridge, frame, replies, sent, calls, opened, queued, cancelled, asked, composed, mentioned }
 }
 
 const post = (w, data, origin, source) => w.dispatchEvent(new w.MessageEvent('message', { data, origin, source }))
-const tick = () => new Promise(r => setTimeout(r, 0))
+const tick = () => new Promise((r) => setTimeout(r, 0))
 
 /** One call from the page frame ; resolves to the reply's data. */
 async function call(s, fn, ...args) {
@@ -114,7 +132,7 @@ async function call(s, fn, ...args) {
 	post(s.w, { type: 'pages:call', id, fn, args }, PREVIEW, s.frame.contentWindow)
 	for (let i = 0; i < 20; i++) {
 		await tick()
-		const r = s.replies.find(x => x.data.id === id)
+		const r = s.replies.find((x) => x.data.id === id)
 		if (r) {
 			assert.equal(r.target, PREVIEW, 'answered on the preview origin only')
 			return r.data
@@ -157,27 +175,58 @@ test('bridge : each family answered — animations, files, plans and sessions, p
 	assert.deepEqual(await ok('listSessions'), ANSWERS['/api/sessions'])
 	assert.deepEqual(await ok('listPages'), ANSWERS['/api/pages'])
 	assert.deepEqual(await ok('studioInfo'), { version: '0.1.0' })
-	assert.ok(s.calls.every(c => c.page === 'outil'), 'every /api request carries X-Anim-Page')
+	assert.ok(
+		s.calls.every((c) => c.page === 'outil'),
+		'every /api request carries X-Anim-Page',
+	)
 
 	await ok('openAnimation', 'intro')
 	assert.deepEqual(s.opened, ['intro'], 'opened in Aperçu')
 	await ok('writeParams', 'intro', { titre: 'B' })
-	assert.deepEqual(s.calls.at(-1), { path: '/api/animations/intro/params', method: 'PUT', page: 'outil', body: '{"titre":"B"}' })
+	assert.deepEqual(s.calls.at(-1), {
+		path: '/api/animations/intro/params',
+		method: 'PUT',
+		page: 'outil',
+		body: '{"titre":"B"}',
+	})
 
 	const job = await ok('exportAnimation', 'intro', { format: 'webm' })
-	assert.equal(s.calls.at(-1).path, '/api/files/raw?path=animations%2Fintro%2Fparams.json', 'the saved settings are read')
-	assert.deepEqual(s.queued[0], { name: 'intro', format: 'webm', values: { titre: 'Sauvé' }, fill: null, toDisk: false, id: 1, file: 'intro.webm', state: 'waiting', progress: 0, text: '' })
+	assert.equal(
+		s.calls.at(-1).path,
+		'/api/files/raw?path=animations%2Fintro%2Fparams.json',
+		'the saved settings are read',
+	)
+	assert.deepEqual(s.queued[0], {
+		name: 'intro',
+		format: 'webm',
+		values: { titre: 'Sauvé' },
+		fill: null,
+		toDisk: false,
+		id: 1,
+		file: 'intro.webm',
+		state: 'waiting',
+		progress: 0,
+		text: '',
+	})
 	assert.equal(job.id, 1)
 	await ok('exportAnimation', 'intro', { values: { titre: 'Autre' }, toDisk: true })
-	assert.deepEqual([s.queued[1].format, s.queued[1].fill, s.queued[1].values, s.queued[1].toDisk], ['mp4', '#000', { titre: 'Autre' }, true])
-	assert.deepEqual([...(await ok('listExports')).map(j => j.id)], [1, 2])
+	assert.deepEqual(
+		[s.queued[1].format, s.queued[1].fill, s.queued[1].values, s.queued[1].toDisk],
+		['mp4', '#000', { titre: 'Autre' }, true],
+	)
+	assert.deepEqual([...(await ok('listExports')).map((j) => j.id)], [1, 2])
 	await ok('cancelExport', 2)
 	assert.deepEqual(s.cancelled, [2])
 	assert.match((await call(s, 'cancelExport', 99)).error, /aucun export 99/)
 	assert.match((await call(s, 'exportAnimation', 'intro', { format: 'gif' })).error, /mp4 ou webm/)
 
 	await ok('writeWork', 'notes/a.txt', 'texte')
-	assert.deepEqual(s.calls.at(-1), { path: '/api/files/upload?dir=notes&name=a.txt', method: 'POST', page: 'outil', body: 'texte' })
+	assert.deepEqual(s.calls.at(-1), {
+		path: '/api/files/upload?dir=notes&name=a.txt',
+		method: 'POST',
+		page: 'outil',
+		body: 'texte',
+	})
 	await ok('writeWork', 'b.txt', 'texte', { overwrite: true })
 	assert.equal(s.calls.at(-1).path, '/api/files/upload?dir=&name=b.txt&overwrite=1')
 	const blob = new s.w.Blob(['abc'])
@@ -196,7 +245,7 @@ test('bridge : each family answered — animations, files, plans and sessions, p
 	assert.equal(s.w.pages.currentPage(), 'autre')
 	await ok('openView', 'files')
 	assert.equal(s.w.document.querySelector('.tabs [data-tab="files"]').getAttribute('aria-selected'), 'true')
-	assert.match((await call(s, 'openView', 'terminal')).error, /vue :/, 'the Terminal is not a page\'s')
+	assert.match((await call(s, 'openView', 'terminal')).error, /vue :/, "the Terminal is not a page's")
 	assert.match((await call(s, 'readToken')).error, /fonction inconnue/)
 	assert.match((await call(s, '__proto__')).error, /fonction inconnue/)
 	assert.match((await call(s, 'openAnimation', '../CLAUDE.md')).error, /invalide/)
@@ -213,7 +262,17 @@ test('bridge : startSession opens a new session and puts the prompt in the box, 
 
 	// Claude answers in the session shown : opening another one cuts nothing, so it is allowed.
 	s.w.document.getElementById('stop').hidden = false
-	const running = n => s.w.receive({ type: 'status', now: Date.now(), sessions: Array.from({ length: n }, (_, i) => ({ id: `r${i}`, running: true, since: Date.now(), waiting: false })) })
+	const running = (n) =>
+		s.w.receive({
+			type: 'status',
+			now: Date.now(),
+			sessions: Array.from({ length: n }, (_, i) => ({
+				id: `r${i}`,
+				running: true,
+				since: Date.now(),
+				waiting: false,
+			})),
+		})
 	running(2)
 	assert.equal((await call(s, 'openSession', 's1')).ok, true)
 	assert.equal((await call(s, 'startSession', 'autre')).ok, true)
@@ -227,9 +286,9 @@ test('bridge : startSession opens a new session and puts the prompt in the box, 
 	assert.equal(s.sent.length, 3)
 })
 
-test('bridge : a deletion waits for the person\'s confirmation, naming the page and the path', async () => {
+test("bridge : a deletion waits for the person's confirmation, naming the page and the path", async () => {
 	let answer
-	const s = studio({ confirm: () => new Promise(r => (answer = r)) })
+	const s = studio({ confirm: () => new Promise((r) => (answer = r)) })
 	post(s.w, { type: 'pages:call', id: 'd1', fn: 'deleteWork', args: ['uploads/a.txt'] }, PREVIEW, s.frame.contentWindow)
 	await tick()
 	assert.equal(s.asked.length, 1)
@@ -240,14 +299,19 @@ test('bridge : a deletion waits for the person\'s confirmation, naming the page 
 	await tick()
 	await tick()
 	assert.deepEqual(s.calls, [])
-	assert.deepEqual({ ...s.replies.at(-1).data }, { type: 'pages:result', id: 'd1', ok: false, error: 'La personne a annulé.' })
+	assert.deepEqual(
+		{ ...s.replies.at(-1).data },
+		{ type: 'pages:result', id: 'd1', ok: false, error: 'La personne a annulé.' },
+	)
 
 	post(s.w, { type: 'pages:call', id: 'd2', fn: 'deleteAnimation', args: ['intro'] }, PREVIEW, s.frame.contentWindow)
 	await tick()
 	assert.match(s.asked[1], /animations\/intro/)
 	answer(true)
 	for (let i = 0; i < 5; i++) await tick()
-	assert.deepEqual(s.calls, [{ path: '/api/files?path=animations%2Fintro', method: 'DELETE', page: 'outil', body: undefined }])
+	assert.deepEqual(s.calls, [
+		{ path: '/api/files?path=animations%2Fintro', method: 'DELETE', page: 'outil', body: undefined },
+	])
 	assert.equal(s.replies.at(-1).data.ok, true)
 })
 
@@ -270,15 +334,27 @@ test('bridge : a protected write is refused before any request or confirmation',
 	assert.deepEqual(s.asked, [])
 })
 
-test('bridge : the local check agrees with the server\'s list and matcher', () => {
+test("bridge : the local check agrees with the server's list and matcher", () => {
 	const { bridge } = studio()
 	assert.deepEqual([...bridge.PROTECTED], SERVER_PROTECTED)
-	for (const rel of ['.claude/settings.json', '.claude/settings.local.json', '.CLAUDE/agents/a.md', '.claude', '', '.mcp.json', '.claude/settings.json.', '.claude/skills/x/SKILL.md', 'notes/settings.json', 'animations/intro/params.json', 'mcp.json']) {
+	for (const rel of [
+		'.claude/settings.json',
+		'.claude/settings.local.json',
+		'.CLAUDE/agents/a.md',
+		'.claude',
+		'',
+		'.mcp.json',
+		'.claude/settings.json.',
+		'.claude/skills/x/SKILL.md',
+		'notes/settings.json',
+		'animations/intro/params.json',
+		'mcp.json',
+	]) {
 		assert.equal(bridge.isProtected(rel), serverProtected(`/work/${rel}`), rel)
 	}
 })
 
-test('bridge : pages-runtime 1\'s two messages still work, from a page frame only', async () => {
+test("bridge : pages-runtime 1's two messages still work, from a page frame only", async () => {
 	const s = studio()
 	post(s.w, { type: 'pages:insert', text: 'Bonjour' }, PREVIEW, s.frame.contentWindow)
 	post(s.w, { type: 'pages:open-animation', name: 'intro' }, PREVIEW, s.frame.contentWindow)
@@ -293,7 +369,7 @@ test('bridge : pages-runtime 1\'s two messages still work, from a page frame onl
 	assert.deepEqual(s.replies, [], 'no answer to a fire-and-forget message')
 })
 
-test('bridge : projects — list, create, move a session (in, out), tag, untag, delete after the person\'s « Supprimer », startSession in a project', async () => {
+test("bridge : projects — list, create, move a session (in, out), tag, untag, delete after the person's « Supprimer », startSession in a project", async () => {
 	const s = studio()
 	const ok = async (fn, ...args) => {
 		const r = await call(s, fn, ...args)
@@ -302,22 +378,51 @@ test('bridge : projects — list, create, move a session (in, out), tag, untag, 
 	}
 	assert.deepEqual(await ok('listProjects'), ANSWERS['/api/projects'])
 	await ok('createProject', 'Shrinkflation')
-	assert.deepEqual(s.calls.at(-1), { path: '/api/projects', method: 'POST', page: 'outil', body: '{"title":"Shrinkflation"}' })
+	assert.deepEqual(s.calls.at(-1), {
+		path: '/api/projects',
+		method: 'POST',
+		page: 'outil',
+		body: '{"title":"Shrinkflation"}',
+	})
 	await ok('moveSession', 's2', 'nitrites')
-	assert.deepEqual(s.calls.at(-1), { path: '/api/projects/nitrites/sessions/s2', method: 'PUT', page: 'outil', body: undefined })
+	assert.deepEqual(s.calls.at(-1), {
+		path: '/api/projects/nitrites/sessions/s2',
+		method: 'PUT',
+		page: 'outil',
+		body: undefined,
+	})
 	await ok('moveSession', 's1', null)
-	assert.deepEqual(s.calls.slice(-2).map(c => `${c.method} ${c.path}`), ['GET /api/projects', 'DELETE /api/projects/nitrites/sessions/s1'], 'out : removed from the project that holds it')
+	assert.deepEqual(
+		s.calls.slice(-2).map((c) => `${c.method} ${c.path}`),
+		['GET /api/projects', 'DELETE /api/projects/nitrites/sessions/s1'],
+		'out : removed from the project that holds it',
+	)
 	await ok('tagItem', 'nitrites', 'animation', 'intro')
-	assert.deepEqual(s.calls.at(-1), { path: '/api/projects/nitrites/animations/intro', method: 'PUT', page: 'outil', body: undefined })
+	assert.deepEqual(s.calls.at(-1), {
+		path: '/api/projects/nitrites/animations/intro',
+		method: 'PUT',
+		page: 'outil',
+		body: undefined,
+	})
 	await ok('untagItem', 'nitrites', 'plan', 'nitrites')
-	assert.deepEqual(s.calls.at(-1), { path: '/api/projects/nitrites/plans/nitrites', method: 'DELETE', page: 'outil', body: undefined })
+	assert.deepEqual(s.calls.at(-1), {
+		path: '/api/projects/nitrites/plans/nitrites',
+		method: 'DELETE',
+		page: 'outil',
+		body: undefined,
+	})
 	assert.match((await call(s, 'tagItem', 'nitrites', 'session', 'x')).error, /animation, page ou plan/)
 	assert.match((await call(s, 'tagItem', '../x', 'animation', 'intro')).error, /projet invalide/)
 	await ok('deleteProject', 'nitrites')
 	assert.match(s.asked.at(-1), /^Supprimer le projet « nitrites » \? La page « outil » le demande\./)
 	assert.deepEqual(s.calls.at(-1), { path: '/api/projects/nitrites', method: 'DELETE', page: 'outil', body: undefined })
 	await ok('writeWork', 'projects/nitrites/CLAUDE.md', '# texte', { mtime: 12.5 })
-	assert.deepEqual(s.calls.at(-1), { path: '/api/files/text?path=projects%2Fnitrites%2FCLAUDE.md&mtime=12.5', method: 'PUT', page: 'outil', body: '# texte' })
+	assert.deepEqual(s.calls.at(-1), {
+		path: '/api/files/text?path=projects%2Fnitrites%2FCLAUDE.md&mtime=12.5',
+		method: 'PUT',
+		page: 'outil',
+		body: '# texte',
+	})
 	assert.match((await call(s, 'writeWork', '.claude/settings.json', '{}', { mtime: 1 })).error, /ne peut pas modifier/)
 	const n = s.calls.length
 	s.sent.length = 0

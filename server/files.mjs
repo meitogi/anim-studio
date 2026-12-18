@@ -27,7 +27,11 @@ const UPLOADS = 'uploads'
 const ZIP_MAX = 0xffffffff
 const ZIP_MAX_ENTRIES = 0xffff
 
-const JSON_HEADERS = { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+const JSON_HEADERS = {
+	'content-type': 'application/json',
+	'cache-control': 'no-store',
+	'x-content-type-options': 'nosniff',
+}
 // A file from /work is never run as a page on the page's origin : HTML, JS
 // and SVG opened directly are inert (sandbox, no script).
 const RAW_HEADERS = {
@@ -38,12 +42,36 @@ const RAW_HEADERS = {
 }
 const TEXT = 'text/plain; charset=utf-8'
 const TYPES = {
-	'.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp',
-	'.avif': 'image/avif', '.svg': 'image/svg+xml',
-	'.mp4': 'video/mp4', '.m4v': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.ogv': 'video/ogg',
-	'.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4',
-	'.txt': TEXT, '.md': TEXT, '.json': TEXT, '.csv': TEXT, '.html': TEXT, '.css': TEXT, '.js': TEXT, '.mjs': TEXT,
-	'.ts': TEXT, '.yaml': TEXT, '.yml': TEXT, '.log': TEXT, '.srt': TEXT, '.vtt': TEXT,
+	'.png': 'image/png',
+	'.jpg': 'image/jpeg',
+	'.jpeg': 'image/jpeg',
+	'.gif': 'image/gif',
+	'.webp': 'image/webp',
+	'.avif': 'image/avif',
+	'.svg': 'image/svg+xml',
+	'.mp4': 'video/mp4',
+	'.m4v': 'video/mp4',
+	'.webm': 'video/webm',
+	'.mov': 'video/quicktime',
+	'.ogv': 'video/ogg',
+	'.mp3': 'audio/mpeg',
+	'.wav': 'audio/wav',
+	'.ogg': 'audio/ogg',
+	'.m4a': 'audio/mp4',
+	'.txt': TEXT,
+	'.md': TEXT,
+	'.json': TEXT,
+	'.csv': TEXT,
+	'.html': TEXT,
+	'.css': TEXT,
+	'.js': TEXT,
+	'.mjs': TEXT,
+	'.ts': TEXT,
+	'.yaml': TEXT,
+	'.yml': TEXT,
+	'.log': TEXT,
+	'.srt': TEXT,
+	'.vtt': TEXT,
 }
 
 class HttpError extends Error {
@@ -117,7 +145,9 @@ async function list(work, dir, root) {
 		const deletable = refusalIn(root)(rel ? `${rel}/${d.name}` : d.name, d.isDirectory()) === ''
 		entries.push({ name: d.name, kind, size: kind === 'file' ? st.size : null, mtime: st.mtimeMs, deletable })
 	}
-	entries.sort((a, b) => (a.kind === 'dir') !== (b.kind === 'dir') ? (a.kind === 'dir' ? -1 : 1) : a.name.localeCompare(b.name))
+	entries.sort((a, b) =>
+		(a.kind === 'dir') !== (b.kind === 'dir') ? (a.kind === 'dir' ? -1 : 1) : a.name.localeCompare(b.name),
+	)
 	return { dir: rel, entries }
 }
 
@@ -163,7 +193,9 @@ async function raw(work, req, res, url) {
 	const download = url.searchParams.get('download') === '1'
 	const headers = {
 		...RAW_HEADERS,
-		'content-type': download ? 'application/octet-stream' : TYPES[extname(name).toLowerCase()] || 'application/octet-stream',
+		'content-type': download
+			? 'application/octet-stream'
+			: TYPES[extname(name).toLowerCase()] || 'application/octet-stream',
 		'content-disposition': disposition(download ? 'attachment' : 'inline', name),
 		'accept-ranges': 'bytes',
 		'last-modified': st.mtime.toUTCString(),
@@ -221,7 +253,8 @@ async function walk(base, real, prefix) {
 
 function dosTime(d) {
 	const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)
-	const date = d.getFullYear() < 1980 ? (1 << 5) | 1 : ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
+	const date =
+		d.getFullYear() < 1980 ? (1 << 5) | 1 : ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()
 	return { time, date }
 }
 
@@ -305,7 +338,7 @@ async function zip(work, res, url, root) {
 		'x-content-type-options': 'nosniff',
 	})
 	let offset = 0
-	const write = async buf => {
+	const write = async (buf) => {
 		offset += buf.length
 		if (!res.write(buf)) await once(res, 'drain')
 	}
@@ -344,7 +377,13 @@ async function zip(work, res, url, root) {
 // ── upload (streamed to a temp name, then renamed) ──────────────────────
 
 function validName(name) {
-	return typeof name === 'string' && name !== '.' && name !== '..' && Buffer.byteLength(name) <= 255 && /^[^/\\\0]+$/.test(name)
+	return (
+		typeof name === 'string' &&
+		name !== '.' &&
+		name !== '..' &&
+		Buffer.byteLength(name) <= 255 &&
+		/^[^/\\\0]+$/.test(name)
+	)
 }
 
 async function exists(p) {
@@ -374,10 +413,11 @@ async function upload(work, req, res, url, root) {
 	const dir = params.get('dir') ?? ''
 	if (!validName(name)) throw new HttpError(400, 'bad-name')
 	const length = req.headers['content-length']
-	if (length !== undefined && Number(length) > MAX_UPLOAD) throw new HttpError(413, 'too-large', 'Un fichier envoyé fait au plus 4 Go.')
+	if (length !== undefined && Number(length) > MAX_UPLOAD)
+		throw new HttpError(413, 'too-large', 'Un fichier envoyé fait au plus 4 Go.')
 	if (dir === UPLOADS) {
 		const base = await workRoot(work)
-		await mkdir(join(base, UPLOADS)).catch(e => {
+		await mkdir(join(base, UPLOADS)).catch((e) => {
 			if (e.code !== 'EEXIST') throw e
 		})
 	}
@@ -441,7 +481,7 @@ export function claudeDeleteRefusal(rel, isDir) {
 	return 'Dans le dossier de Claude, seuls les fichiers de sa mémoire (memory/) se suppriment.'
 }
 
-const refusalIn = root => (root === 'claude' ? claudeDeleteRefusal : deleteRefusal)
+const refusalIn = (root) => (root === 'claude' ? claudeDeleteRefusal : deleteRefusal)
 
 /**
  * Deletes one entry. The entry itself is what is deleted : a symlink is
@@ -449,7 +489,8 @@ const refusalIn = root => (root === 'claude' ? claudeDeleteRefusal : deleteRefus
  */
 async function remove(work, req, res, url, root) {
 	const rel = url.searchParams.get('path') ?? ''
-	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\')) throw new HttpError(400, 'bad-path')
+	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\'))
+		throw new HttpError(400, 'bad-path')
 	const base = await workRoot(work)
 	const lexical = resolve(base, rel)
 	if (!isInside(base, lexical)) throw new HttpError(403, 'outside-work')
@@ -480,12 +521,12 @@ export const TEXT_EDIT_MAX = 1024 * 1024
 
 async function readText(work, res, url) {
 	const { base, real, rel } = await resolveInside(work, url.searchParams.get('path') ?? '')
-	if (!TEXT_EDIT.test(real)) throw new HttpError(415, 'not-text', 'Ce fichier ne s\'ouvre pas dans l\'éditeur.')
+	if (!TEXT_EDIT.test(real)) throw new HttpError(415, 'not-text', "Ce fichier ne s'ouvre pas dans l'éditeur.")
 	const fh = await openInside(base, real)
 	try {
 		const st = await fh.stat()
 		if (!st.isFile()) throw new HttpError(400, 'not-a-file')
-		if (st.size > TEXT_EDIT_MAX) throw new HttpError(413, 'too-large', 'Plus de 1 Mo : trop gros pour l\'éditeur.')
+		if (st.size > TEXT_EDIT_MAX) throw new HttpError(413, 'too-large', "Plus de 1 Mo : trop gros pour l'éditeur.")
 		json(res, 200, { path: rel, text: await fh.readFile('utf8'), mtime: st.mtimeMs })
 	} finally {
 		await fh.close()
@@ -501,10 +542,11 @@ async function readText(work, res, url) {
 async function writeText(work, req, res, url) {
 	const params = url.searchParams
 	const rel = params.get('path') ?? ''
-	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\')) throw new HttpError(400, 'bad-path')
-	if (!TEXT_EDIT.test(rel)) throw new HttpError(415, 'not-text', 'Ce fichier ne s\'enregistre pas depuis l\'éditeur.')
+	if (typeof rel !== 'string' || rel.includes('\0') || rel.startsWith('/') || rel.includes('\\'))
+		throw new HttpError(400, 'bad-path')
+	if (!TEXT_EDIT.test(rel)) throw new HttpError(415, 'not-text', "Ce fichier ne s'enregistre pas depuis l'éditeur.")
 	const length = Number(req.headers['content-length'] || 0)
-	if (length > TEXT_EDIT_MAX) throw new HttpError(413, 'too-large', 'Plus de 1 Mo : trop gros pour l\'éditeur.')
+	if (length > TEXT_EDIT_MAX) throw new HttpError(413, 'too-large', "Plus de 1 Mo : trop gros pour l'éditeur.")
 	const base = await workRoot(work)
 	const lexical = resolve(base, rel)
 	if (!isInside(base, lexical) || lexical === base) throw new HttpError(403, 'outside-work')
@@ -524,16 +566,17 @@ async function writeText(work, req, res, url) {
 	const expected = params.get('mtime')
 	const force = params.get('force') === '1'
 	if (!force && current !== null && (expected === null || Number(expected) !== current)) {
-		throw Object.assign(new HttpError(409, 'conflict', 'Modifié ailleurs depuis l\'ouverture.'), { mtime: current })
+		throw Object.assign(new HttpError(409, 'conflict', "Modifié ailleurs depuis l'ouverture."), { mtime: current })
 	}
 	if (!force && current === null && expected !== null) {
-		throw Object.assign(new HttpError(409, 'conflict', 'Supprimé ailleurs depuis l\'ouverture.'), { mtime: null })
+		throw Object.assign(new HttpError(409, 'conflict', "Supprimé ailleurs depuis l'ouverture."), { mtime: null })
 	}
 	let body = ''
 	req.setEncoding('utf8')
 	for await (const chunk of req) {
 		body += chunk
-		if (Buffer.byteLength(body) > TEXT_EDIT_MAX) throw new HttpError(413, 'too-large', 'Plus de 1 Mo : trop gros pour l\'éditeur.')
+		if (Buffer.byteLength(body) > TEXT_EDIT_MAX)
+			throw new HttpError(413, 'too-large', "Plus de 1 Mo : trop gros pour l'éditeur.")
 	}
 	const tmp = join(dirname(target), `.edit-${randomBytes(8).toString('hex')}.part`)
 	try {
@@ -553,11 +596,17 @@ async function writeText(work, req, res, url) {
 export const SEARCH_VISIT_MAX = 20_000
 const SEARCH_LIMIT_MAX = 50
 /** Left at the top of /work by Claude Code's command sandbox (and anim-studio's small package.json) : not offered. */
-const STUBS = { 'package.json': true, 'package-lock.json': true, 'yarn.lock': true, 'pnpm-lock.yaml': true, 'bunfig.toml': true }
+const STUBS = {
+	'package.json': true,
+	'package-lock.json': true,
+	'yarn.lock': true,
+	'pnpm-lock.yaml': true,
+	'bunfig.toml': true,
+}
 /** Not offered : dot folders and files, node_modules, the stubs at the top. */
 const searchHidden = (name, at) => name[0] === '.' || name === 'node_modules' || (at === '' && STUBS[name] === true)
 /** Case- and accent-insensitive. */
-const fold = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
 /**
  * One entry of `dir` (real path) as { path, kind, real, size, mtime }, null
@@ -673,11 +722,12 @@ async function search(work, url) {
 // ── dispatch ────────────────────────────────────────────────────────────
 
 const ROUTES = {
-	'GET /api/files': (work, req, res, url, root) => list(work, url.searchParams.get('dir') ?? '', root).then(body => json(res, 200, { root, ...body })),
+	'GET /api/files': (work, req, res, url, root) =>
+		list(work, url.searchParams.get('dir') ?? '', root).then((body) => json(res, 200, { root, ...body })),
 	'GET /api/files/raw': raw,
 	'HEAD /api/files/raw': raw,
 	'GET /api/files/zip': (work, req, res, url, root) => zip(work, res, url, root),
-	'GET /api/files/search': (work, req, res, url) => search(work, url).then(body => json(res, 200, body)),
+	'GET /api/files/search': (work, req, res, url) => search(work, url).then((body) => json(res, 200, body)),
 	'POST /api/files/upload': upload,
 	'DELETE /api/files': remove,
 	'GET /api/files/text': (work, req, res, url) => readText(work, res, url),
@@ -688,7 +738,11 @@ const ROUTES = {
  * The request handler : true when the request was a Files API route.
  * `?root=claude` points it at Claude's home ; the @ search stays on /work.
  */
-export function createFiles({ work = process.env.WORK_DIR || '/work', claude = process.env.CLAUDE_CONFIG_DIR || '/home/node/.claude', log = console.error } = {}) {
+export function createFiles({
+	work = process.env.WORK_DIR || '/work',
+	claude = process.env.CLAUDE_CONFIG_DIR || '/home/node/.claude',
+	log = console.error,
+} = {}) {
 	const ROOTS = { work, claude }
 	return (req, res, path) => {
 		const route = ROUTES[`${req.method} ${path}`]
@@ -700,9 +754,14 @@ export function createFiles({ work = process.env.WORK_DIR || '/work', claude = p
 			return true
 		}
 		const onWork = route === ROUTES['GET /api/files/search']
-		route(onWork ? work : ROOTS[root], req, res, url, onWork ? 'work' : root).catch(e => {
+		route(onWork ? work : ROOTS[root], req, res, url, onWork ? 'work' : root).catch((e) => {
 			if (res.headersSent) return res.destroy()
-			if (e instanceof HttpError) return json(res, e.status, { error: e.code, message: e.message, ...(e.mtime !== undefined && { mtime: e.mtime }) })
+			if (e instanceof HttpError)
+				return json(res, e.status, {
+					error: e.code,
+					message: e.message,
+					...(e.mtime !== undefined && { mtime: e.mtime }),
+				})
 			if (e.code === 'ENOENT') return json(res, 404, { error: 'not-found' })
 			log(`files: ${e.message}`)
 			json(res, 500, { error: 'failed' })

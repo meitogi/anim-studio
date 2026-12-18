@@ -8,14 +8,15 @@ import { childEnv, createChat } from '../server/chat.mjs'
 import { createServer } from '../server/server.mjs'
 
 const FAKE = 'sk-ant-oat01-TESTONLY-not-a-real-token-000000000000'
-const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
-const tick = () => new Promise(r => setTimeout(r, 10))
+const listen = (server) =>
+	new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
+const tick = () => new Promise((r) => setTimeout(r, 10))
 
 function request(port, { method = 'GET', path = '/', headers = {}, body }) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, res => {
+		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
 			let text = ''
-			res.on('data', d => (text += d))
+			res.on('data', (d) => (text += d))
 			res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }))
 		})
 		req.on('error', reject)
@@ -34,15 +35,24 @@ function fakeFetch(routes) {
 }
 
 test('origin : Host must be loopback, writes need Origin === http://Host', () => {
-	const req = headers => ({ headers })
+	const req = (headers) => ({ headers })
 	assert.equal(hostAllowed(req({ host: 'localhost:26300' })), true)
 	assert.equal(hostAllowed(req({ host: '127.0.0.1:27000' })), true)
 	assert.equal(hostAllowed(req({ host: 'evil.example:26300' })), false)
-	assert.equal(originAllowed(req({ host: 'localhost:26300', origin: 'http://localhost:26300' }), { unsafe: true }), true)
-	assert.equal(originAllowed(req({ host: 'localhost:26300', origin: 'http://localhost:26301' }), { unsafe: true }), false)
+	assert.equal(
+		originAllowed(req({ host: 'localhost:26300', origin: 'http://localhost:26300' }), { unsafe: true }),
+		true,
+	)
+	assert.equal(
+		originAllowed(req({ host: 'localhost:26300', origin: 'http://localhost:26301' }), { unsafe: true }),
+		false,
+	)
 	assert.equal(originAllowed(req({ host: 'localhost:26300', origin: 'null' }), { unsafe: true }), false)
 	assert.equal(originAllowed(req({ host: 'localhost:26300' }), { unsafe: true }), false)
-	assert.equal(originAllowed(req({ host: 'localhost:26300', 'sec-fetch-site': 'same-origin' }), { unsafe: false }), true)
+	assert.equal(
+		originAllowed(req({ host: 'localhost:26300', 'sec-fetch-site': 'same-origin' }), { unsafe: false }),
+		true,
+	)
 	assert.equal(originAllowed(req({ host: 'localhost:26300' }), { unsafe: false }), false)
 })
 
@@ -62,7 +72,15 @@ test('checkToken : refused, valid without expiry, unreachable — never echoes t
 	assert.ok(!JSON.stringify(refused).includes(FAKE))
 	const valid = await checkToken(
 		FAKE,
-		fakeFetch({ [V]: { body: { account_uuid: 'u', scopes: ['user:inference'] } }, [P]: { body: { account: { email: 'a@b.c' }, organization: { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_20x' } } } }),
+		fakeFetch({
+			[V]: { body: { account_uuid: 'u', scopes: ['user:inference'] } },
+			[P]: {
+				body: {
+					account: { email: 'a@b.c' },
+					organization: { organization_type: 'claude_max', rate_limit_tier: 'default_claude_max_20x' },
+				},
+			},
+		}),
 	)
 	assert.equal(valid.state, 'valid')
 	assert.equal(valid.expiresAt, null)
@@ -90,7 +108,13 @@ test('checkToken : a setup-token (inference scope only) is judged by a token cou
 })
 
 test('the token goes to the child env only, with the scrub, and nothing else leaks in', () => {
-	const env = { PATH: '/bin', HOME: '/home/node', HTTPS_PROXY: 'http://gateway:3128', AWS_SECRET_ACCESS_KEY: 'nope', CLAUDE_CODE_OAUTH_TOKEN: 'stale' }
+	const env = {
+		PATH: '/bin',
+		HOME: '/home/node',
+		HTTPS_PROXY: 'http://gateway:3128',
+		AWS_SECRET_ACCESS_KEY: 'nope',
+		CLAUDE_CODE_OAUTH_TOKEN: 'stale',
+	}
 	const out = childEnv(FAKE, '0.1.0', env)
 	assert.equal(out.CLAUDE_CODE_OAUTH_TOKEN, FAKE)
 	assert.equal(out.CLAUDE_CODE_SUBPROCESS_ENV_SCRUB, '1')
@@ -115,8 +139,24 @@ function fakeQuery(record) {
 			const first = await it.next()
 			record.prompt = first.value.message.content
 			yield { type: 'system', subtype: 'init', session_id: '11111111-2222-3333-4444-555555555555' }
-			yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Je ' } } }
-			const input = { questions: [{ question: 'Quel fond ?', header: 'Fond', multiSelect: false, options: [{ label: 'Noir', description: '' }, { label: 'Vert', description: '' }] }] }
+			yield {
+				type: 'stream_event',
+				parent_tool_use_id: null,
+				event: { type: 'content_block_delta', delta: { type: 'text_delta', text: 'Je ' } },
+			}
+			const input = {
+				questions: [
+					{
+						question: 'Quel fond ?',
+						header: 'Fond',
+						multiSelect: false,
+						options: [
+							{ label: 'Noir', description: '' },
+							{ label: 'Vert', description: '' },
+						],
+					},
+				],
+			}
 			const decision = await options.canUseTool('AskUserQuestion', input, { signal: new AbortController().signal })
 			record.decision = decision
 			if (interrupted) return yield { type: 'result', subtype: 'error_during_execution', is_error: true }
@@ -134,12 +174,18 @@ function fakeQuery(record) {
 
 function client() {
 	const got = []
-	return { got, send: text => got.push(JSON.parse(text)), of: type => got.filter(m => m.type === type) }
+	return { got, send: (text) => got.push(JSON.parse(text)), of: (type) => got.filter((m) => m.type === type) }
 }
 
 test('chat : no token, no Claude', async () => {
 	const record = {}
-	const chat = createChat({ query: fakeQuery(record), getSessionMessages: async () => [], getToken: () => null, version: 't', log: () => {} })
+	const chat = createChat({
+		query: fakeQuery(record),
+		getSessionMessages: async () => [],
+		getToken: () => null,
+		version: 't',
+		log: () => {},
+	})
 	const c = client()
 	chat.attach(c)
 	await chat.handle(c, { type: 'send', text: 'bonjour' })
@@ -149,7 +195,13 @@ test('chat : no token, no Claude', async () => {
 
 test('chat : streams, relays AskUserQuestion, and the answer reaches the tool input', async () => {
 	const record = {}
-	const chat = createChat({ query: fakeQuery(record), getSessionMessages: async () => [], getToken: () => FAKE, version: 't', log: () => {} })
+	const chat = createChat({
+		query: fakeQuery(record),
+		getSessionMessages: async () => [],
+		getToken: () => FAKE,
+		version: 't',
+		log: () => {},
+	})
 	const c = client()
 	chat.attach(c)
 	await chat.handle(c, { type: 'send', text: 'une animation' })
@@ -181,15 +233,28 @@ test('chat : resume restarts on the chosen session and replays its text', async 
 	const sid = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'
 	const stored = [
 		{ type: 'user', parent_tool_use_id: null, message: { content: 'avant' } },
-		{ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'réponse' }, { type: 'tool_use' }] } },
+		{
+			type: 'assistant',
+			parent_tool_use_id: null,
+			message: { content: [{ type: 'text', text: 'réponse' }, { type: 'tool_use' }] },
+		},
 	]
-	const chat = createChat({ query: fakeQuery(record), getSessionMessages: async () => stored, getToken: () => FAKE, version: 't', log: () => {} })
+	const chat = createChat({
+		query: fakeQuery(record),
+		getSessionMessages: async () => stored,
+		getToken: () => FAKE,
+		version: 't',
+		log: () => {},
+	})
 	const c = client()
 	chat.attach(c)
 	await chat.handle(c, { type: 'resume', sessionId: 'not-a-uuid' })
 	assert.equal(c.of('history').length, 0)
 	await chat.handle(c, { type: 'resume', sessionId: sid })
-	assert.deepEqual(c.of('history')[0].messages, [{ role: 'user', text: 'avant' }, { role: 'assistant', text: 'réponse' }])
+	assert.deepEqual(c.of('history')[0].messages, [
+		{ role: 'user', text: 'avant' },
+		{ role: 'assistant', text: 'réponse' },
+	])
 	await chat.handle(c, { type: 'send', text: 'suite' })
 	assert.equal(record.options.resume, sid)
 })
@@ -197,10 +262,20 @@ test('chat : resume restarts on the chosen session and replays its text', async 
 test('HTTP : foreign Origin refused, token kept out of responses, only web/ files served', async () => {
 	const tokens = createTokenStore({ fetchImpl: fakeFetch({}) })
 	let changed = 0
-	const server = createServer({ tokens, chat: { tokenChanged: () => changed++, attach() {}, detach() {}, handle: async () => {} }, sessions: async () => [] })
+	const server = createServer({
+		tokens,
+		chat: { tokenChanged: () => changed++, attach() {}, detach() {}, handle: async () => {} },
+		sessions: async () => [],
+	})
 	const port = await listen(server)
 	const host = `localhost:${port}`
-	const post = origin => request(port, { method: 'POST', path: '/api/token', headers: { host, origin, 'content-type': 'application/json' }, body: JSON.stringify({ token: FAKE }) })
+	const post = (origin) =>
+		request(port, {
+			method: 'POST',
+			path: '/api/token',
+			headers: { host, origin, 'content-type': 'application/json' },
+			body: JSON.stringify({ token: FAKE }),
+		})
 	assert.equal((await post('http://evil.example')).status, 403)
 	assert.equal(tokens.get(), null)
 	const ok = await post(`http://${host}`)
@@ -210,7 +285,10 @@ test('HTTP : foreign Origin refused, token kept out of responses, only web/ file
 	assert.ok(!ok.text.includes(FAKE))
 	const status = await request(port, { path: '/api/token', headers: { host, 'sec-fetch-site': 'same-origin' } })
 	assert.ok(!status.text.includes(FAKE))
-	assert.equal((await request(port, { path: '/api/token', headers: { host, 'sec-fetch-site': 'cross-site' } })).status, 403)
+	assert.equal(
+		(await request(port, { path: '/api/token', headers: { host, 'sec-fetch-site': 'cross-site' } })).status,
+		403,
+	)
 	const page = await request(port, { path: '/', headers: { host } })
 	assert.equal(page.status, 200)
 	assert.match(page.headers['content-security-policy'], /frame-ancestors 'none'/)
@@ -220,10 +298,14 @@ test('HTTP : foreign Origin refused, token kept out of responses, only web/ file
 
 test('WebSocket : refused from a foreign Origin', async () => {
 	const tokens = createTokenStore({ fetchImpl: fakeFetch({}) })
-	const server = createServer({ tokens, chat: { tokenChanged() {}, attach: c => c.send('{"type":"state"}'), detach() {}, handle: async () => {} }, sessions: async () => [] })
+	const server = createServer({
+		tokens,
+		chat: { tokenChanged() {}, attach: (c) => c.send('{"type":"state"}'), detach() {}, handle: async () => {} },
+		sessions: async () => [],
+	})
 	const port = await listen(server)
-	const open = origin =>
-		new Promise(resolve => {
+	const open = (origin) =>
+		new Promise((resolve) => {
 			const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { origin, headers: { host: `localhost:${port}` } })
 			ws.on('message', () => {
 				ws.close()

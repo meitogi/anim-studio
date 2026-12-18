@@ -61,13 +61,23 @@ export function validHost(host) {
 // ── private addresses ───────────────────────────────────────────────────
 
 const V4_BLOCKS = [
-	['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8],
-	['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24],
-	['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24],
-	['224.0.0.0', 4], ['240.0.0.0', 4],
+	['0.0.0.0', 8],
+	['10.0.0.0', 8],
+	['100.64.0.0', 10],
+	['127.0.0.0', 8],
+	['169.254.0.0', 16],
+	['172.16.0.0', 12],
+	['192.0.0.0', 24],
+	['192.0.2.0', 24],
+	['192.168.0.0', 16],
+	['198.18.0.0', 15],
+	['198.51.100.0', 24],
+	['203.0.113.0', 24],
+	['224.0.0.0', 4],
+	['240.0.0.0', 4],
 ]
 
-const v4ToInt = ip => ip.split('.').reduce((n, part) => n * 256 + Number(part), 0)
+const v4ToInt = (ip) => ip.split('.').reduce((n, part) => n * 256 + Number(part), 0)
 
 /** True for every address that is not a public unicast one — loopback, RFC 1918, link-local, CGNAT, ULA… */
 export function isPrivateAddress(ip) {
@@ -191,7 +201,7 @@ export function createState({ baseHosts, dataFile }) {
 
 // ── CONNECT proxy ───────────────────────────────────────────────────────
 
-const REFUSAL_BODY = host =>
+const REFUSAL_BODY = (host) =>
 	`anim-studio gateway: access to ${host} is blocked.\n` +
 	'Tell the user, who can allow it on the « Sites autorisés » page if they trust it.\n'
 
@@ -277,12 +287,15 @@ const STARTING_PAGE =
 // the gateway image holds no copy of web/.
 export const INSTALL_LINES = [
 	['Windows, dans PowerShell', 'irm https://raw.githubusercontent.com/meitogi/anim-studio/main/install.ps1 | iex'],
-	['macOS ou Linux, dans un terminal', 'curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash'],
+	[
+		'macOS ou Linux, dans un terminal',
+		'curl -fsSL https://raw.githubusercontent.com/meitogi/anim-studio/main/install.sh | bash',
+	],
 ]
 // app unreachable for longer than this : not a slow start any more.
 export const STUCK_AFTER = 30_000
 
-const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
+const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 /** The page shown when app has not answered for STUCK_AFTER : most often its folder
  *  (work, claude : binds that must exist) was moved, renamed or deleted. `dir` is the
@@ -290,12 +303,14 @@ const escapeHtml = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCode
 export function stuckPage(dir) {
 	const where = dir ? ` : <code>${escapeHtml(dir)}</code>` : ''
 	const lines = INSTALL_LINES.map(([label, line]) => `<p>${label} :</p><pre>${escapeHtml(line)}</pre>`).join('')
-	return '<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="15">' +
+	return (
+		'<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="15">' +
 		'<title>anim-studio</title><body style="font:16px system-ui;padding:2rem;max-width:48rem">' +
 		'<h1 style="font-size:1.3rem">Le studio ne démarre pas.</h1>' +
 		`<p>Le plus souvent, son dossier a été déplacé, renommé ou supprimé${where}.</p>` +
-		'<p>Remets-le à cette place, ou relance la ligne d\'installation : elle le retrouve et te demande son nouveau chemin.</p>' +
+		"<p>Remets-le à cette place, ou relance la ligne d'installation : elle le retrouve et te demande son nouveau chemin.</p>" +
 		`${lines}</body>`
+	)
 }
 
 export function createReverseProxy({ appHost, appPort, state, dir = null, now = Date.now }) {
@@ -311,7 +326,7 @@ export function createReverseProxy({ appHost, appPort, state, dir = null, now = 
 		}
 		const upstream = http.request(
 			{ host: appHost, port: appPort, method: req.method, path: req.url, headers: req.headers },
-			upRes => {
+			(upRes) => {
 				downSince = 0
 				res.writeHead(upRes.statusCode, upRes.headers)
 				upRes.pipe(res)
@@ -361,7 +376,7 @@ function readJson(req, limit = 4096) {
 	return new Promise((resolve, reject) => {
 		let body = ''
 		req.setEncoding('utf8')
-		req.on('data', chunk => {
+		req.on('data', (chunk) => {
 			body += chunk
 			if (body.length > limit) reject(new Error('too large'))
 		})
@@ -458,7 +473,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		dataFile: join(process.env.GATEWAY_DATA || '/data', 'allowlist.json'),
 	})
 	const { external, internal } = detectAddresses()
-	listen(createReverseProxy({ appHost, appPort: PORTS.page, state, dir: process.env.ANIM_STUDIO_DIR || null }), PORTS.page, external, 'page')
+	listen(
+		createReverseProxy({ appHost, appPort: PORTS.page, state, dir: process.env.ANIM_STUDIO_DIR || null }),
+		PORTS.page,
+		external,
+		'page',
+	)
 	listen(createReverseProxy({ appHost, appPort: PORTS.preview }), PORTS.preview, external, 'preview')
 	listen(createAdmin(state), PORTS.admin, external, 'network-page')
 	listen(createProxy(state), PORTS.proxy, internal, 'egress-proxy')

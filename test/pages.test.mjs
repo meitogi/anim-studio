@@ -6,7 +6,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, symlinkSync, existsSync, utimesSync } from 'node:fs'
+import {
+	mkdtempSync,
+	mkdirSync,
+	writeFileSync,
+	readFileSync,
+	readdirSync,
+	symlinkSync,
+	existsSync,
+	utimesSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -16,13 +25,13 @@ const { createServer } = await import('../server/server.mjs')
 const { startPreview } = await import('../server/gallery.mjs')
 const { MAX_PAGE_FILE } = await import('../server/pages.mjs')
 
-const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port)))
+const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)))
 
 function request(port, { method = 'GET', path, headers = {}, body }) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, res => {
+		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
 			let text = ''
-			res.on('data', d => (text += d))
+			res.on('data', (d) => (text += d))
 			res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }))
 		})
 		req.on('error', reject)
@@ -79,7 +88,10 @@ test('file API : writes, reads, lists and deletes inside the page folder, temp f
 	assert.deepEqual(readdirSync(page('notes', 'data')), ['notes.json'], 'no temp file left')
 
 	// A same-origin GET : browsers send no Origin, but mark it same-origin.
-	r = await request(port, { path: '/_pages/notes/files/data/notes.json', headers: { host, 'sec-fetch-site': 'same-origin' } })
+	r = await request(port, {
+		path: '/_pages/notes/files/data/notes.json',
+		headers: { host, 'sec-fetch-site': 'same-origin' },
+	})
 	assert.equal(r.status, 200)
 	assert.equal(r.text, body)
 	assert.equal(r.headers['content-type'], 'application/octet-stream')
@@ -88,7 +100,11 @@ test('file API : writes, reads, lists and deletes inside the page folder, temp f
 	r = await request(port, { path: '/_pages/notes/files/', headers: own })
 	const listing = JSON.parse(r.text)
 	assert.equal(listing.dir, '')
-	assert.deepEqual(listing.entries.map(e => `${e.kind}:${e.name}`), ['dir:data', 'file:index.html'], 'links are left out')
+	assert.deepEqual(
+		listing.entries.map((e) => `${e.kind}:${e.name}`),
+		['dir:data', 'file:index.html'],
+		'links are left out',
+	)
 
 	r = await request(port, { method: 'PUT', path: '/_pages/notes/files/data/notes.json', headers: own, body: '[]' })
 	assert.equal(readFileSync(page('notes', 'data', 'notes.json'), 'utf8'), '[]', 'replaced')
@@ -118,12 +134,24 @@ test('file API : refuses climbing, absolute paths, links, another page, cross-or
 		['a page folder that is a link', 'PUT', '/_pages/piege/files/x.txt', own, 404],
 		['a page that does not exist', 'PUT', '/_pages/nouvelle/files/x.txt', own, 404],
 		['the folder itself', 'DELETE', '/_pages/notes/files/', own, 400],
-		['cross-origin (the studio page)', 'PUT', '/_pages/notes/files/x.txt', { host, origin: `http://127.0.0.1:${port - 1}` }, 403],
+		[
+			'cross-origin (the studio page)',
+			'PUT',
+			'/_pages/notes/files/x.txt',
+			{ host, origin: `http://127.0.0.1:${port - 1}` },
+			403,
+		],
 		['cross-origin (a site)', 'PUT', '/_pages/notes/files/x.txt', { host, origin: 'https://example.com' }, 403],
 		['no Origin', 'PUT', '/_pages/notes/files/x.txt', { host }, 403],
 		['GET without Origin nor same-origin mark', 'GET', '/_pages/notes/files/index.html', { host }, 403],
 		['GET cross-site', 'GET', '/_pages/notes/files/index.html', { host, 'sec-fetch-site': 'cross-site' }, 403],
-		['rebinding host', 'PUT', '/_pages/notes/files/x.txt', { host: `evil.example:${port}`, origin: `http://evil.example:${port}` }, 403],
+		[
+			'rebinding host',
+			'PUT',
+			'/_pages/notes/files/x.txt',
+			{ host: `evil.example:${port}`, origin: `http://evil.example:${port}` },
+			403,
+		],
 		['too large', 'PUT', '/_pages/notes/files/x.txt', { ...own, 'content-length': String(MAX_PAGE_FILE + 1) }, 413],
 		['writing /work', 'PUT', '/_pages/notes/work/x.txt', own, 405],
 		['work : ../', 'GET', '/_pages/notes/work/../etc/passwd', own, 400],
@@ -131,7 +159,12 @@ test('file API : refuses climbing, absolute paths, links, another page, cross-or
 		['POST', 'POST', '/_pages/notes/files/x.txt', own, 405],
 	]
 	for (const [label, method, path, headers, status] of cases) {
-		const r = await request(port, { method, path, headers, body: method === 'PUT' || method === 'POST' ? 'x' : undefined }).catch(e => ({ status: e.code, text: label }))
+		const r = await request(port, {
+			method,
+			path,
+			headers,
+			body: method === 'PUT' || method === 'POST' ? 'x' : undefined,
+		}).catch((e) => ({ status: e.code, text: label }))
 		assert.equal(r.status, status, `${label} : ${r.text}`)
 		assert.doesNotMatch(r.text, /guide|outside/, `${label} : nothing read`)
 	}
@@ -146,7 +179,7 @@ test('file API : reads all of /work, read-only (a file, a folder listing)', asyn
 	assert.equal(r.status, 200)
 	assert.equal(r.text, 'guide')
 	r = await request(port, { path: '/_pages/notes/work/', headers: own })
-	const names = JSON.parse(r.text).entries.map(e => e.name)
+	const names = JSON.parse(r.text).entries.map((e) => e.name)
 	assert.ok(names.includes('CLAUDE.md') && names.includes('pages'), names.join())
 	assert.ok(!names.includes('dehors'), 'links left out')
 })
@@ -159,15 +192,23 @@ test('GET /api/pages : name, title from <title>, date ; newest first ; Origin-ch
 		const r = await request(p, { path: '/api/pages', headers: studio })
 		assert.equal(r.status, 200)
 		const list = JSON.parse(r.text)
-		assert.deepEqual(list.map(x => [x.name, x.title]), [['notes', 'Mes & notes'], ['autre', 'autre']])
+		assert.deepEqual(
+			list.map((x) => [x.name, x.title]),
+			[
+				['notes', 'Mes & notes'],
+				['autre', 'autre'],
+			],
+		)
 		assert.ok(list[0].mtime > list[1].mtime)
-		assert.equal((await request(p, { path: '/api/pages', headers: { ...studio, origin: 'http://127.0.0.1:26301' } })).status, 403)
+		assert.equal(
+			(await request(p, { path: '/api/pages', headers: { ...studio, origin: 'http://127.0.0.1:26301' } })).status,
+			403,
+		)
 		assert.equal((await request(p, { method: 'POST', path: '/api/pages', headers: studio })).status, 405)
 	} finally {
 		server.close()
 	}
 })
-
 
 test('pages-runtime.js against the real preview server : own folder read/write/list/delete, /work read, the two studio messages, the studio calls', async () => {
 	// What the browser gives a page at /pages/notes/ : its location, fetch with
@@ -190,12 +231,15 @@ test('pages-runtime.js against the real preview server : own folder read/write/l
 		assert.deepEqual(await rt.readFile('sous dossier/état.json', 'json'), { a: [1, 2] })
 		await rt.writeFile('brut.txt', 'texte')
 		assert.equal(await rt.readFile('brut.txt'), 'texte')
-		assert.deepEqual((await rt.listFiles('sous dossier')).entries.map(e => e.name), ['état.json'])
+		assert.deepEqual(
+			(await rt.listFiles('sous dossier')).entries.map((e) => e.name),
+			['état.json'],
+		)
 		await rt.deleteFile('sous dossier')
 		await rt.deleteFile('brut.txt')
 		assert.equal(existsSync(page('notes', 'sous dossier')), false)
 		assert.equal(await rt.readWork('CLAUDE.md'), 'guide')
-		assert.ok((await rt.listWork()).entries.some(e => e.name === 'pages'))
+		assert.ok((await rt.listWork()).entries.some((e) => e.name === 'pages'))
 		// fetch resolves the ../ itself : the URL leaves /files/ and matches no route.
 		await assert.rejects(rt.writeFile('../autre/x.txt', 'x'), /40\d/)
 		assert.equal(existsSync(page('autre', 'x.txt')), false)
@@ -214,21 +258,43 @@ test('pages-runtime.js against the real preview server : own folder read/write/l
 		globalThis.addEventListener = (type, fn) => listening.push([type, fn])
 		const list = rt.listAnimations()
 		const save = rt.writeWork('notes/a.json', { a: 1 }, { overwrite: true })
-		assert.deepEqual(listening.map(l => l[0]), ['message'], 'one listener, added on the first call')
+		assert.deepEqual(
+			listening.map((l) => l[0]),
+			['message'],
+			'one listener, added on the first call',
+		)
 		const onMessage = listening[0][1]
 		assert.deepEqual(posted, [
 			[{ type: 'pages:call', id: 1, fn: 'listAnimations', args: [] }, studio],
-			[{ type: 'pages:call', id: 2, fn: 'writeWork', args: ['notes/a.json', '{\n\t"a": 1\n}', { overwrite: true }] }, studio],
+			[
+				{ type: 'pages:call', id: 2, fn: 'writeWork', args: ['notes/a.json', '{\n\t"a": 1\n}', { overwrite: true }] },
+				studio,
+			],
 		])
 		// Only the studio, on its origin, settles a call.
 		onMessage({ source: {}, origin: studio, data: { type: 'pages:result', id: 1, ok: true, value: ['faux'] } })
-		onMessage({ source: globalThis.parent, origin: base, data: { type: 'pages:result', id: 1, ok: true, value: ['faux'] } })
-		onMessage({ source: globalThis.parent, origin: studio, data: { type: 'pages:result', id: 2, ok: false, error: 'La personne a annulé.' } })
-		onMessage({ source: globalThis.parent, origin: studio, data: { type: 'pages:result', id: 1, ok: true, value: [{ name: 'intro' }] } })
+		onMessage({
+			source: globalThis.parent,
+			origin: base,
+			data: { type: 'pages:result', id: 1, ok: true, value: ['faux'] },
+		})
+		onMessage({
+			source: globalThis.parent,
+			origin: studio,
+			data: { type: 'pages:result', id: 2, ok: false, error: 'La personne a annulé.' },
+		})
+		onMessage({
+			source: globalThis.parent,
+			origin: studio,
+			data: { type: 'pages:result', id: 1, ok: true, value: [{ name: 'intro' }] },
+		})
 		assert.deepEqual(await list, [{ name: 'intro' }])
 		await assert.rejects(save, /La personne a annulé/)
 		rt.startSession('Crée la séquence 2')
-		assert.deepEqual(posted.at(-1), [{ type: 'pages:call', id: 3, fn: 'startSession', args: ['Crée la séquence 2', {}] }, studio])
+		assert.deepEqual(posted.at(-1), [
+			{ type: 'pages:call', id: 3, fn: 'startSession', args: ['Crée la séquence 2', {}] },
+			studio,
+		])
 		// Opened alone (not in the studio), a call fails at once instead of waiting forever.
 		globalThis.parent = globalThis
 		await assert.rejects(rt.listPages(), /pas ouverte dans anim-studio/)

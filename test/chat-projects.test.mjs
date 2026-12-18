@@ -16,7 +16,7 @@ import { createProjects } from '../server/projects.mjs'
 
 const SID = '33333333-3333-4333-8333-333333333333'
 const OTHER = '44444444-4444-4444-8444-444444444444'
-const settle = () => new Promise(r => setTimeout(r, 20))
+const settle = () => new Promise((r) => setTimeout(r, 20))
 let root, work, projects, chat
 
 function scriptedQuery(runs, script) {
@@ -42,10 +42,10 @@ function scriptedQuery(runs, script) {
 
 function client() {
 	const got = []
-	return { got, send: text => got.push(JSON.parse(text)), of: type => got.filter(m => m.type === type) }
+	return { got, send: (text) => got.push(JSON.parse(text)), of: (type) => got.filter((m) => m.type === type) }
 }
 
-const file = nom => JSON.parse(readFileSync(join(work, 'projects', nom, 'project.json'), 'utf8'))
+const file = (nom) => JSON.parse(readFileSync(join(work, 'projects', nom, 'project.json'), 'utf8'))
 
 before(async () => {
 	root = mkdtempSync(join(tmpdir(), 'chat-projects-'))
@@ -59,7 +59,15 @@ after(() => rmSync(root, { recursive: true, force: true }))
 
 function chatIn(script) {
 	const runs = []
-	chat = createChat({ query: scriptedQuery(runs, script), getSessionMessages: async () => [], getToken: () => 'fake-token', version: 't', cwd: work, projects, log: () => {} })
+	chat = createChat({
+		query: scriptedQuery(runs, script),
+		getSessionMessages: async () => [],
+		getToken: () => 'fake-token',
+		version: 't',
+		cwd: work,
+		projects,
+		log: () => {},
+	})
 	const c = client()
 	chat.attach(c)
 	return { c, runs }
@@ -72,7 +80,12 @@ const reply = (sid, text) => [
 ]
 
 test('chat : a session started in a project loads its CLAUDE.md, is recorded at init, tags what it made', async () => {
-	const { c, runs } = chatIn(() => reply(SID, 'Fait.\nAnimation prête : [Titre](/animations/nitrites-titre/)\nPlan prêt : [Plan](/videos/nitrites/PLAN.md)'))
+	const { c, runs } = chatIn(() =>
+		reply(
+			SID,
+			'Fait.\nAnimation prête : [Titre](/animations/nitrites-titre/)\nPlan prêt : [Plan](/videos/nitrites/PLAN.md)',
+		),
+	)
 	await chat.handle(c, { type: 'new', project: 'nitrites' })
 	assert.equal(c.of('state').at(-1).project, 'nitrites')
 	await chat.handle(c, { type: 'send', text: 'crée le titre' })
@@ -92,7 +105,7 @@ test('chat : a session started in a project loads its CLAUDE.md, is recorded at 
 	assert.equal(c.of('state').at(-1).project, 'nitrites')
 })
 
-test('chat : resume finds the session\'s project and starts the same way ; a session in no project gets neither', async () => {
+test("chat : resume finds the session's project and starts the same way ; a session in no project gets neither", async () => {
 	const { c, runs } = chatIn(() => reply(SID, 'ok'))
 	await chat.handle(c, { type: 'resume', sessionId: SID })
 	assert.equal(runs[0].options.resume, SID)
@@ -112,7 +125,7 @@ test('chat : resume finds the session\'s project and starts the same way ; a ses
 	assert.equal(c.of('state').at(-1).project, null, 'a bad name starts outside any project')
 })
 
-test('chat : moving the open session to another project restarts claude with that project\'s CLAUDE.md', async () => {
+test("chat : moving the open session to another project restarts claude with that project's CLAUDE.md", async () => {
 	const { c, runs } = chatIn(() => reply(SID, 'ok'))
 	await chat.handle(c, { type: 'resume', sessionId: SID })
 	assert.equal(runs.length, 1)

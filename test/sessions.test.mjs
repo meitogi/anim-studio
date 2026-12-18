@@ -9,7 +9,16 @@
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, symlinkSync, readdirSync } from 'node:fs'
+import {
+	mkdtempSync,
+	mkdirSync,
+	writeFileSync,
+	readFileSync,
+	existsSync,
+	rmSync,
+	symlinkSync,
+	readdirSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer } from '../server/server.mjs'
@@ -17,17 +26,18 @@ import { createProjects } from '../server/projects.mjs'
 import { createChat } from '../server/chat.mjs'
 import { createSessions, MAX_IDS } from '../server/sessions.mjs'
 
-const S = n => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`
-const settle = () => new Promise(r => setTimeout(r, 20))
+const S = (n) =>
+	`${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`
+const settle = () => new Promise((r) => setTimeout(r, 20))
 let root, work, claude, outside, port, server, projects, chat, token, got, release
 
 function request(method, path, body, headers = { origin: `http://localhost:${port}` }) {
 	return new Promise((resolve, reject) => {
 		const h = { host: `localhost:${port}`, ...headers }
 		if (body !== undefined) h['content-type'] = 'application/json'
-		const req = http.request({ host: '127.0.0.1', port, method, path, agent: false, headers: h }, res => {
+		const req = http.request({ host: '127.0.0.1', port, method, path, agent: false, headers: h }, (res) => {
 			let text = ''
-			res.on('data', d => (text += d))
+			res.on('data', (d) => (text += d))
 			res.on('end', () => resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null }))
 		})
 		req.on('error', reject)
@@ -36,22 +46,29 @@ function request(method, path, body, headers = { origin: `http://localhost:${por
 }
 
 /** Every file Claude Code keeps for session `id`, as the bundled CLI lays them out. */
-const ENTRIES = id => [`projects/-work/${id}.jsonl`, `projects/-work/${id}/subagents/agent-a1.jsonl`, `projects/-work/${id}/tool-results/r1.txt`, `file-history/${id}/f@v1`, `session-env/${id}/hook-1.sh`, `debug/${id}.txt`]
+const ENTRIES = (id) => [
+	`projects/-work/${id}.jsonl`,
+	`projects/-work/${id}/subagents/agent-a1.jsonl`,
+	`projects/-work/${id}/tool-results/r1.txt`,
+	`file-history/${id}/f@v1`,
+	`session-env/${id}/hook-1.sh`,
+	`debug/${id}.txt`,
+]
 function makeSession(id) {
 	for (const rel of ENTRIES(id)) {
 		mkdirSync(join(claude, rel, '..'), { recursive: true })
 		writeFileSync(join(claude, rel), `{"sessionId":"${id}"}\n`)
 	}
 }
-const left = id => ENTRIES(id).filter(rel => existsSync(join(claude, rel)))
-const sessionsOf = nom => JSON.parse(readFileSync(join(work, 'projects', nom, 'project.json'), 'utf8')).sessions
+const left = (id) => ENTRIES(id).filter((rel) => existsSync(join(claude, rel)))
+const sessionsOf = (nom) => JSON.parse(readFileSync(join(work, 'projects', nom, 'project.json'), 'utf8')).sessions
 
 /** A Query double : init, then the turn stays open until `release()`. */
 function query({ prompt }) {
 	async function* play() {
 		for await (const msg of prompt) {
 			yield { type: 'system', subtype: 'init', session_id: S(9) }
-			await new Promise(r => (release = r))
+			await new Promise((r) => (release = r))
 			yield { type: 'result', subtype: 'success', is_error: false }
 		}
 	}
@@ -70,10 +87,23 @@ before(async () => {
 	mkdirSync(work)
 	mkdirSync(outside)
 	let deletion
-	projects = createProjects({ work, onSessionMoved: (id, nom) => chat.sessionMoved(id, nom), deleteSessions: ids => deletion.remove(ids), log: () => {} })
-	chat = createChat({ query, getSessionMessages: async () => [], getToken: () => token, version: 't', cwd: work, projects, log: () => {} })
+	projects = createProjects({
+		work,
+		onSessionMoved: (id, nom) => chat.sessionMoved(id, nom),
+		deleteSessions: (ids) => deletion.remove(ids),
+		log: () => {},
+	})
+	chat = createChat({
+		query,
+		getSessionMessages: async () => [],
+		getToken: () => token,
+		version: 't',
+		cwd: work,
+		projects,
+		log: () => {},
+	})
 	got = []
-	chat.attach({ send: text => got.push(JSON.parse(text)) })
+	chat.attach({ send: (text) => got.push(JSON.parse(text)) })
 	deletion = createSessions({ claudeDir: claude, chat, projects, log: () => {} })
 	server = createServer({
 		tokens: { get: () => null, status: () => ({ state: 'absent' }), set: async () => ({ state: 'checking' }) },
@@ -84,7 +114,7 @@ before(async () => {
 		projects,
 		terminal: { upgrade: () => false, serve: () => false },
 	})
-	await new Promise(r => server.listen(0, '127.0.0.1', r))
+	await new Promise((r) => server.listen(0, '127.0.0.1', r))
 	port = server.address().port
 })
 after(() => {
@@ -152,7 +182,7 @@ test('ids : not a uuid, a path, an empty or too long list, not JSON — 400, not
 	assert.deepEqual(left(S(1)), ENTRIES(S(1)))
 })
 
-test('links : a transcript or a session folder that is a link, or a link in place of a folder of Claude\'s home — refused, nothing followed', async () => {
+test("links : a transcript or a session folder that is a link, or a link in place of a folder of Claude's home — refused, nothing followed", async () => {
 	// The transcript is a link to a file outside.
 	mkdirSync(join(claude, 'projects', '-work'), { recursive: true })
 	writeFileSync(join(outside, 'precious.jsonl'), 'precious\n')
@@ -190,7 +220,7 @@ test('the session running a turn : 409 with the reason, kept ; in a batch the ot
 	token = 'fake-token'
 	await chat.handle(null, { type: 'send', text: 'bonjour' })
 	await settle()
-	assert.equal(got.filter(m => m.type === 'state').at(-1).sessionId, S(9))
+	assert.equal(got.filter((m) => m.type === 'state').at(-1).sessionId, S(9))
 	let res = await request('DELETE', `/api/sessions/${S(9)}`)
 	assert.equal(res.status, 409)
 	assert.match(res.body.message, /^Claude répond dans cette session/)
@@ -206,8 +236,11 @@ test('the session running a turn : 409 with the reason, kept ; in a batch the ot
 	res = await request('DELETE', `/api/sessions/${S(9)}`)
 	assert.equal(res.status, 200)
 	assert.deepEqual(left(S(9)), [])
-	assert.ok(got.some(m => m.type === 'reset'), 'the chat is emptied')
-	const state = got.filter(m => m.type === 'state').at(-1)
+	assert.ok(
+		got.some((m) => m.type === 'reset'),
+		'the chat is emptied',
+	)
+	const state = got.filter((m) => m.type === 'state').at(-1)
 	assert.equal(state.sessionId, null)
 	assert.equal(state.busy, false)
 })
@@ -218,7 +251,7 @@ test('the open idle session (resumed, no token) : deleted, the chat starts a new
 	got.length = 0
 	const res = await request('POST', '/api/sessions/delete', { ids: [S(1)] })
 	assert.deepEqual(res.body, { deleted: [S(1)], refused: [] })
-	assert.equal(got.filter(m => m.type === 'state').at(-1).sessionId, null)
+	assert.equal(got.filter((m) => m.type === 'state').at(-1).sessionId, null)
 	// Another session deleted : the chat is not touched.
 	makeSession(S(2))
 	await chat.handle(null, { type: 'resume', sessionId: S(2) })

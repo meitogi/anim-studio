@@ -7,11 +7,22 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import WebSocket, { WebSocketServer } from 'ws'
 import {
-	parseAllowlist, hostMatches, isPrivateAddress, splitTarget, originAllowed, validHost,
-	createState, createProxy, createAdmin, createReverseProxy, INSTALL_LINES, STUCK_AFTER,
+	parseAllowlist,
+	hostMatches,
+	isPrivateAddress,
+	splitTarget,
+	originAllowed,
+	validHost,
+	createState,
+	createProxy,
+	createAdmin,
+	createReverseProxy,
+	INSTALL_LINES,
+	STUCK_AFTER,
 } from '../gateway/gateway.mjs'
 
-const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
+const listen = (server) =>
+	new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
 const freshState = (baseHosts = ['api.anthropic.com']) =>
 	createState({ baseHosts, dataFile: join(mkdtempSync(join(tmpdir(), 'gw-')), 'allowlist.json') })
 
@@ -20,9 +31,9 @@ const rawConnect = net.connect
 /** Plain http.request : fetch may not let a test choose the Host header. */
 function request(port, { method = 'GET', path = '/', headers = {}, body }) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, res => {
+		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
 			let text = ''
-			res.on('data', d => (text += d))
+			res.on('data', (d) => (text += d))
 			res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }))
 		})
 		req.on('error', reject)
@@ -35,7 +46,7 @@ function connect(port, target) {
 	return new Promise((resolve, reject) => {
 		const s = rawConnect(port, '127.0.0.1', () => s.write(`CONNECT ${target} HTTP/1.1\r\nHost: ${target}\r\n\r\n`))
 		let data = ''
-		s.on('data', d => {
+		s.on('data', (d) => {
 			data += d
 			if (data.includes('\r\n')) {
 				resolve(data.split('\r\n')[0])
@@ -68,7 +79,21 @@ test('host matching : exact, wildcard, no suffix tricks', () => {
 })
 
 test('private addresses', () => {
-	for (const ip of ['10.1.2.3', '127.0.0.1', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fe80::1', 'fd00::1', '::ffff:10.0.0.1', '224.0.0.1']) {
+	for (const ip of [
+		'10.1.2.3',
+		'127.0.0.1',
+		'172.16.0.1',
+		'172.31.255.255',
+		'192.168.1.1',
+		'169.254.169.254',
+		'100.64.0.1',
+		'0.0.0.0',
+		'::1',
+		'fe80::1',
+		'fd00::1',
+		'::ffff:10.0.0.1',
+		'224.0.0.1',
+	]) {
 		assert.equal(isPrivateAddress(ip), true, ip)
 	}
 	for (const ip of ['1.1.1.1', '160.79.104.10', '172.32.0.1', '2606:4700::1111', '::ffff:8.8.8.8']) {
@@ -84,13 +109,28 @@ test('CONNECT targets', () => {
 })
 
 test('Origin rule : loopback Host, Origin equal to Host for writes', () => {
-	const req = headers => ({ headers })
-	assert.equal(originAllowed(req({ host: 'localhost:26302', origin: 'http://localhost:26302' }), { unsafe: true }), true)
-	assert.equal(originAllowed(req({ host: 'localhost:26302', origin: 'http://localhost:26300' }), { unsafe: true }), false)
+	const req = (headers) => ({ headers })
+	assert.equal(
+		originAllowed(req({ host: 'localhost:26302', origin: 'http://localhost:26302' }), { unsafe: true }),
+		true,
+	)
+	assert.equal(
+		originAllowed(req({ host: 'localhost:26302', origin: 'http://localhost:26300' }), { unsafe: true }),
+		false,
+	)
 	assert.equal(originAllowed(req({ host: 'localhost:26302' }), { unsafe: true }), false)
-	assert.equal(originAllowed(req({ host: 'evil.example:26302', origin: 'http://evil.example:26302' }), { unsafe: true }), false)
-	assert.equal(originAllowed(req({ host: 'localhost:26302', 'sec-fetch-site': 'same-origin' }), { unsafe: false }), true)
-	assert.equal(originAllowed(req({ host: 'localhost:26302', 'sec-fetch-site': 'cross-site' }), { unsafe: false }), false)
+	assert.equal(
+		originAllowed(req({ host: 'evil.example:26302', origin: 'http://evil.example:26302' }), { unsafe: true }),
+		false,
+	)
+	assert.equal(
+		originAllowed(req({ host: 'localhost:26302', 'sec-fetch-site': 'same-origin' }), { unsafe: false }),
+		true,
+	)
+	assert.equal(
+		originAllowed(req({ host: 'localhost:26302', 'sec-fetch-site': 'cross-site' }), { unsafe: false }),
+		false,
+	)
 })
 
 test('state : session and permanent additions, base removal, persistence', () => {
@@ -136,7 +176,7 @@ test('CONNECT proxy refuses : unknown host, other port, private IP, name resolvi
 })
 
 test('CONNECT proxy tunnels an allowed host to the address it checked', async () => {
-	const echo = net.createServer(s => s.pipe(s))
+	const echo = net.createServer((s) => s.pipe(s))
 	const echoPort = await listen(echo)
 	const state = freshState(['echo.test'])
 	// The double answers with a public address ; the test then reroutes the
@@ -162,7 +202,12 @@ test('admin API : own Origin only, never framed, Host must be loopback', async (
 	state.refuse('example.com', 'not-allowed')
 	const port = await listen(createAdmin(state))
 	const post = (origin, body, host = `localhost:${port}`) =>
-		request(port, { method: 'POST', path: '/api/allow', headers: { host, origin, 'content-type': 'application/json' }, body: JSON.stringify(body) })
+		request(port, {
+			method: 'POST',
+			path: '/api/allow',
+			headers: { host, origin, 'content-type': 'application/json' },
+			body: JSON.stringify(body),
+		})
 	assert.equal((await post('http://localhost:26300', { host: 'example.com' })).status, 403)
 	assert.equal((await post('http://evil.example', { host: 'example.com' })).status, 403)
 	assert.equal((await post(`http://evil.example:${port}`, { host: 'example.com' }, `evil.example:${port}`)).status, 403)
@@ -191,7 +236,7 @@ test('reverse proxy : HTTP and WebSocket reach the app untouched, status counts 
 	assert.deepEqual(status, { refusals: 1 })
 	const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { origin: 'http://localhost:26300' })
 	const first = await new Promise((resolve, reject) => {
-		ws.on('message', d => resolve(String(d)))
+		ws.on('message', (d) => resolve(String(d)))
 		ws.on('error', reject)
 	})
 	assert.equal(first, 'hello http://localhost:26300')
@@ -201,7 +246,11 @@ test('reverse proxy : HTTP and WebSocket reach the app untouched, status counts 
 
 test('reverse proxy : app down → « démarre » ; down for more than 30 s → the likely cause (folder moved), its folder and both install lines ; up again → the app', async () => {
 	const { COMMANDS, UNIX_COMMANDS } = await import('../web/version.js')
-	assert.deepEqual(INSTALL_LINES.map(l => l[1]), [COMMANDS[0].command, UNIX_COMMANDS[0].command], 'the panel\'s install lines')
+	assert.deepEqual(
+		INSTALL_LINES.map((l) => l[1]),
+		[COMMANDS[0].command, UNIX_COMMANDS[0].command],
+		"the panel's install lines",
+	)
 	assert.equal(STUCK_AFTER, 30_000)
 	let clock = 1_000_000
 	const dir = '/Users/kev/Mes <animations>/anim-studio'
@@ -221,8 +270,17 @@ test('reverse proxy : app down → « démarre » ; down for more than 30 s → 
 	const stuck = await request(port, {})
 	assert.equal(stuck.status, 502)
 	assert.ok(stuck.text.includes('<h1 style="font-size:1.3rem">Le studio ne démarre pas.</h1>'))
-	assert.ok(stuck.text.includes('Le plus souvent, son dossier a été déplacé, renommé ou supprimé : <code>/Users/kev/Mes &#60;animations&#62;/anim-studio</code>.'), 'the folder, escaped')
-	assert.ok(stuck.text.includes('Remets-le à cette place, ou relance la ligne d\'installation : elle le retrouve et te demande son nouveau chemin.'))
+	assert.ok(
+		stuck.text.includes(
+			'Le plus souvent, son dossier a été déplacé, renommé ou supprimé : <code>/Users/kev/Mes &#60;animations&#62;/anim-studio</code>.',
+		),
+		'the folder, escaped',
+	)
+	assert.ok(
+		stuck.text.includes(
+			"Remets-le à cette place, ou relance la ligne d'installation : elle le retrouve et te demande son nouveau chemin.",
+		),
+	)
 	assert.ok(stuck.text.includes(`<pre>${COMMANDS[0].command}</pre>`))
 	assert.ok(stuck.text.includes(`<pre>${UNIX_COMMANDS[0].command.replace(/&/g, '&#38;')}</pre>`))
 	assert.match(stuck.text, /http-equiv="refresh" content="15"/, 'still refreshes itself, slowly enough to copy a line')
@@ -240,9 +298,9 @@ test('reverse proxy : app down → « démarre » ; down for more than 30 s → 
 	clock += STUCK_AFTER + 1
 	assert.match((await request(flaky, {})).text, /ne démarre pas/)
 	const again = http.createServer((req, res) => res.end('app'))
-	await new Promise(r => again.listen(appPort, '127.0.0.1', r))
+	await new Promise((r) => again.listen(appPort, '127.0.0.1', r))
 	assert.equal((await request(flaky, {})).text, 'app')
 	again.close()
-	await new Promise(r => setTimeout(r, 20))
+	await new Promise((r) => setTimeout(r, 20))
 	assert.match((await request(flaky, {})).text, /démarre…/, 'a new failure starts the 30 s again')
 })

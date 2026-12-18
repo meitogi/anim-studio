@@ -38,7 +38,11 @@ test('bootstrap : a changed skill stays, an added skill stays, an untouched skil
 		write(template, '.claude/skills/planifier-video/SKILL.md', 'plan v2')
 		await boot()
 		assert.equal(read(work, '.claude/skills/motion-design/SKILL.md'), 'motion v1 + my recipe', 'changed : kept')
-		assert.equal(read(work, '.claude/skills/mon-style/SKILL.md'), '---\nname: mon-style\n---\nmine', 'added : untouched')
+		assert.equal(
+			read(work, '.claude/skills/mon-style/SKILL.md'),
+			'---\nname: mon-style\n---\nmine',
+			'added : untouched',
+		)
 		assert.equal(read(work, '.claude/skills/planifier-video/SKILL.md'), 'plan v2', 'nobody changed it : updated')
 
 		// A skill deleted on purpose is not brought back.

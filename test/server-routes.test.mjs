@@ -6,13 +6,14 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import { createServer } from '../server/server.mjs'
 
-const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
+const listen = (server) =>
+	new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
 
 function get(port, path, { method = 'GET', host = 'localhost:26300' } = {}) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, method, path, headers: { host } }, res => {
+		const req = http.request({ host: '127.0.0.1', port, method, path, headers: { host } }, (res) => {
 			let text = ''
-			res.on('data', d => (text += d))
+			res.on('data', (d) => (text += d))
 			res.on('end', () => resolve({ status: res.statusCode, headers: res.headers, text }))
 		})
 		req.on('error', reject)
@@ -50,10 +51,26 @@ test('routes : each place answers index.html with the same headers as /', async 
 			const page = await get(port, path)
 			assert.equal(page.status, 200, path)
 			assert.equal(page.text, root.text, `${path} : the page`)
-			for (const h of ['content-type', 'content-security-policy', 'x-content-type-options', 'referrer-policy', 'cache-control']) assert.equal(page.headers[h], root.headers[h], `${path} : ${h}`)
+			for (const h of [
+				'content-type',
+				'content-security-policy',
+				'x-content-type-options',
+				'referrer-policy',
+				'cache-control',
+			])
+				assert.equal(page.headers[h], root.headers[h], `${path} : ${h}`)
 		}
 		// Everything else as before.
-		for (const path of ['/galeries', '/animation/a/b', '/page', '/session', '/videos/a/b', '/terminal/x', '/nimporte-quoi', '/../package.json']) {
+		for (const path of [
+			'/galeries',
+			'/animation/a/b',
+			'/page',
+			'/session',
+			'/videos/a/b',
+			'/terminal/x',
+			'/nimporte-quoi',
+			'/../package.json',
+		]) {
 			assert.equal((await get(port, path)).status, 404, path)
 		}
 		assert.equal((await get(port, '/galerie', { method: 'POST' })).status, 404, 'GET only')

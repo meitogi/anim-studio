@@ -19,7 +19,12 @@ import { join, posix, resolve } from 'node:path'
  * Dockerfile denies is in here (a test checks it). Claude's home is covered
  * whole — wider than Claude's own denies, which leave its memory/ open.
  */
-export const PROTECTED = ['/work/.claude/settings*.json', '/work/.claude/agents/**', '/work/.mcp.json', '/home/node/.claude/**']
+export const PROTECTED = [
+	'/work/.claude/settings*.json',
+	'/work/.claude/agents/**',
+	'/work/.mcp.json',
+	'/home/node/.claude/**',
+]
 
 export const PAGE_HEADER = 'x-anim-page'
 
@@ -28,12 +33,22 @@ export const PAGE_HEADER = 'x-anim-page'
  * it (a /work bind-mounted from Windows) : lower case, no trailing dots or
  * spaces, no `:stream` suffix.
  */
-const fold = segment => segment.toLowerCase().split(':')[0].replace(/[. ]+$/, '')
+const fold = (segment) =>
+	segment
+		.toLowerCase()
+		.split(':')[0]
+		.replace(/[. ]+$/, '')
 
-const segments = path => path.split('/').filter(Boolean).map(fold)
+const segments = (path) => path.split('/').filter(Boolean).map(fold)
 
-const globSegment = pattern => new RegExp(`^${pattern.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('[^/]*')}$`)
-const RULES = PROTECTED.map(p => segments(p).map(s => (s === '**' ? s : globSegment(s))))
+const globSegment = (pattern) =>
+	new RegExp(
+		`^${pattern
+			.split('*')
+			.map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+			.join('[^/]*')}$`,
+	)
+const RULES = PROTECTED.map((p) => segments(p).map((s) => (s === '**' ? s : globSegment(s))))
 
 /**
  * True when the absolute `path` is protected, or holds a protected path
@@ -72,11 +87,11 @@ async function realTarget(work, rel) {
 		}
 	}
 	const real = join(existing, ...rest)
-	const asWork = p => (p === base ? '/work' : p.startsWith(`${base}/`) ? `/work/${p.slice(base.length + 1)}` : p)
+	const asWork = (p) => (p === base ? '/work' : p.startsWith(`${base}/`) ? `/work/${p.slice(base.length + 1)}` : p)
 	return [asWork(lexical), asWork(real)]
 }
 
-const decode = s => {
+const decode = (s) => {
 	try {
 		return decodeURIComponent(s)
 	} catch {
@@ -116,12 +131,14 @@ export async function pageRefusal(req, path, work) {
 	// Claude's home (Fichiers' « Claude ») : read, never written by a page.
 	if (q.get('root') === 'claude') return 'Une page lit le dossier de Claude, elle ne le modifie pas.'
 	// Sessions live in Claude's home too : deleting them (alone or with a project) is the person's call.
-	if (path.startsWith('/api/sessions/') || (path.startsWith('/api/projects/') && q.has('sessions'))) return 'Une page ne supprime pas de sessions.'
+	if (path.startsWith('/api/sessions/') || (path.startsWith('/api/projects/') && q.has('sessions')))
+		return 'Une page ne supprime pas de sessions.'
 	const rel = writeTarget(req, path)
 	if (rel === null) return 'Une page ne peut pas faire ça.'
 	if (rel.includes('\0')) return 'Chemin invalide.'
 	for (const p of await realTarget(work, rel.replace(/^\/+/, ''))) {
-		if (isProtected(p)) return `Une page ne peut pas modifier ${p} : ce fichier règle ce que Claude a le droit de faire.`
+		if (isProtected(p))
+			return `Une page ne peut pas modifier ${p} : ce fichier règle ce que Claude a le droit de faire.`
 	}
 	return ''
 }

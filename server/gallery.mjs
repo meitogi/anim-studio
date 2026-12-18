@@ -8,7 +8,19 @@
 
 import http from 'node:http'
 import { createRequire } from 'node:module'
-import { createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, openSync, readSync, closeSync } from 'node:fs'
+import {
+	createWriteStream,
+	existsSync,
+	mkdirSync,
+	readFileSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	statSync,
+	openSync,
+	readSync,
+	closeSync,
+} from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pipeline } from 'node:stream/promises'
@@ -62,7 +74,13 @@ function plain(res, status, text) {
  * /anim-runtime.js and /pages-runtime.js from `runtime`.
  * Resolves to the http.Server once listening.
  */
-export async function startPreview({ work = WORK, port, host, runtime = RUNTIME, toolkit = process.env.TOOLKIT_DIR || '/node_modules' } = {}) {
+export async function startPreview({
+	work = WORK,
+	port,
+	host,
+	runtime = RUNTIME,
+	toolkit = process.env.TOOLKIT_DIR || '/node_modules',
+} = {}) {
 	const { createServer } = await import('vite')
 	const server = http.createServer()
 	const vite = await createServer({
@@ -92,20 +110,25 @@ export async function startPreview({ work = WORK, port, host, runtime = RUNTIME,
 		} catch {
 			return plain(res, 400, 'bad path\n')
 		}
-		if (path.split('/').includes('..') || path.startsWith('/api/') || path === '/api') return plain(res, 404, 'not found\n')
+		if (path.split('/').includes('..') || path.startsWith('/api/') || path === '/api')
+			return plain(res, 404, 'not found\n')
 		const headers = previewHeaders(req.headers.host)
 		for (const name in headers) res.setHeader(name, headers[name])
 		vite.middlewares(req, res, () => plain(res, 404, 'not found\n'))
 	})
 	server.on('close', () => vite.close())
-	await new Promise(resolve => server.listen(port, host, resolve))
+	await new Promise((resolve) => server.listen(port, host, resolve))
 	return server
 }
 
 // ── page /api ───────────────────────────────────────────────────────────
 
 function json(res, status, body) {
-	res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+	res.writeHead(status, {
+		'content-type': 'application/json',
+		'cache-control': 'no-store',
+		'x-content-type-options': 'nosniff',
+	})
 	res.end(JSON.stringify(body))
 }
 
@@ -126,7 +149,12 @@ function titleOf(file) {
 		return ''
 	}
 	const m = /<title[^>]*>([^<]*)<\/title>/i.exec(buf.toString('utf8', 0, n))
-	return m ? m[1].replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, e) => ENTITIES[e]).replace(/\s+/g, ' ').trim() : ''
+	return m
+		? m[1]
+				.replace(/&(amp|lt|gt|quot|#39|apos);/g, (_, e) => ENTITIES[e])
+				.replace(/\s+/g, ' ')
+				.trim()
+		: ''
 }
 
 /** work/animations/<name>/index.html, newest first. */
@@ -148,7 +176,12 @@ export function listAnimations(work = WORK) {
 		for (const f of readdirSync(base, { withFileTypes: true })) {
 			if (f.isFile()) mtime = Math.max(mtime, statSync(join(base, f.name)).mtimeMs)
 		}
-		const item = { name: e.name, title: titleOf(join(base, 'index.html')), mtime, credits: existsSync(join(base, 'CREDITS.md')) }
+		const item = {
+			name: e.name,
+			title: titleOf(join(base, 'index.html')),
+			mtime,
+			credits: existsSync(join(base, 'CREDITS.md')),
+		}
 		try {
 			const meta = JSON.parse(readFileSync(join(base, 'meta.json'), 'utf8'))
 			if (meta.duration > 0) item.duration = Number(meta.duration)
@@ -163,7 +196,9 @@ export function listAnimations(work = WORK) {
 /** Videos in work/reference/, to play behind the preview. */
 export function listReferences(work = WORK) {
 	try {
-		return readdirSync(join(work, 'reference')).filter(n => VIDEO_EXT.test(n) && !n.startsWith('.')).sort()
+		return readdirSync(join(work, 'reference'))
+			.filter((n) => VIDEO_EXT.test(n) && !n.startsWith('.'))
+			.sort()
 	} catch {
 		return []
 	}
@@ -181,7 +216,7 @@ async function saveExport(req, res, name, work) {
 	for (let i = 2; existsSync(join(dir, name)); i++) name = `${name.slice(0, dot)}-${i}${name.slice(dot)}`
 	const part = join(dir, `.${name}.part`)
 	let size = 0
-	req.on('data', chunk => {
+	req.on('data', (chunk) => {
 		size += chunk.length
 		if (size > EXPORT_LIMIT) req.destroy(new Error('too large'))
 	})
@@ -214,7 +249,11 @@ export function handleGallery(req, res, path, work = WORK) {
 			json(res, 403, { error: 'host refused' })
 			return true
 		}
-		res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff' })
+		res.writeHead(200, {
+			'content-type': 'text/javascript; charset=utf-8',
+			'cache-control': 'no-cache',
+			'x-content-type-options': 'nosniff',
+		})
 		res.end(readFileSync(VENDOR[path]))
 		return true
 	}

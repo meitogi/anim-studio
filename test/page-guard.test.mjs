@@ -16,23 +16,28 @@ const ORIGIN = () => `http://localhost:${port}`
 
 function request({ method = 'GET', path, headers = {}, body }) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, method, path, agent: false, headers: { host: `localhost:${port}`, ...headers } }, res => {
-			let text = ''
-			res.on('data', d => (text += d))
-			res.on('end', () => resolve({ status: res.statusCode, text }))
-		})
+		const req = http.request(
+			{ host: '127.0.0.1', port, method, path, agent: false, headers: { host: `localhost:${port}`, ...headers } },
+			(res) => {
+				let text = ''
+				res.on('data', (d) => (text += d))
+				res.on('end', () => resolve({ status: res.statusCode, text }))
+			},
+		)
 		req.on('error', reject)
 		req.end(body)
 	})
 }
 // What page-bridge.js sends : the studio's Origin, and the page's name.
-const fromPage = (method, path, body, headers = {}) => request({ method, path, body, headers: { origin: ORIGIN(), 'x-anim-page': 'outil', ...headers } })
+const fromPage = (method, path, body, headers = {}) =>
+	request({ method, path, body, headers: { origin: ORIGIN(), 'x-anim-page': 'outil', ...headers } })
 const fromPerson = (method, path, body) => request({ method, path, body, headers: { origin: ORIGIN() } })
 
 before(async () => {
 	root = mkdtempSync(join(tmpdir(), 'page-guard-'))
 	work = join(root, 'work')
-	for (const d of ['.claude/agents', '.claude/skills', 'animations/intro', 'uploads', 'notes']) mkdirSync(join(work, d), { recursive: true })
+	for (const d of ['.claude/agents', '.claude/skills', 'animations/intro', 'uploads', 'notes'])
+		mkdirSync(join(work, d), { recursive: true })
 	writeFileSync(join(work, '.claude', 'settings.json'), '{}')
 	symlinkSync(join(work, '.claude'), join(work, 'notes', 'raccourci'))
 	server = createServer({
@@ -43,7 +48,7 @@ before(async () => {
 		files: createFiles({ work, log: () => {} }),
 		terminal: { upgrade: () => false, serve: () => false },
 	})
-	await new Promise(r => server.listen(0, '127.0.0.1', r))
+	await new Promise((r) => server.listen(0, '127.0.0.1', r))
 	port = server.address().port
 })
 after(() => {
@@ -51,7 +56,7 @@ after(() => {
 	rmSync(root, { recursive: true, force: true })
 })
 
-test('page-guard : every path the Dockerfile\'s managed settings deny is protected for pages ; memory/ stays open to Claude', () => {
+test("page-guard : every path the Dockerfile's managed settings deny is protected for pages ; memory/ stays open to Claude", () => {
 	const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8')
 	const managed = /COPY <<'EOF' \/etc\/claude-code\/managed-settings\.json\n([\s\S]*?)\nEOF/.exec(dockerfile)
 	assert.ok(managed, 'managed-settings.json heredoc found')
@@ -67,13 +72,21 @@ test('page-guard : every path the Dockerfile\'s managed settings deny is protect
 		const concrete = p.replace('/**', '/x.md').replace('*', '')
 		assert.equal(isProtected(concrete), true, `${p} (as ${concrete})`)
 	}
-	for (const p of paths) assert.doesNotMatch(p, /^\/home\/node\/\.claude\/(memory|\*\*)/, `Claude keeps its memory/ : ${p}`)
+	for (const p of paths)
+		assert.doesNotMatch(p, /^\/home\/node\/\.claude\/(memory|\*\*)/, `Claude keeps its memory/ : ${p}`)
 	// Claude's home : the person's CLAUDE.md and the settings among the exact paths.
-	for (const p of ['/home/node/.claude/CLAUDE.md', '/home/node/.claude/settings.json', '/home/node/.claude/.claude.json', '/home/node/.claude/skills/**', '/home/node/.claude/projects/**']) assert.ok(paths.includes(p), p)
+	for (const p of [
+		'/home/node/.claude/CLAUDE.md',
+		'/home/node/.claude/settings.json',
+		'/home/node/.claude/.claude.json',
+		'/home/node/.claude/skills/**',
+		'/home/node/.claude/projects/**',
+	])
+		assert.ok(paths.includes(p), p)
 	assert.ok(PROTECTED.length <= paths.length)
 })
 
-test('page-guard : a page reads Claude\'s home, never writes it', async () => {
+test("page-guard : a page reads Claude's home, never writes it", async () => {
 	for (const [method, path] of [
 		['PUT', '/api/files/text?root=claude&path=memory/MEMORY.md'],
 		['DELETE', '/api/files?root=claude&path=memory/MEMORY.md'],
@@ -87,11 +100,30 @@ test('page-guard : a page reads Claude\'s home, never writes it', async () => {
 
 test('page-guard : the matcher — the files, their folders, case and Windows spellings ; nothing beside them', () => {
 	for (const p of [
-		'/work/.claude/settings.json', '/work/.claude/settings.local.json', '/work/.claude/agents/x.md', '/work/.claude/agents',
-		'/work/.mcp.json', '/home/node/.claude/.credentials.json', '/work/.claude', '/work', '/',
-		'/work/.CLAUDE/Settings.JSON', '/work/.claude/settings.json.', '/work/.claude/settings.json ', '/work/.claude/settings.json:$DATA', '/work/.Mcp.Json',
-	]) assert.equal(isProtected(p), true, p)
-	for (const p of ['/work/.claude/skills/x/SKILL.md', '/work/.claude/settings', '/work/notes/settings.json', '/work/animations/intro/params.json', '/work/mcp.json', '/home/node/other']) {
+		'/work/.claude/settings.json',
+		'/work/.claude/settings.local.json',
+		'/work/.claude/agents/x.md',
+		'/work/.claude/agents',
+		'/work/.mcp.json',
+		'/home/node/.claude/.credentials.json',
+		'/work/.claude',
+		'/work',
+		'/',
+		'/work/.CLAUDE/Settings.JSON',
+		'/work/.claude/settings.json.',
+		'/work/.claude/settings.json ',
+		'/work/.claude/settings.json:$DATA',
+		'/work/.Mcp.Json',
+	])
+		assert.equal(isProtected(p), true, p)
+	for (const p of [
+		'/work/.claude/skills/x/SKILL.md',
+		'/work/.claude/settings',
+		'/work/notes/settings.json',
+		'/work/animations/intro/params.json',
+		'/work/mcp.json',
+		'/home/node/other',
+	]) {
 		assert.equal(isProtected(p), false, p)
 	}
 })
@@ -102,7 +134,7 @@ test('page-guard : a protected write from a page is refused ; the same from the 
 	assert.match(JSON.parse(r.text).message, /règle ce que Claude a le droit de faire/)
 	assert.equal(readFileSync(join(work, '.claude', 'settings.json'), 'utf8'), '{}', 'unchanged')
 	const own = await fromPerson('POST', '/api/files/upload?dir=.claude&name=settings.json&overwrite=1', '{"mine":1}')
-	assert.equal(own.status, 201, 'the person\'s own Fichiers are not limited by the guard')
+	assert.equal(own.status, 201, "the person's own Fichiers are not limited by the guard")
 	assert.equal(readFileSync(join(work, '.claude', 'settings.json'), 'utf8'), '{"mine":1}')
 })
 
@@ -134,8 +166,15 @@ test('page-guard : path spellings — ./, %2e, double slash, case, trailing dot,
 
 test('page-guard : the token route is refused to a page, both methods', async () => {
 	assert.equal((await fromPage('GET', '/api/token')).status, 403)
-	assert.equal((await fromPage('POST', '/api/token', '{"token":"x"}', { 'content-type': 'application/json' })).status, 403)
-	assert.equal((await request({ path: '/api/token', headers: { 'sec-fetch-site': 'same-origin' } })).status, 200, 'the studio itself still reads it')
+	assert.equal(
+		(await fromPage('POST', '/api/token', '{"token":"x"}', { 'content-type': 'application/json' })).status,
+		403,
+	)
+	assert.equal(
+		(await request({ path: '/api/token', headers: { 'sec-fetch-site': 'same-origin' } })).status,
+		200,
+		'the studio itself still reads it',
+	)
 })
 
 test('page-guard : what the person may do stays open to a page — reads, uploads, params, deletes elsewhere', async () => {
@@ -143,10 +182,16 @@ test('page-guard : what the person may do stays open to a page — reads, upload
 	assert.equal((await fromPage('POST', '/api/files/upload?dir=uploads&name=a.txt&unique=1', 'a')).status, 201)
 	assert.equal((await fromPage('POST', '/api/files/upload?dir=.claude%2Fskills&name=x.md', 'skill')).status, 201)
 	// The params and exports routes write under the server's own WORK_DIR : asked of the guard directly.
-	for (const [method, url] of [['PUT', '/api/animations/intro/params'], ['POST', '/api/exports/intro.mp4']]) {
+	for (const [method, url] of [
+		['PUT', '/api/animations/intro/params'],
+		['POST', '/api/exports/intro.mp4'],
+	]) {
 		assert.equal(await pageRefusal({ method, url, headers: {} }, url, work), '', url)
 	}
-	assert.match(await pageRefusal({ method: 'PUT', url: '/api/animations/x/other', headers: {} }, '/api/animations/x/other', work), /ne peut pas/)
+	assert.match(
+		await pageRefusal({ method: 'PUT', url: '/api/animations/x/other', headers: {} }, '/api/animations/x/other', work),
+		/ne peut pas/,
+	)
 	assert.equal((await fromPage('DELETE', '/api/files?path=uploads%2Fa.txt')).status, 200)
 	assert.equal(existsSync(join(work, 'uploads', 'a.txt')), false)
 })

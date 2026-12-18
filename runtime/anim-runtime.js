@@ -42,7 +42,13 @@ const TYPES = { text: true, number: true, range: true, color: true, select: true
 
 /** The animation's description, defaults filled in, values checked. */
 export function describe(options) {
-	const out = { duration: DEFAULTS.duration, fps: DEFAULTS.fps, width: DEFAULTS.width, height: DEFAULTS.height, background: DEFAULTS.background }
+	const out = {
+		duration: DEFAULTS.duration,
+		fps: DEFAULTS.fps,
+		width: DEFAULTS.width,
+		height: DEFAULTS.height,
+		background: DEFAULTS.background,
+	}
 	const { duration, fps, width, height, background, poster } = options
 	if (duration > 0) out.duration = Number(duration)
 	if (FPS[fps]) out.fps = Number(fps)
@@ -53,8 +59,8 @@ export function describe(options) {
 	return out
 }
 
-const finite = v => typeof v === 'number' && Number.isFinite(v)
-const scalar = v => typeof v === 'string' || finite(v)
+const finite = (v) => typeof v === 'number' && Number.isFinite(v)
+const scalar = (v) => typeof v === 'string' || finite(v)
 
 /** `v` checked against one normalised definition : the value to use, or undefined. */
 export function coerceValue(def, v) {
@@ -93,7 +99,11 @@ export function describeParams(defs) {
 	for (const id in defs) {
 		const d = defs[id]
 		if (!d || !TYPES[d.type]) continue
-		const p = { type: d.type, label: typeof d.label === 'string' && d.label ? d.label : id, group: typeof d.group === 'string' ? d.group : '' }
+		const p = {
+			type: d.type,
+			label: typeof d.label === 'string' && d.label ? d.label : id,
+			group: typeof d.group === 'string' ? d.group : '',
+		}
 		if (d.type === 'number' || d.type === 'range') {
 			if (finite(d.min)) p.min = d.min
 			if (finite(d.max)) p.max = d.max
@@ -108,7 +118,8 @@ export function describeParams(defs) {
 			p.options = []
 			for (const o of Array.isArray(d.options) ? d.options : []) {
 				if (scalar(o)) p.options.push({ value: o, label: String(o) })
-				else if (o && scalar(o.value)) p.options.push({ value: o.value, label: typeof o.label === 'string' && o.label ? o.label : String(o.value) })
+				else if (o && scalar(o.value))
+					p.options.push({ value: o.value, label: typeof o.label === 'string' && o.label ? o.label : String(o.value) })
 			}
 			if (!p.options.length) continue
 		}
@@ -171,7 +182,10 @@ export async function applyValues(ctx, raw) {
 	let timeline = ctx.options.build(values)
 	if (timeline instanceof Promise) timeline = await timeline
 	const { duration } = ctx.options
-	ctx.info = describe({ ...ctx.options, duration: duration > 0 ? duration : typeof timeline.duration === 'function' ? timeline.duration() : undefined })
+	ctx.info = describe({
+		...ctx.options,
+		duration: duration > 0 ? duration : typeof timeline.duration === 'function' ? timeline.duration() : undefined,
+	})
 	ctx.timeline = timeline
 	ctx.values = values
 	ctx.t = Math.min(t, ctx.info.duration)
@@ -235,7 +249,7 @@ export async function handleMessage(msg, ctx) {
 export function serialRebuild(ctx) {
 	let latest = null
 	let running = null
-	return values => {
+	return (values) => {
 		latest = values
 		running ||= (async () => {
 			try {
@@ -253,14 +267,15 @@ export function serialRebuild(ctx) {
 }
 
 // One frame, or 100 ms when the frame is not being drawn (hidden tab or iframe).
-const nextFrame = () => new Promise(resolve => {
-	const done = () => {
-		clearTimeout(timer)
-		resolve()
-	}
-	const timer = setTimeout(done, 100)
-	requestAnimationFrame(done)
-})
+const nextFrame = () =>
+	new Promise((resolve) => {
+		const done = () => {
+			clearTimeout(timer)
+			resolve()
+		}
+		const timer = setTimeout(done, 100)
+		requestAnimationFrame(done)
+	})
 
 /** ./params.json next to the page, or {} when there is none. */
 async function loadSaved() {
@@ -274,7 +289,8 @@ async function loadSaved() {
 
 let registered = null
 
-const SLOW_BUILD = 'build() n\'a pas rendu la main en 10 s : s\'il est async et renvoie une timeline GSAP, il attend la fin de la timeline. Rends build() synchrone et fais les attentes (polices, images) avant register().'
+const SLOW_BUILD =
+	"build() n'a pas rendu la main en 10 s : s'il est async et renvoie une timeline GSAP, il attend la fin de la timeline. Rends build() synchrone et fais les attentes (polices, images) avant register()."
 
 export function register(options) {
 	if (registered) return
@@ -307,7 +323,7 @@ export function register(options) {
 	if (built) ctx.rebuild = serialRebuild(ctx)
 	registered = ctx
 
-	window.addEventListener('message', async event => {
+	window.addEventListener('message', async (event) => {
 		if (event.source !== window.parent || window.parent === window) return
 		const reply = await handleMessage(event.data, ctx)
 		if (!reply) return
@@ -316,7 +332,7 @@ export function register(options) {
 	})
 
 	// Only the animation's own numbers leave the frame unsolicited.
-	const announce = msg => window.parent !== window && window.parent.postMessage(msg, '*')
+	const announce = (msg) => window.parent !== window && window.parent.postMessage(msg, '*')
 	const start = async () => {
 		// An async build that returns a GSAP timeline waits for its end : say so instead of
 		// leaving the page « En attente de l'animation » with nothing in the console.
@@ -342,7 +358,7 @@ export function register(options) {
 			last = t
 		}, 100)
 	}
-	start().catch(e => {
+	start().catch((e) => {
 		console.error(`anim-runtime : ${e?.message || e}`)
 		announce({ type: 'anim:error', message: String(e?.message || e) })
 	})

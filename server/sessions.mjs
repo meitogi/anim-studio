@@ -20,10 +20,20 @@ export const MAX_IDS = 500
 /** Where Claude Code keeps sessions run in /work. */
 const TRANSCRIPTS = 'projects/-work'
 /** A session's entries, relative to Claude's home ; the transcript first. */
-const entriesOf = id => [`${TRANSCRIPTS}/${id}.jsonl`, `${TRANSCRIPTS}/${id}`, `file-history/${id}`, `session-env/${id}`, `debug/${id}.txt`]
+const entriesOf = (id) => [
+	`${TRANSCRIPTS}/${id}.jsonl`,
+	`${TRANSCRIPTS}/${id}`,
+	`file-history/${id}`,
+	`session-env/${id}`,
+	`debug/${id}.txt`,
+]
 
 function json(res, status, body) {
-	res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+	res.writeHead(status, {
+		'content-type': 'application/json',
+		'cache-control': 'no-store',
+		'x-content-type-options': 'nosniff',
+	})
 	res.end(JSON.stringify(body))
 }
 
@@ -31,7 +41,7 @@ function readBody(req, limit) {
 	return new Promise((resolve, reject) => {
 		let body = ''
 		req.setEncoding('utf8')
-		req.on('data', chunk => {
+		req.on('data', (chunk) => {
 			body += chunk
 			if (body.length > limit) {
 				reject(Object.assign(new Error('too large'), { status: 413 }))
@@ -90,7 +100,9 @@ export async function lastMessageTime(file) {
  * message is newer. `list` : the SDK's listSessions().
  */
 export async function railSessions({ list, claudeDir, delivered = {} }) {
-	const times = await Promise.all(list.map(s => (claudeDir ? lastMessageTime(join(claudeDir, TRANSCRIPTS, `${s.sessionId}.jsonl`)) : null)))
+	const times = await Promise.all(
+		list.map((s) => (claudeDir ? lastMessageTime(join(claudeDir, TRANSCRIPTS, `${s.sessionId}.jsonl`)) : null)),
+	)
 	const out = []
 	const message = {}
 	for (let i = 0; i < list.length; i++) {
@@ -98,20 +110,29 @@ export async function railSessions({ list, claudeDir, delivered = {} }) {
 		const id = s.sessionId
 		const t = times[i]
 		message[id] = t ?? 0
-		out.push({ id, title: s.customTitle || s.summary || '', lastModified: Math.max(t ?? s.lastModified, Date.parse(delivered[`sessions/${id}`]) || 0) })
+		out.push({
+			id,
+			title: s.customTitle || s.summary || '',
+			lastModified: Math.max(t ?? s.lastModified, Date.parse(delivered[`sessions/${id}`]) || 0),
+		})
 	}
 	out.sort((a, b) => b.lastModified - a.lastModified || message[b.id] - message[a.id])
 	return out
 }
 
-const lstatOrNull = p => lstat(p).catch(e => (e.code === 'ENOENT' ? null : Promise.reject(e)))
+const lstatOrNull = (p) => lstat(p).catch((e) => (e.code === 'ENOENT' ? null : Promise.reject(e)))
 
 /**
  * `claudeDir` : Claude's home. `chat.forget(ids)` answers the ids of those
  * running a turn (refused) and resets the idle ones shown ; `projects.forget(ids)`
  * takes them out of project.json.
  */
-export function createSessions({ claudeDir = process.env.CLAUDE_CONFIG_DIR, chat, projects, log = console.error } = {}) {
+export function createSessions({
+	claudeDir = process.env.CLAUDE_CONFIG_DIR,
+	chat,
+	projects,
+	log = console.error,
+} = {}) {
 	// One deletion at a time.
 	let chain = Promise.resolve()
 
@@ -120,9 +141,10 @@ export function createSessions({ claudeDir = process.env.CLAUDE_CONFIG_DIR, chat
 		const found = []
 		for (const rel of entriesOf(id)) {
 			const parent = join(base, rel, '..')
-			const realParent = await realpath(parent).catch(e => (e.code === 'ENOENT' ? null : Promise.reject(e)))
+			const realParent = await realpath(parent).catch((e) => (e.code === 'ENOENT' ? null : Promise.reject(e)))
 			if (realParent === null) continue
-			if (realParent !== parent) return `${rel.split('/').slice(0, -1).join('/')}/ est un lien dans le dossier de Claude : rien n'est effacé.`
+			if (realParent !== parent)
+				return `${rel.split('/').slice(0, -1).join('/')}/ est un lien dans le dossier de Claude : rien n'est effacé.`
 			const st = await lstatOrNull(join(base, rel))
 			if (!st) continue
 			if (st.isSymbolicLink()) return `${rel} est un lien : rien n'est effacé.`
@@ -155,7 +177,10 @@ export function createSessions({ claudeDir = process.env.CLAUDE_CONFIG_DIR, chat
 			const running = chat.forget(go)
 			for (const id of go) {
 				if (running.includes(id)) {
-					refused.push({ id, reason: 'Claude répond dans cette session : attends la fin de la réponse ou arrête-la, puis recommence.' })
+					refused.push({
+						id,
+						reason: 'Claude répond dans cette session : attends la fin de la réponse ou arrête-la, puis recommence.',
+					})
 					continue
 				}
 				try {
@@ -175,10 +200,14 @@ export function createSessions({ claudeDir = process.env.CLAUDE_CONFIG_DIR, chat
 
 	async function route(req, res, path) {
 		if (req.method === 'POST' && path === '/api/sessions/delete') {
-			if (!(req.headers['content-type'] || '').startsWith('application/json')) return json(res, 415, { error: 'json only' })
+			if (!(req.headers['content-type'] || '').startsWith('application/json'))
+				return json(res, 415, { error: 'json only' })
 			const ids = JSON.parse(await readBody(req, 64 * 1024))?.ids
-			if (!Array.isArray(ids) || !ids.length || ids.length > MAX_IDS) return json(res, 400, { error: 'refused', message: `Donne entre 1 et ${MAX_IDS} sessions.` })
-			for (const id of ids) if (typeof id !== 'string' || !UUID_RE.test(id)) return json(res, 400, { error: 'refused', message: 'Identifiant de session invalide.' })
+			if (!Array.isArray(ids) || !ids.length || ids.length > MAX_IDS)
+				return json(res, 400, { error: 'refused', message: `Donne entre 1 et ${MAX_IDS} sessions.` })
+			for (const id of ids)
+				if (typeof id !== 'string' || !UUID_RE.test(id))
+					return json(res, 400, { error: 'refused', message: 'Identifiant de session invalide.' })
 			return json(res, 200, await remove(ids))
 		}
 		const id = path.slice('/api/sessions/'.length)
@@ -195,7 +224,7 @@ export function createSessions({ claudeDir = process.env.CLAUDE_CONFIG_DIR, chat
 	/** The request handler : true when the request was a session deletion route. */
 	function handle(req, res, path) {
 		if (!path.startsWith('/api/sessions/')) return false
-		route(req, res, path).catch(e => {
+		route(req, res, path).catch((e) => {
 			if (res.headersSent) return res.destroy()
 			if (e instanceof SyntaxError) return json(res, 400, { error: 'bad request' })
 			if (e.status === 413) return json(res, 413, { error: 'too large' })

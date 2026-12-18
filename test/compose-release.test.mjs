@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
 /** The file's meaningful lines : comments and blank lines dropped, and every
  *  line matching `drop` removed together with the lines nested under it. */
@@ -15,7 +15,10 @@ function body(text, drop) {
 		const indent = line.length - line.trimStart().length
 		if (skipDeeperThan >= 0 && indent > skipDeeperThan) continue
 		skipDeeperThan = -1
-		if (drop.test(line)) { skipDeeperThan = indent; continue }
+		if (drop.test(line)) {
+			skipDeeperThan = indent
+			continue
+		}
 		out.push(line)
 	}
 	return out
@@ -33,7 +36,7 @@ test('compose.release.yaml : the dev compose.yaml line for line, images instead 
 test('compose.release.yaml : pulls the published images, builds nothing', () => {
 	assert.doesNotMatch(RELEASE, /^\s+build:/m)
 	assert.doesNotMatch(RELEASE, /additional_contexts/)
-	const images = [...RELEASE.matchAll(/^\s+image:\s*(\S+)$/gm)].map(m => m[1])
+	const images = [...RELEASE.matchAll(/^\s+image:\s*(\S+)$/gm)].map((m) => m[1])
 	assert.deepEqual(images, [
 		'ghcr.io/meitogi/anim-studio-gateway:${ANIM_STUDIO_VERSION:-latest}',
 		'ghcr.io/meitogi/anim-studio:${ANIM_STUDIO_VERSION:-latest}',
