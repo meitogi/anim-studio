@@ -25,6 +25,8 @@
 <script src="/params.js" type="module"></script>
 <link rel="stylesheet" href="/pages.css">
 <script src="/pages.js" type="module"></script>
+<link rel="stylesheet" href="/skills.css">
+<script src="/skills.js" type="module"></script>
 <link rel="stylesheet" href="/activity.css">
 <script src="/activity.js" type="module"></script>
 <link rel="stylesheet" href="/queue.css">
@@ -62,6 +64,7 @@
           <button id="pages-all" type="button" class="link">Toutes les pages</button>
         </div>
       </div>
+      <button type="button" data-open="skills">Skills</button>
       <span class="menu-sep" aria-hidden="true"></span>
       <button type="button" data-open="terminal">Terminal</button>
       <a id="network-link" class="network" target="_blank" rel="noopener">Sites autorisés <span id="network-count" class="count" hidden></span></a>
@@ -285,6 +288,7 @@
           <div id="term" class="term"></div>
         </section>
         <section data-panel="videos" hidden></section>
+        <section data-panel="skills" class="skills" hidden></section>
         <section data-panel="editor" class="editor-view" hidden>
           <p id="editor-empty" class="placeholder">Ouvre un fichier texte depuis Fichiers, ou le CLAUDE.md d'un projet.</p>
         </section>

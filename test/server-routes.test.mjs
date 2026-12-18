@@ -35,6 +35,7 @@ test('routes : each place answers index.html with the same headers as /', async 
 			'/animation',
 			'/page/notes',
 			'/pages',
+			'/skills',
 			'/fichiers',
 			'/fichiers/',
 			'/fichiers/animations/a-1/',
