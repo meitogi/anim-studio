@@ -205,6 +205,8 @@ async function refreshSessions() {
 	listed = {}
 	for (const s of list) listed[s.id] = true
 	setSessions(list)
+	// gate.js reads which ones are examples and when each last spoke.
+	document.dispatchEvent(new CustomEvent('anim:sessions', { detail: list }))
 }
 
 /**
