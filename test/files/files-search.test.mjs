@@ -11,10 +11,16 @@ import { createServer } from '../../server/server.mjs'
 
 let root, work, port, server
 
+/**
+ * One connection per request (`agent: false`) : the server drops an idle
+ * keep-alive socket after 5 s, and a test that builds 20 000 files under load
+ * stays silent longer than that, so the next request on the pooled socket got
+ * ECONNRESET.
+ */
 function get(path, headers = { 'sec-fetch-site': 'same-origin' }) {
 	return new Promise((resolve, reject) => {
 		const req = http.request(
-			{ host: '127.0.0.1', port, path, headers: { host: `localhost:${port}`, ...headers } },
+			{ host: '127.0.0.1', port, path, agent: false, headers: { host: `localhost:${port}`, ...headers } },
 			(res) => {
 				let text = ''
 				res.on('data', (d) => (text += d))
@@ -154,12 +160,15 @@ test('files search : limit : 12 by default, 50 at most', async () => {
 
 test('files search : stops after SEARCH_VISIT_MAX entries and says so', async () => {
 	mkdirSync(join(work, 'bulk'))
-	for (let i = 0; i <= SEARCH_VISIT_MAX; i++) writeFileSync(join(work, 'bulk', `f${i}`), '')
-	const r = await search('nothing-matches-this')
-	assert.equal(r.status, 200)
-	assert.equal(r.body.truncated, true)
-	assert.deepEqual(r.body.entries, [])
-	rmSync(join(work, 'bulk'), { recursive: true })
+	try {
+		for (let i = 0; i <= SEARCH_VISIT_MAX; i++) writeFileSync(join(work, 'bulk', `f${i}`), '')
+		const r = await search('nothing-matches-this')
+		assert.equal(r.status, 200)
+		assert.equal(r.body.truncated, true)
+		assert.deepEqual(r.body.entries, [])
+	} finally {
+		rmSync(join(work, 'bulk'), { recursive: true, force: true })
+	}
 	assert.equal((await search('nothing-matches-this')).body.truncated, false)
 })
 
