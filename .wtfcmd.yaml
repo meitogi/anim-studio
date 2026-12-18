@@ -33,3 +33,25 @@
     puis ce que docs/TESTING.md dit « non testé ». Un écran.
       wtf test map
   cmd: node /workspace/.devcontainer/skills/test-view/test-view.mjs map .
+
+- group: docs
+  name: atlas
+  cwd: .
+  desc: |
+    L'atlas des fonctionnalités : l'écran du studio dessiné par zones,
+    chaque fonctionnalité à sa place ; le survol donne son résumé, le
+    clic ouvre sa page en trois niveaux (simple, comment ça s'imbrique,
+    technique). Sert la page sur http://localhost:26304/ (Ctrl-C pour
+    arrêter).
+      wtf docs atlas
+  cmd: node scripts/atlas.mjs 26304
+
+- group: docs
+  name: atlas-file
+  cwd: .
+  desc: |
+    L'atlas en un seul fichier, qui s'ouvre sans serveur (file://) ou
+    s'envoie : docs/atlas/dist/atlas.html, tout dedans (pages, schémas,
+    icônes, scripts). À refaire après un changement des pages.
+      wtf docs atlas-file
+  cmd: node scripts/atlas.mjs --build

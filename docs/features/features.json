@@ -2,6 +2,9 @@
 	"features": {
 		"chat": {
 			"screen": "Chat",
+			"zone": "chat",
+			"icon": "message-square",
+			"label": "Chat",
 			"line": "Write to Claude, read its replies, answer its questions, stop it ; up to three sessions work at once.",
 			"files": ["server/chat.mjs", "web/messages.js", "web/mentions.js", "web/mentions.css"],
 			"docs": [
@@ -12,12 +15,18 @@
 		},
 		"projects": {
 			"screen": "Sessions (the left rail), Projets",
+			"zone": "rail",
+			"icon": "folder-kanban",
+			"label": "Sessions et projets",
 			"line": "The list of sessions, grouped by project ; each project has its own CLAUDE.md ; move, rename, delete.",
 			"files": ["server/projects.mjs", "server/sessions.mjs", "web/projects.js", "web/projects.css"],
 			"docs": ["README.md#the-studio-in-short"]
 		},
 		"session-gate": {
 			"screen": "The chips under the prompt box, « Conversation trop longue », the notice in place of the prompt box",
+			"zone": "chat",
+			"icon": "gauge",
+			"label": "Jauges et nouvelle session",
 			"line": "How full the session is : context gauge, 5-hour and weekly limits, cache clock ; a cold, long or example session asks for one click before text, and every session keeps its draft.",
 			"files": [
 				"web/activity.js",
@@ -32,6 +41,9 @@
 		},
 		"token-pin": {
 			"screen": "Paramètres › Token, the « Pas de token » badge, « Déverrouiller le studio »",
+			"zone": "chat",
+			"icon": "key-round",
+			"label": "Accès à Claude",
 			"line": "The Claude Code token : pasted in the page, checked, held in the server's memory only ; kept encrypted in the browser behind a code when asked.",
 			"files": ["server/token.mjs", "web/vault.js", "web/unlock.js", "web/unlock.css"],
 			"docs": [
@@ -45,6 +57,9 @@
 		},
 		"gallery": {
 			"screen": "Galerie",
+			"zone": "panel",
+			"icon": "images",
+			"label": "Galerie",
 			"line": "Every animation of work/animations as a still card : search, sort, open, delete.",
 			"files": [
 				"server/gallery.mjs",
@@ -57,6 +72,9 @@
 		},
 		"preview": {
 			"screen": "Aperçu, Réglages",
+			"zone": "panel",
+			"icon": "monitor-play",
+			"label": "Aperçu et Réglages",
 			"line": "One animation played beside the chat : timeline, background, format, and the settings it declares.",
 			"files": [
 				"web/preview.js",
@@ -71,18 +89,27 @@
 		},
 		"export": {
 			"screen": "Exporter, Exports",
+			"zone": "panel",
+			"icon": "film",
+			"label": "Export",
 			"line": "An animation encoded to MP4 or transparent WebM in the browser, with motion blur, through a queue.",
 			"files": ["web/export.js", "web/queue.js", "web/queue.css", "web/blur.js"],
 			"docs": ["README.md#the-studio-in-short", "docs/STACK.md#mediabunny", "docs/STACK.md#ffmpeg"]
 		},
 		"files": {
 			"screen": "Fichiers",
+			"zone": "panel",
+			"icon": "files",
+			"label": "Fichiers",
 			"line": "Browse, edit, upload, download and delete in work/ and in Claude's home.",
 			"files": ["server/files.mjs", "web/files.js", "web/files.css"],
 			"docs": ["README.md#the-two-folders", "README.md#the-studio-in-short"]
 		},
 		"pages": {
 			"screen": "Pages",
+			"zone": "panel",
+			"icon": "app-window",
+			"label": "Pages",
 			"line": "Small web tools Claude makes in work/pages, each in its own tab, with a guarded way into the studio.",
 			"files": [
 				"server/pages.mjs",
@@ -97,48 +124,72 @@
 		},
 		"plans": {
 			"screen": "Vidéos",
+			"zone": "panel",
+			"icon": "clapperboard",
+			"label": "Vidéos (plans)",
 			"line": "A video plan (PLAN.md) shown sequence by sequence, each with « Créer cette animation ».",
 			"files": ["server/plans.mjs", "web/plans.js", "web/plans.css"],
 			"docs": ["README.md#the-studio-in-short", "docs/PLAN-FORMAT.md"]
 		},
 		"examples": {
 			"screen": "The « Exemples » project",
+			"zone": "rail",
+			"icon": "sparkles",
+			"label": "Exemples",
 			"line": "The animations and conversations a fresh studio ships with, delivered once.",
 			"files": ["server/examples.mjs", "template/examples/", "scripts/clean-transcript.mjs"],
 			"docs": ["docs/EXAMPLES.md", "docs/EXAMPLES-SIX.md", "docs/EXAMPLES-SHOWCASE.md"]
 		},
 		"skills": {
 			"screen": "Skills",
+			"zone": "panel",
+			"icon": "book-open",
+			"label": "Skills",
 			"line": "Claude's skills in their own tab : list, editor, and a studio update's newer version to compare, take or ignore.",
 			"files": ["server/skills.mjs", "template/.claude/", "web/diff.js", "web/skills.css", "web/skills.js"],
 			"docs": ["docs/features/skills/README.md", "README.md#the-two-folders"]
 		},
 		"network": {
 			"screen": "Sites autorisés",
+			"zone": "back",
+			"icon": "globe",
+			"label": "Sites autorisés (passerelle)",
 			"line": "The gateway : Claude's only way out, an allowlist of hosts, and the page where a refused site is allowed.",
 			"files": ["gateway/"],
 			"docs": ["README.md#security", "docs/STACK.md#the-two-containers", "docs/STACK.md#gateway", "docs/SECCOMP.md"]
 		},
 		"terminal": {
 			"screen": "Terminal",
+			"zone": "panel",
+			"icon": "terminal",
+			"label": "Terminal",
 			"line": "Claude Code itself in a terminal tab, on the same sessions as the chat.",
 			"files": ["server/terminal.mjs", "web/terminal.js", "web/terminal.css"],
 			"docs": ["README.md#the-studio-in-short", "docs/STACK.md#xtermjs-and-node-pty"]
 		},
 		"version": {
 			"screen": "The version under the name, Aide",
+			"zone": "head",
+			"icon": "tag",
+			"label": "Version et Aide",
 			"line": "The version shown, the update check, and Aide : commands, installed libraries, links.",
 			"files": ["web/version.js", "web/version.css", "web/help.js", "web/help.css"],
 			"docs": ["README.md#install", "README.md#update", "README.md#stop-logs-console"]
 		},
 		"core-split": {
 			"screen": "The update chip in the header and its « Mettre à jour » panel",
+			"zone": "head",
+			"icon": "refresh-cw",
+			"label": "Mise à jour (cœur et app)",
 			"line": "anim-studio core (the engine) and the app, two version numbers ; the app updated alone from the page : a signed archive the gateway checks and writes into a volume, the launcher runs the newest valid app.",
 			"files": ["web/update.js", "scripts/app-archive.mjs", "scripts/core-inputs.mjs", "scripts/core-layers.mjs"],
 			"docs": ["docs/features/core-split/README.md", "docs/features/core-split/DATA.md"]
 		},
 		"packs": {
 			"screen": "Paramètres › Stockage",
+			"zone": "head",
+			"icon": "package",
+			"label": "Packs et Stockage",
 			"line": "Libraries Claude installs on demand into a store outside the image (one command), remembered, resolved by the preview and the build check after the toolkit ; the Storage view shows size and last use and removes one in a click.",
 			"files": [
 				"runtime/packs.json",
@@ -152,6 +203,9 @@
 		},
 		"layout": {
 			"screen": "The panel and its tabs, Paramètres",
+			"zone": "head",
+			"icon": "layout-dashboard",
+			"label": "Cadre et onglets",
 			"line": "The page's frame : side panel, tabs, « en grand », addresses and Back / Forward, shortcuts, notifications.",
 			"files": [
 				"web/layout.js",
@@ -180,7 +234,15 @@
 			"template/package.json",
 			"template/toolkit/",
 			"scripts/dev-forward.mjs",
-			"scripts/feature-map.mjs"
+			"scripts/feature-map.mjs",
+			"scripts/atlas.mjs"
 		]
+	},
+	"zones": {
+		"head": "En-tête",
+		"rail": "Colonne de gauche",
+		"chat": "Chat",
+		"panel": "Panneau de droite",
+		"back": "Derrière l’écran"
 	}
 }

@@ -1,8 +1,9 @@
 // The feature pages of docs/features/<slug>/ follow docs/features/PAGE-FORMAT.md : a slug of the
 // feature map, the page in English and French, the picture first, level 1 short and unheaded,
 // the two level headings in order, level 3 folded, no emoji, and one flow step per numbered arrow
-// of the schema. A feature without a folder is not checked here (pages are being written), nor is a
-// design page of something not built yet : a folder outside the map whose README.md says « > Design ».
+// of the schema. Every feature of the map has its page (the atlas shows « à écrire » until then) ; a
+// design page of something not built yet is not checked : a folder outside the map whose README.md
+// says « > Design ».
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -93,6 +94,13 @@ test('every feature folder of docs/features follows PAGE-FORMAT.md', () => {
 	const found = []
 	for (const d of dirs) found.push(...problems(join(FEATURES, d.name), d.name, slugs))
 	assert.deepEqual(found, [])
+})
+
+test('every feature of features.json has its page', () => {
+	assert.deepEqual(
+		slugs.filter((slug) => !existsSync(join(FEATURES, slug, 'README.md'))),
+		[],
+	)
 })
 
 test('a page off the format is named, with what is off', () => {

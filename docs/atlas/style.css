@@ -1,0 +1,352 @@
+/* The atlas : the studio's dark look by default, a light one by choice or by the system's setting.
+   Thin controls : no button taller than its line ; details on hover, the page on click. */
+:root {
+	--bg: #121212;
+	--panel: #1b1b1d;
+	--line: #2c2c30;
+	--zone: #3a3a40;
+	--text: #e6e6e6;
+	--muted: #9a9aa2;
+	--accent: #f2b544;
+	--flow: #5ec8ff;
+	--code: #26262a;
+	--pre: #1e1e22;
+	--hover: rgba(255, 255, 255, 0.05);
+	color-scheme: dark;
+	font:
+		15px/1.55 system-ui,
+		-apple-system,
+		'Segoe UI',
+		sans-serif;
+}
+:root.light {
+	--bg: #f7f6f3;
+	--panel: #ffffff;
+	--line: #e2e0da;
+	--zone: #c9c6bd;
+	--text: #1d1d1f;
+	--muted: #6b6b73;
+	--accent: #a8650a;
+	--flow: #0a7bbd;
+	--code: #ecebe6;
+	--pre: #efeee9;
+	--hover: rgba(0, 0, 0, 0.04);
+	color-scheme: light;
+}
+body {
+	margin: 0;
+	background: var(--bg);
+	color: var(--text);
+	display: grid;
+	grid-template-columns: minmax(380px, 500px) 1fr;
+	min-height: 100vh;
+}
+code,
+pre {
+	font:
+		13px/1.5 ui-monospace,
+		'Cascadia Code',
+		Menlo,
+		monospace;
+}
+code {
+	background: var(--code);
+	padding: 0 4px;
+	border-radius: 4px;
+}
+pre {
+	background: var(--pre);
+	padding: 10px 12px;
+	border-radius: 6px;
+	overflow-x: auto;
+}
+h1 {
+	font-size: 26px;
+	margin: 4px 0 12px;
+	font-weight: 650;
+}
+h2,
+h3 {
+	font-size: 15px;
+	margin: 22px 0 6px;
+	color: var(--accent);
+	font-weight: 600;
+}
+p,
+li {
+	max-width: 72ch;
+}
+.ref {
+	color: var(--flow);
+}
+button.link {
+	background: none;
+	border: 0;
+	color: var(--muted);
+	font: inherit;
+	font-size: 13px;
+	padding: 0;
+	cursor: pointer;
+}
+button.link:hover {
+	color: var(--text);
+	text-decoration: underline;
+}
+.table {
+	overflow-x: auto;
+}
+table {
+	border-collapse: collapse;
+	font-size: 14px;
+	margin: 6px 0;
+}
+th,
+td {
+	text-align: left;
+	border-bottom: 1px solid var(--line);
+	padding: 5px 12px 5px 0;
+	vertical-align: top;
+}
+th {
+	color: var(--muted);
+	font-weight: 500;
+}
+
+/* The map : the studio's screen as zones, each feature where it lives. */
+aside {
+	border-right: 1px solid var(--line);
+	padding: 20px 18px;
+	position: sticky;
+	top: 0;
+	height: 100vh;
+	box-sizing: border-box;
+	overflow: auto;
+}
+aside h1 {
+	font-size: 18px;
+	margin: 0 0 2px;
+}
+aside .sub {
+	color: var(--muted);
+	font-size: 13px;
+	margin: 0 0 16px;
+}
+.screen {
+	display: grid;
+	gap: 8px;
+	grid-template-columns: 1fr 1.2fr 1.5fr;
+	grid-template-areas: 'head head head' 'rail chat panel' 'back back back';
+}
+.zone {
+	border: 1px dashed var(--zone);
+	border-radius: 10px;
+	padding: 8px;
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+.zone > .name {
+	color: var(--muted);
+	font-size: 11px;
+	text-transform: uppercase;
+	letter-spacing: 0.06em;
+}
+.zone.head,
+.zone.back {
+	flex-direction: row;
+	flex-wrap: wrap;
+	align-items: center;
+}
+.zone.head > .name,
+.zone.back > .name {
+	width: 100%;
+}
+.feat {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 8px;
+	padding: 4px 8px;
+	font: inherit;
+	font-size: 13px;
+	line-height: 1.3;
+	color: var(--text);
+	cursor: pointer;
+	text-align: left;
+}
+.feat svg {
+	width: 16px;
+	height: 16px;
+	flex: none;
+	color: var(--accent);
+}
+.feat:hover,
+.feat:focus-visible {
+	border-color: var(--muted);
+	outline: none;
+}
+.feat.todo {
+	opacity: 0.55;
+}
+.feat.todo::after {
+	content: 'à écrire';
+	margin-left: auto;
+	font-size: 11px;
+	color: var(--muted);
+}
+.feat.on {
+	border-color: var(--accent);
+	box-shadow: 0 0 0 1px var(--accent) inset;
+	opacity: 1;
+}
+.tip {
+	margin-top: 14px;
+	min-height: 5.2em;
+	font-size: 13px;
+	color: var(--muted);
+}
+.tip b {
+	color: var(--text);
+	font-weight: 600;
+}
+.foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	margin-top: 14px;
+	color: var(--muted);
+	font-size: 12px;
+}
+.foot button.link {
+	font-size: 12px;
+}
+main {
+	padding: 24px 28px 60px;
+	min-width: 0;
+}
+.missing {
+	color: var(--muted);
+	padding: 20px 0;
+}
+
+/* A feature's page : level 1 open, levels 2 and 3 folded. */
+.tag {
+	display: inline-flex;
+	gap: 8px;
+	align-items: baseline;
+	color: var(--muted);
+	font-size: 13px;
+}
+.tag b {
+	color: var(--bg);
+	background: var(--accent);
+	border-radius: 10px;
+	padding: 0 7px;
+	font-size: 12px;
+}
+.tag .time {
+	opacity: 0.7;
+}
+.tag .time::before {
+	content: '· ';
+}
+.level {
+	margin: 0 0 14px;
+}
+.level.one p {
+	font-size: 17px;
+	max-width: 64ch;
+}
+details.level {
+	border-top: 1px solid var(--line);
+	padding-top: 10px;
+}
+details.level > summary {
+	list-style: none;
+	cursor: pointer;
+}
+details.level > summary::-webkit-details-marker {
+	display: none;
+}
+details.level > summary .tag span:nth-child(2) {
+	color: var(--text);
+	font-size: 16px;
+	font-weight: 600;
+}
+details.level > summary::after {
+	content: 'Déplier';
+	color: var(--muted);
+	font-size: 12px;
+	margin-left: 10px;
+}
+details.level[open] > summary::after {
+	content: 'Replier';
+}
+details.level .body {
+	padding: 2px 0 8px;
+}
+ol li[data-step] {
+	cursor: pointer;
+	border-radius: 6px;
+	padding: 2px 6px;
+	margin-left: -6px;
+	transition: background 0.25s;
+}
+ol li[data-step].on {
+	background: color-mix(in srgb, var(--flow) 14%, transparent);
+	box-shadow: inset 3px 0 0 var(--flow);
+}
+ol li[data-step]:hover {
+	background: var(--hover);
+}
+.schema {
+	position: relative;
+	margin: 6px 0 10px;
+	max-width: 980px;
+}
+.schema img {
+	display: block;
+	width: 100%;
+	height: auto;
+	border-radius: 8px;
+}
+.schema svg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	pointer-events: none;
+}
+.schema .trail {
+	fill: none;
+	stroke: var(--flow);
+	stroke-width: 5;
+	stroke-linecap: round;
+	opacity: 0.9;
+}
+.schema .dot {
+	fill: var(--flow);
+	filter: drop-shadow(0 0 8px var(--flow));
+	opacity: 0;
+}
+.schema .ring {
+	fill: none;
+	stroke: var(--accent);
+	stroke-width: 4;
+	opacity: 0;
+	filter: drop-shadow(0 0 10px var(--accent));
+}
+
+@media (max-width: 900px) {
+	body {
+		grid-template-columns: 1fr;
+	}
+	aside {
+		position: static;
+		height: auto;
+		border-right: 0;
+		border-bottom: 1px solid var(--line);
+	}
+}

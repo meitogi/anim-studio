@@ -20,6 +20,7 @@ la raison de leur choix sont dans [STACK.md](STACK.md) (en anglais).
 | `tools/gate/` | Le kit de règles : format, style et tests ciblés, lancé par `npm run gate` et par le hook de pré-commit. Ses règles : [dev/rules/](dev/rules/comments.fr.md). |
 | `docs/` | Cette page, [TESTING.fr.md](TESTING.fr.md), [STACK.md](STACK.md), les formats ([PLAN-FORMAT.md](PLAN-FORMAT.md), [SECCOMP.fr.md](SECCOMP.fr.md)), les prompts d'exemple, `diagrams/`, `images/`. |
 | `docs/features/` | Le studio par fonctionnalité : [la liste](features/README.md) (en anglais), [les mots des écrans](features/GLOSSARY.fr.md), un dossier par fonctionnalité. |
+| `docs/atlas/` | L'atlas : chaque fonctionnalité sur l'écran du studio, sa page au clic ([plus bas](#par-fonctionnalité)). |
 | la racine | `Dockerfile` (l'image de l'app), `compose.yaml` (construire en local), `compose.release.yaml` + `install.sh` / `install.ps1` (ce que lance un utilisateur), `seccomp.json`, `package.json` (le seul numéro de version), `.github/workflows/image.yml` (les images, sur un tag). |
 
 Deux dossiers n'existent que sur une machine qui fait tourner le studio, tous deux
@@ -44,6 +45,15 @@ une couche de l'image. Un nouveau fichier s'inscrit dans
 [features.json](features/features.json), sous sa fonctionnalité ou sous
 « shared » ; `node scripts/feature-map.mjs --check` (lancé par `npm test`) échoue
 tant qu'un fichier n'est dans aucune.
+
+**L'atlas** montre ces mêmes pages dessinées sur l'écran du studio : chaque
+fonctionnalité là où elle vit, son résumé au survol, ses trois niveaux au clic.
+Depuis le dossier de l'app, `wtf docs atlas` (ou `node scripts/atlas.mjs`) le sert
+sur http://localhost:26304/ ; `node scripts/atlas.mjs --build` écrit
+`docs/atlas/dist/atlas.html`, un seul fichier qui s'ouvre sans serveur. La place
+d'une fonctionnalité, ce sont son `zone`, son `icon` et son `label` dans
+features.json ; une fonctionnalité sans page s'affiche « à écrire », et `npm test`
+échoue.
 
 ## Pour changer X, ouvre Y
 
