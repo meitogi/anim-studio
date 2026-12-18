@@ -386,96 +386,15 @@ une consommation que tu ne reconnais pas est le signe d'une fuite.
 
 ## Développement
 
-```
-mkdir -p work claude
-echo ANIM_STUDIO_PORTS=26300-26302 > .env
-docker compose -p anim-studio up -d --build
-```
-
-La ligne `.env` (ignorée par git) garde la pile de dev sur 26300-26302, les
-ports que transfère le devcontainer, à l'écart d'un studio installé sur
-24300-24302.
-La page est sur http://localhost:26300, la page Réseau sur
-http://localhost:26302 (« Sites autorisés ») et l'aperçu des animations sur
-http://localhost:26301.
-`ANIM_STUDIO_PORTS=27000-27002` déplace les trois ports ensemble.
-
-`./work` et `./claude` doivent exister avant le premier `up` : sinon Docker
-les crée en root et l'app (uid 1000) ne peut pas y écrire.
-
-Les composants, leurs versions et la raison de leur choix :
-[docs/STACK.md](docs/STACK.md) (en anglais). Notes de version :
+Pour travailler sur le studio lui-même : [docs/WHERE.fr.md](docs/WHERE.fr.md)
+dit où se trouve chaque chose et comment le lancer depuis les sources,
+[docs/TESTING.fr.md](docs/TESTING.fr.md) ce qui est testé et ce qui ne l'est
+pas, et [docs/features/](docs/features/README.md) (en anglais) liste les
+fonctionnalités avec leurs fichiers. Les composants, leurs versions et la
+raison de leur choix : [docs/STACK.md](docs/STACK.md) (en anglais). Les règles
+de code et le kit qui les vérifie :
+[docs/dev/rules/](docs/dev/rules/comments.fr.md). Notes de version :
 [CHANGELOG.md](CHANGELOG.md).
-
-### Les deux dossiers
-
-- `work/` (`/work`) : uniquement les affaires de la personne —
-  `animations/`, `videos/`, `pages/`, `projects/`, `exports/`, `uploads/`,
-  `reference/` — et le dossier de travail de Claude. `work/.claude/` contient
-  le guide du studio (`CLAUDE.md`, chargé par Claude Code comme mémoire de
-  projet) et les skills. Le bac à sable des commandes de Claude Code laisse
-  à chaque session des `package-lock.json`, `yarn.lock`, `pnpm-lock.yaml`,
-  `bunfig.toml`, `.npmrc`, `.env*` et `node_modules/.bin` vides à sa racine
-  (la page les masque) ; `package.json` est un petit fichier écrit par le
-  serveur, puisque Node et Vite refusent un fichier vide.
-- `claude/` (`/home/node/.claude`, `CLAUDE_CONFIG_DIR`) : le dossier
-  personnel de Claude — l'historique (`projects/-work/*.jsonl`), la mémoire
-  automatique (`memory/`, le réglage géré `autoMemoryDirectory`), le
-  `CLAUDE.md` de la personne (un modèle est écrit s'il manque), les réglages.
-  Claude ne peut y écrire que dans `memory/` (interdictions par chemin exact
-  dans les réglages gérés du Dockerfile) ; ses commandes ne peuvent écrire
-  nulle part dedans. La page le montre sous Fichiers › « Claude ».
-
-Hors des deux, dans l'image : la boîte à outils dans `/node_modules` (un
-ancêtre de chaque dossier de `/work`, donc les imports nus se résolvent sans
-copie), les runtimes dans `/opt/anim-studio/runtime/`, servis par l'aperçu
-sur `/anim-runtime.js` et `/pages-runtime.js`.
-
-Une installation d'avant les deux dossiers : au démarrage, le serveur retire
-de `work/` la plomberie que les images précédentes y mettaient (guide,
-fichier de verrouillage, runtimes, copie de `node_modules`) quand c'est
-exactement ce qu'elles avaient écrit, et journalise ce qu'il a retiré ou
-laissé ; l'ancien volume nommé de Claude, `claude-home`, est monté en lecture
-seule et copié une fois dans `claude/`, quand `claude/projects` n'existe pas.
-
-### Docker dans un conteneur voisin (docker-in-docker)
-
-Quand le démon Docker est une autre machine ou un autre conteneur
-(`DOCKER_HOST=tcp://…`), les ports publiés vivent là-bas, pas sur ton
-localhost. Redirige-les :
-
-```
-node scripts/dev-forward.mjs
-```
-
-Il écoute sur localhost:26300-26302 et porte chaque connexion vers le même
-port de l'hôte Docker par `docker exec -i <helper>` — un petit conteneur Node
-sur le réseau de l'hôte Docker, qui relaie une connexion et la ferme quand
-l'un des deux côtés le fait — il n'a donc besoin que de l'API Docker. Les
-octets passent tels quels : la page voit toujours
-`Origin: http://localhost:26300`. Ctrl-C (ou SIGTERM) retire aussi le helper.
-
-### Tests
-
-```
-npm test
-```
-
-Tests unitaires et d'intégration dans le processus (gateway, contrôles
-d'Origin, gestion du token, relais du chat avec une doublure du SDK). Pour le
-chat de bout en bout sans vrai token, `test/compose.mock.yaml` fait parler
-Claude Code à une imitation scriptée de l'API Messages :
-
-```
-docker compose -p anim-studio -f compose.yaml -f test/compose.mock.yaml up -d
-node test/ws-client.mjs '{"type":"send","text":"ASK"}'
-docker compose -p anim-studio up -d --remove-orphans     # back to the real API
-```
-
-L'imitation comprend `ASK` (un AskUserQuestion), `ENV` (un appel Bash qui
-affiche l'environnement, `/proc/*/environ` et `ls /`), `RUN: <commande>`,
-`SLOW` (un long flux, pour essayer Stop) ; tout le reste reçoit une réponse
-courte.
 
 ## Licence
 
