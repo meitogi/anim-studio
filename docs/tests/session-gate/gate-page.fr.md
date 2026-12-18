@@ -1,0 +1,87 @@
+> English : [gate-page.md](gate-page.md)
+
+# `test/session-gate/gate-page.test.mjs`
+
+L'encart à la place de la zone de saisie quand une session est froide, longue ou un exemple livré ; ses deux sorties ; les pastilles.
+Chapitre : [README.fr.md](README.fr.md)
+
+## `test/session-gate/gate-page.test.mjs`
+
+Écran dans jsdom : la page de `test/session-gate/page.mjs` (le vrai `index.html` avec `app.js`, `activity.js`, `drafts.js`, `gate.js`, le WebSocket simulé et ce que la page envoie enregistré).
+
+### `cold : the gate replaces the box past the cache lifetime ; Joindre, drop and Envoyer off ; the 80 % band stays`
+
+Rien ne peut être tapé, joint ou déposé dans une session au cache expiré tant que la personne n'a pas choisi une sortie.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — cache de 59 min (durée 60) : zone, Joindre et Envoyer ouverts ; 72 min : raison `'cold'`, les trois fermés, texte « Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher. », boutons « Nouvelle session avec un résumé » (`primary gate-go`) et « Continuer ici quand même » ; `#composer` a `gated`, Joindre `aria-disabled="true"`, l'encart est juste avant `#prompt` ; un dépôt sur `#messages` est empêché et n'atteint jamais l'écouteur du chat ; à 85 % le bandeau rouge s'affiche et la raison reste `'cold'` ; « Continuer ici » ouvre la zone, le focus sur `#prompt` ; un cache neuf de 5 minutes donne `'long'`, puis à 6 min `'cold'`.
+- **Données** — messages `cache` et `context`, heures relatives à `Date.now()`.
+- **Limites** — `files.js` n'est pas chargé : le dépôt n'est vérifié que face à l'écouteur du chat ; Envoyer n'est lu que sur `#send`.
+</details>
+
+### `cold without a reply seen : the rail’s last message time ; a new session is never gated`
+
+Une session rouverte des jours plus tard reçoit l'encart avant même qu'une réponse ait renseigné la page sur son cache.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — une entrée du rail modifiée il y a 61 × 24 minutes donne `'cold'` et « dort depuis 24 h. » ; après une nouvelle session la zone est ouverte.
+- **Données** — `rail([{ id: A, title: 'Vieille', lastModified: now - 1464 min, example: false }])`, aucun message `cache`.
+- **Limites** — la raison « froid » vient du seul `lastModified` ; un seul contrôle pour la nouvelle session.
+</details>
+
+### `long : 59 % open, 60 % gated, its own words`
+
+Une conversation qui remplit le contexte est arrêtée avec des mots qui disent pourquoi, avant que Claude en oublie le début.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — 59 % (118 000 / 200 000) ouvert ; 60 % fermé `'long'`, texte « Cette conversation remplit 60 % du contexte. Plus elle est longue, plus Claude oublie le début. Une nouvelle session repart légère, avec un résumé. » ; le bandeau rouge caché à 60 %.
+- **Données** — deux messages `context`.
+- **Limites** — aucun message de cache, froid et long ne sont pas combinés ; le bandeau de 80 % n'est pas essayé ici.
+</details>
+
+### `« Nouvelle session avec un résumé » : the handoff, the draft follows into the new box unsent, Copier copies it`
+
+La sortie d'une session longue emporte le texte non envoyé dans la nouvelle session, et ne l'envoie jamais toute seule.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — à 65 % le brouillon s'affiche coupé, « « Ajoute un rebond sur le titre et un léger flou de mouvement… » », avec le texte entier en `title` ; le bouton dit « Nouvelle session avec un résumé (ton brouillon suit) » ; « Copier » copie le texte entier et devient « Copié » ; le clic envoie exactement `[{type:'handoff'}]`, le bouton « Claude écrit » est désactivé ; après le tour du résumé et la nouvelle session, la zone contient le texte entier, curseur à la fin, avec le focus, et aucun `send` n'est parti ; quand la nouvelle session est B, le brouillon de B est le texte et celui de A `''`.
+- **Données** — un brouillon tapé en français ; `context` 130 000 / 200 000 ; `navigator.clipboard.writeText` remplacé par un enregistreur.
+- **Limites** — le tour du résumé est joué par des messages envoyés à la main, pas par Claude ; le presse-papiers est une doublure.
+</details>
+
+### `a failed summary : the gate comes back, the draft stays where it was`
+
+Quand Claude ne peut pas écrire le résumé, la personne peut réessayer et le brouillon n'est pas perdu.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — après le clic et une `error` (« Le résumé pour la nouvelle session n'a pas pu être écrit. »), « Nouvelle session » est de nouveau actif ; une nouvelle session s'ouvre vide et le brouillon de A est toujours « Change la couleur ».
+- **Données** — texte en ligne, contexte à 65 %.
+- **Limites** — la visibilité de l'encart après l'erreur n'est pas vérifiée, seulement le bouton ; le texte de l'erreur à l'écran n'est pas lu.
+</details>
+
+### `example : « Refaire cet exemple » opens a new session with its first prompt as is, unsent ; the example untouched`
+
+Un exemple livré se rejoue dans une session neuve au lieu d'être modifié, avec son prompt prêt à retoucher.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — un historique de 3 messages et une entrée du rail `example: true` donnent `'example'`, texte « C’est un exemple livré avec le studio. Pour essayer, refais-le dans une nouvelle session : le prompt sera prêt, tu pourras le modifier. », boutons « Refaire cet exemple » / « Continuer ici quand même » ; le premier envoie exactement `[{type:'new'}]` ; la nouvelle zone contient « Fais une ouverture typographique pour « Le sel », 9:16. », avec le focus, rien d'envoyé, le brouillon de A `''` ; rouvrir A remet l'encart ; « Continuer ici » l'ouvre.
+- **Données** — `show(A, [3 messages d'historique])`, `rail([{ id: A, example: true, … }])`.
+- **Limites** — pas de cas où l'historique n'a aucun message de l'utilisateur ; la marque d'exemple ne vient que du rail.
+</details>
+
+### `chips : hover is a short detail, a click opens the Aide at the chip’s section`
+
+Chaque pastille en dit un peu au survol et mène à l'explication complète au clic.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — les clics sur `#context-gauge`, `#limit-5h`, `#cache-chip` envoient `anim:help` avec `usage#context`, `usage#limits`, `usage#cache` ; chaque infobulle a 4 lignes au plus et finit par « Clic : l’explication complète. » ; `aria-haspopup` vaut `dialog`.
+- **Données** — `context` à 1 %, `limits` avec une fenêtre de 5 heures à 10 %, `cache` de 3 min.
+- **Limites** — l'infobulle est lue comme du texte, aucun survol n'est affiché ; `#limit-week` n'est pas cliqué.
+</details>

@@ -76,6 +76,7 @@ Code, and the files in `work/uploads/`. Shapes : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/chat/](../../tests/chat/README.md)
 - `test/chat/chat-background.test.mjs` — one query per session, « Stop » on the shown one only,
   the cap of three with the text given back, restart, move, forget, token change, handoff.
 - `test/chat/chat-activity.test.mjs` — sub-agent rows, the context gauge, compact and handoff.

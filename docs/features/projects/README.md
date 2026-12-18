@@ -75,6 +75,7 @@ filter boxes are remembered by the browser. Shapes : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/projects/](../../tests/projects/README.md)
 - `test/projects/projects.test.mjs` — create, `-2`, rename, move, one owner, tags, recorded
   lines, delete refused with its message.
 - `test/projects/projects-dom.test.mjs` — the rail, folding, menus, band, filters, search,

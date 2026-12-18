@@ -78,6 +78,7 @@ et les cases de filtre sont retenus par le navigateur. Formes : [DATA.md](DATA.m
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/projects/](../../tests/projects/README.fr.md)
 - `test/projects/projects.test.mjs` — création, `-2`, renommage, déplacement, un seul projet,
   étiquettes, lignes notées, suppression refusée avec son message.
 - `test/projects/projects-dom.test.mjs` — la colonne, le repli, les menus, le bandeau, les

@@ -70,6 +70,7 @@ temporary file renamed, and keeps no state. Shapes : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/files/](../../tests/files/README.md)
 - `test/files/files.test.mjs` — Origin and Host, `..` and links out, listing, raw and ranges,
   uploads (streamed, 409, `unique`, over 4 GiB), zip, delete rules.
 - `test/files/files-roots.test.mjs` — Claude's home : read, edit, `memory/` only deletable, no upload.

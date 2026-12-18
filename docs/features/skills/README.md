@@ -66,4 +66,6 @@ Tests : `node --test test/skills/*.test.mjs` — the boot contract (`bootstrap`)
 tested : `node test/skills/measure-reload.mjs` runs the Claude Code binary against the mock API
 (`test/mock-api/`, no token) ; re-run it when the Claude Code version changes.
 
+The test book, each test explained (why, what it checks, its limits) : [tests/skills/](../../tests/skills/README.md)
+
 </details>

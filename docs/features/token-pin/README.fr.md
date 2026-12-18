@@ -73,6 +73,7 @@ restants. Ni le code ni la clé ne sont gardés. Formes : [DATA.md](DATA.md).
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/token-pin/](../../tests/token-pin/README.fr.md)
 - `test/token-pin/vault.test.mjs` — WebCrypto de Node : aller-retour, code faux, effacement à 5,
   l'essai compté d'abord, deux vérifications en même temps, un enregistrement modifié, pas de
   token en clair dans l'enregistrement.

@@ -56,4 +56,6 @@ Stored data : [DATA.md](DATA.md). Tests : `node --test test/session-gate/*.test.
 the rule's edges, drafts, the notice in jsdom, the Aide sections. The schema's source is
 [schema.excalidraw](schema.excalidraw) (excalidraw.com or the app ; export dark, 2×).
 
+The test book, each test explained (why, what it checks, its limits) : [tests/session-gate/](../../tests/session-gate/README.md)
+
 </details>

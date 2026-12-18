@@ -71,6 +71,7 @@ holds each pack's last use ; nothing else is kept. Shapes : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/packs/](../../tests/packs/README.md)
 - `test/packs/catalogue.test.mjs` — names, pinned versions, the five groups at the toolkit's
   versions, the catalogue outside the core inputs.
 - `test/packs/command.test.mjs` — `add` with an npm stand-in : `--ignore-scripts`, the record,

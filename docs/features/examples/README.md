@@ -71,6 +71,7 @@ with its time. Everything else is a copy the user owns. Shapes : [DATA.md](DATA.
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/examples/](../../tests/examples/README.md)
 - `test/examples/examples.test.mjs` — a fresh studio gets everything once ; deleted stays
   deleted ; a changed example is never overwritten ; a newer image delivers only what is new ; a
   deleted project is not made again ; an older install is merged into ; no Claude home.

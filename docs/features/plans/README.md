@@ -72,6 +72,7 @@ The plan is a Markdown file Claude writes and anyone can edit. The studio keeps 
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/plans/](../../tests/plans/README.md)
 - `test/plans/plans.test.mjs` — the shipped sample plan, `~~~`, CRLF, `-` in times, the error
   messages with their line, `listPlans` (no folder, a broken plan beside a good one, `done`),
   `GET /api/plans` with a good and a foreign Origin.

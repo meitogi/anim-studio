@@ -180,7 +180,8 @@
 			"template/package.json",
 			"template/toolkit/",
 			"scripts/dev-forward.mjs",
-			"scripts/feature-map.mjs"
+			"scripts/feature-map.mjs",
+			"scripts/test-book.mjs"
 		]
 	}
 }

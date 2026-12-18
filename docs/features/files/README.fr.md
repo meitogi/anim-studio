@@ -74,6 +74,7 @@ fichier temporaire renommé, et ne garde aucun état. Formes : [DATA.md](DATA.md
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/files/](../../tests/files/README.fr.md)
 - `test/files/files.test.mjs` — Origin et Host, `..` et liens vers l'extérieur, la liste, la
   lecture et les plages, les envois (en flux, 409, `unique`, plus de 4 Gio), le zip, les règles de suppression.
 - `test/files/files-roots.test.mjs` — le dossier de Claude : lecture, modification, seul

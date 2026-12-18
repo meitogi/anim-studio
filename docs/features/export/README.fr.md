@@ -78,6 +78,7 @@ navigateur demande d'abord). Seul le fichier vidéo est gardé. Les formes : [DA
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/export/](../../tests/export/README.fr.md)
 - `test/queue.test.mjs` — la barre et la file dans jsdom, sur le vrai `index.html` : ordre,
   annulation, lignes de résultat, téléchargement, compteur, notifications.
 - `test/blur.test.mjs` — les instants des sous-images et la moyenne en lumière linéaire.

@@ -74,6 +74,7 @@ complet de `PLAN.md` dans `docs/PLAN-FORMAT.md`.
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/plans/](../../tests/plans/README.fr.md)
 - `test/plans/plans.test.mjs` — le plan d'exemple livré, `~~~`, CRLF, `-` dans les heures, les
   messages d'erreur avec leur ligne, `listPlans` (sans dossier, un plan cassé à côté d'un bon,
   `done`), `GET /api/plans` avec une bonne et une mauvaise origine.

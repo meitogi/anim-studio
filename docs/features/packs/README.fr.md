@@ -74,6 +74,7 @@ un fichier des usages garde le dernier usage de chaque pack ; rien d'autre n'est
 
 ### Tests
 
+- Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/packs/](../../tests/packs/README.fr.md)
 - `test/packs/catalogue.test.mjs` — noms, versions figées, les cinq groupes aux versions de la
   boîte à outils, le catalogue hors des entrées du cœur.
 - `test/packs/command.test.mjs` — `add` avec un faux npm : `--ignore-scripts`, la fiche, rien

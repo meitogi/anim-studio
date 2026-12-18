@@ -102,6 +102,7 @@ layout ; the launcher's env and log lines : [DATA.md](DATA.md).
 
 ### Tests
 
+- The test book, each test explained (why, what it checks, its limits) : [tests/core-split/](../../tests/core-split/README.md)
 `test/core-split/` : `archive` (tar, semver, what is archived), `update` (a test key made in the
 test : install, bad signature, wrong sha256, wrong core, truncated archive, a path outside the
 app, nothing written each time ; the Origin check), `launch` (fake apps : newest valid, toolkit

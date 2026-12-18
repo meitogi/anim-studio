@@ -42,4 +42,6 @@ Ta version est gardée, tu compares, puis tu prends la nouvelle ou tu l'ignores.
 Les fichiers, les routes et les tests : [README.md § Technical](README.md#technical) ; les
 données : [DATA.md](DATA.md).
 
+Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/skills/](../../tests/skills/README.fr.md)
+
 </details>
