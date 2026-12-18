@@ -20,6 +20,7 @@ and why they were chosen are in [STACK.md](STACK.md).
 | `tools/gate/` | The rule kit : format, style and scoped tests, run by `npm run gate` and the pre-commit hook. Its rules : [dev/rules/](dev/rules/comments.md). |
 | `docs/` | This page, [TESTING.md](TESTING.md), [STACK.md](STACK.md), the formats ([PLAN-FORMAT.md](PLAN-FORMAT.md), [SECCOMP.md](SECCOMP.md)), the example prompts, `diagrams/`, `images/`. |
 | `docs/features/` | The studio by feature : [the list](features/README.md), [the words of the screens](features/GLOSSARY.md), one folder per feature. |
+| `docs/atlas/` | The atlas : every feature on the studio's screen, its page on a click ([below](#by-feature)). |
 | the root | `Dockerfile` (the app image), `compose.yaml` (build locally), `compose.release.yaml` + `install.sh` / `install.ps1` (what a user runs), `seccomp.json`, `package.json` (the one version number), `.github/workflows/image.yml` (the images, on a tag). |
 
 Two folders exist only on a machine that runs the studio, both git-ignored : `work/`
@@ -42,6 +43,13 @@ The source stays where it is (`server/`, `web/`…) : each of those folders is a
 of the image. A new file goes in [features.json](features/features.json), under its
 feature or under « shared » ; `node scripts/feature-map.mjs --check` (run by
 `npm test`) fails while a file is in none.
+
+**The atlas** shows the same pages drawn on the studio's screen : each feature where
+it lives, its short text on hover, its three levels on a click. From the app's folder,
+`wtf docs atlas` (or `node scripts/atlas.mjs`) serves it on http://localhost:26304/ ;
+`node scripts/atlas.mjs --build` writes `docs/atlas/dist/atlas.html`, one file that
+opens without a server. A feature's place is its `zone`, `icon` and `label` in
+features.json ; a feature with no page shows « à écrire », and `npm test` fails.
 
 ## To change X, open Y
 
