@@ -1,0 +1,202 @@
+// The gate in the page (web/gate.js) : in place of the prompt box when the
+// shown session is cold, long or a shipped example ; its two ways out ; the
+// draft shown with « Copier » and carried ; the chips open the Aide.
+
+import { after, test } from 'node:test'
+import assert from 'node:assert/strict'
+import { A, B, closePages, fresh, page, show } from './page.mjs'
+
+after(closePages)
+/** `n` minutes in ms. */
+const min = (n) => n * 60_000
+
+/** What the composer shows : the gate's reason, the box, Joindre, Envoyer. */
+function composer($) {
+	return {
+		reason: $('gate').hidden ? null : $('gate').dataset.reason,
+		box: !$('prompt').hidden,
+		attach: !$('chat-pick').disabled,
+		send: !$('send').disabled,
+	}
+}
+const OPEN = { reason: null, box: true, attach: true, send: true }
+/** The composer gated for `reason`. */
+const gated = (reason) => ({ reason, box: false, attach: false, send: false })
+
+test('cold : the gate replaces the box past the cache lifetime ; Joindre, drop and Envoyer off ; the 80 % band stays', () => {
+	const { w, $, receive, button } = page()
+	show(receive, A)
+	const now = Date.now()
+	receive({ type: 'cache', at: now - min(59), now, ttl: 60 })
+	assert.deepEqual(composer($), OPEN, '59 min of a 1-hour cache : open')
+	receive({ type: 'cache', at: now - min(72), now, ttl: 60 })
+	assert.deepEqual(composer($), gated('cold'))
+	assert.equal(
+		$('gate').querySelector('.gate-reason').textContent,
+		'Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher.',
+	)
+	assert.deepEqual(
+		[...$('gate').querySelectorAll('button')].map((b) => [b.textContent, b.className]),
+		[
+			['Nouvelle session avec un résumé', 'primary gate-go'],
+			['Continuer ici quand même', 'gate-stay'],
+		],
+	)
+	assert.ok($('composer').classList.contains('gated'))
+	assert.equal($('composer').querySelector('label.attach').getAttribute('aria-disabled'), 'true')
+	assert.equal($('gate').nextElementSibling, $('prompt'), 'in the box’s place')
+
+	// A file dropped on the chat is stopped before files.js sees it.
+	let reached = false
+	w.document.querySelector('.chat').addEventListener('drop', () => (reached = true))
+	const drop = new w.Event('drop', { bubbles: true, cancelable: true })
+	$('messages').dispatchEvent(drop)
+	assert.equal(reached, false)
+	assert.equal(drop.defaultPrevented, true)
+
+	receive({ type: 'context', used: 170_000, max: 200_000, percent: 85 })
+	assert.equal($('context-warning').hidden, false, 'the red band of 80 % is still there')
+	assert.equal(composer($).reason, 'cold', 'cold before long')
+
+	// « Continuer ici quand même » : the box back, until the next expiry.
+	button('Continuer ici').click()
+	assert.deepEqual(composer($), OPEN)
+	assert.equal(w.document.activeElement, $('prompt'))
+	receive({ type: 'cache', at: now, now, ttl: 5 })
+	assert.equal(composer($).reason, 'long', 'a reply : warm again, but 85 % stays long')
+	button('Continuer ici').click()
+	receive({ type: 'cache', at: now - min(6), now, ttl: 5 })
+	assert.equal(composer($).reason, 'cold', 'a new pause past the 5-minute cache gates again')
+})
+
+test('cold without a reply seen : the rail’s last message time ; a new session is never gated', () => {
+	const { $, receive, rail } = page()
+	show(receive, A)
+	rail([{ id: A, title: 'Vieille', lastModified: Date.now() - min(61 * 24), example: false }])
+	assert.deepEqual(composer($), gated('cold'))
+	assert.match($('gate').textContent, /dort depuis 24 h\./)
+	fresh(receive)
+	assert.deepEqual(composer($), OPEN)
+})
+
+test('long : 59 % open, 60 % gated, its own words', () => {
+	const { $, receive } = page()
+	show(receive, A)
+	receive({ type: 'context', used: 118_000, max: 200_000, percent: 59 })
+	assert.deepEqual(composer($), OPEN)
+	receive({ type: 'context', used: 120_000, max: 200_000, percent: 60 })
+	assert.deepEqual(composer($), gated('long'))
+	assert.equal(
+		$('gate').querySelector('.gate-reason').textContent,
+		'Cette conversation remplit 60 % du contexte. Plus elle est longue, plus Claude oublie le début. Une nouvelle session repart légère, avec un résumé.',
+	)
+	assert.equal($('context-warning').hidden, true, 'below 80 % : no red band')
+})
+
+test('« Nouvelle session avec un résumé » : the handoff, the draft follows into the new box unsent, Copier copies it', async () => {
+	const { $, receive, sent, copied, type, button, w } = page()
+	show(receive, A)
+	type('Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
+	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
+	assert.equal(composer($).reason, 'long')
+	const draft = $('gate').querySelector('.gate-draft')
+	assert.equal(
+		draft.querySelector('.gate-draft-text').textContent,
+		'« Ajoute un rebond sur le titre et un léger flou de mouvement… »',
+	)
+	assert.equal(draft.title, 'Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
+	assert.equal(button('Nouvelle session').textContent, 'Nouvelle session avec un résumé (ton brouillon suit)')
+	button('Copier').click()
+	await new Promise((r) => setTimeout(r, 0))
+	assert.deepEqual(copied, ['Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent'])
+	assert.equal(button('Copié').textContent, 'Copié')
+
+	const before = sent.length
+	button('Nouvelle session').click()
+	assert.deepEqual(sent.slice(before), [{ type: 'handoff' }], 'the summary asked to this session, nothing else sent')
+	assert.equal(button('Claude écrit').disabled, true)
+
+	// The server : the old session writes the paragraph, then shows the new one and sends it there.
+	receive({ type: 'state', busy: true, sessionId: A, project: null, pending: [] })
+	receive({ type: 'result', subtype: 'success', isError: false })
+	fresh(receive)
+	assert.deepEqual(composer($), OPEN)
+	assert.equal(
+		$('prompt').value,
+		'Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent',
+	)
+	await Promise.resolve()
+	assert.equal(w.document.activeElement, $('prompt'), 'the caret in the box')
+	assert.equal($('prompt').selectionStart, $('prompt').value.length)
+	assert.equal(sent.filter((m) => m.type === 'send').length, 0, 'the draft is not sent')
+	receive({ type: 'user', text: 'Résumé : le titre est animé…' })
+	receive({ type: 'state', busy: true, sessionId: B, project: null, pending: [] })
+	assert.equal(w.draftOf(B), 'Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
+	assert.equal(w.draftOf(A), '', 'the draft moved : the old session keeps none')
+})
+
+test('a failed summary : the gate comes back, the draft stays where it was', () => {
+	const { $, receive, type, button, w } = page()
+	show(receive, A)
+	type('Change la couleur')
+	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
+	button('Nouvelle session').click()
+	receive({ type: 'error', message: "Le résumé pour la nouvelle session n'a pas pu être écrit." })
+	assert.equal(button('Nouvelle session').disabled, false)
+	fresh(receive)
+	assert.equal($('prompt').value, '', 'no carry left over for a later new session')
+	assert.equal(w.draftOf(A), 'Change la couleur')
+})
+
+test('example : « Refaire cet exemple » opens a new session with its first prompt as is, unsent ; the example untouched', () => {
+	const { $, receive, rail, sent, button, w } = page()
+	show(receive, A, [
+		{ role: 'user', text: 'Fais une ouverture typographique pour « Le sel », 9:16.' },
+		{ role: 'assistant', text: 'Animation prête : ouverture-typo' },
+		{ role: 'user', text: 'Plus lent.' },
+	])
+	rail([{ id: A, title: 'Ouverture typo', lastModified: Date.now(), example: true }])
+	assert.deepEqual(composer($), gated('example'))
+	assert.equal(
+		$('gate').querySelector('.gate-reason').textContent,
+		'C’est un exemple livré avec le studio. Pour essayer, refais-le dans une nouvelle session : le prompt sera prêt, tu pourras le modifier.',
+	)
+	assert.deepEqual(
+		[...$('gate').querySelectorAll('button')].map((b) => b.textContent),
+		['Refaire cet exemple', 'Continuer ici quand même'],
+	)
+	const before = sent.length
+	button('Refaire cet exemple').click()
+	assert.deepEqual(sent.slice(before), [{ type: 'new' }], 'a new session ; nothing asked of the example')
+	fresh(receive)
+	assert.deepEqual(composer($), OPEN)
+	assert.equal($('prompt').value, 'Fais une ouverture typographique pour « Le sel », 9:16.')
+	assert.equal(sent.filter((m) => m.type === 'send').length, 0)
+	assert.equal(w.draftOf(A), '')
+
+	// Back to the example : still gated ; « Continuer ici » opens its box.
+	show(receive, A, [{ role: 'user', text: 'Fais une ouverture typographique pour « Le sel », 9:16.' }])
+	assert.deepEqual(composer($), gated('example'))
+	button('Continuer ici').click()
+	assert.deepEqual(composer($), OPEN)
+})
+
+test('chips : hover is a short detail, a click opens the Aide at the chip’s section', () => {
+	const { $, receive, helps } = page()
+	receive({ type: 'context', used: 1_000, max: 200_000, percent: 1 })
+	receive({
+		type: 'limits',
+		five_hour: { percent: 10, resetsAt: Date.now() + min(60), status: 'allowed' },
+		source: 'headers',
+	})
+	receive({ type: 'cache', at: 0, now: min(3), ttl: 60 })
+	$('context-gauge').click()
+	$('limit-5h').click()
+	$('cache-chip').click()
+	assert.deepEqual(helps, ['usage#context', 'usage#limits', 'usage#cache'])
+	for (const id of ['context-gauge', 'limit-5h', 'cache-chip']) {
+		assert.ok($(id).dataset.tip.split('\n').length <= 4, `${id} : a few lines`)
+		assert.match($(id).dataset.tip, /\nClic : l’explication complète\.$/)
+		assert.equal($(id).getAttribute('aria-haspopup'), 'dialog')
+	}
+})

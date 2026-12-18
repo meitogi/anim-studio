@@ -15,6 +15,7 @@ after(() => {
 	for (const w of windows) w.close()
 })
 
+/** The page in jsdom with activity.js, app.js and drafts.js ; the socket recorded. */
 function page({ confirm = true } = {}) {
 	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
 		url: 'http://127.0.0.1:26300/',
@@ -28,9 +29,11 @@ function page({ confirm = true } = {}) {
 	w.WebSocket = class {
 		static OPEN = 1
 		readyState = 1
+		/** Records what the page sends. */
 		send(text) {
 			sent.push(JSON.parse(text))
 		}
+		/** The socket's events : none in these tests. */
 		addEventListener() {}
 	}
 	w.parseMessage = parseMessage
@@ -41,21 +44,27 @@ function page({ confirm = true } = {}) {
 		asked.push({ title, ok })
 		return confirm
 	}
+	/** A web/ file's source, its imports and exports stripped, to eval in the page. */
 	const source = (file) =>
 		readFileSync(new URL(file, web), 'utf8')
 			.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
 			.replace(/^export /gm, '')
 	// activity.js in its own scope : its helpers share names with app.js's (two modules in the page).
-	w.eval(`(() => { ${source('activity.js')}\n;window.WARN_AT = WARN_AT })()`)
+	w.eval(`(() => { ${source('gate-rule.js')}\n${source('activity.js')}\n;window.WARN_AT = WARN_AT })()`)
 	w.eval(source('copy.js'))
 	// Eval code keeps its consts to itself : app.js's receive() is handed out.
 	w.eval(`${source('app.js')}\n;window.receive = receive`)
+	// drafts.js fills the new session's box (the cache's « Reprendre en nouvelle session »).
+	w.eval(`(() => { ${source('drafts.js')} })()`)
 	const receive = w.receive
+	/** The element of id `id`. */
 	const $ = (id) => w.document.getElementById(id)
+	/** Lets pending timers and promises run. */
 	const settle = () => new Promise((r) => setTimeout(r, 0))
 	return { w, $, receive, sent, asked, settle }
 }
 
+/** An Activité row as the server sends it. */
 const row = (id, kind, state, extra = {}) => ({
 	id,
 	kind,
@@ -70,6 +79,8 @@ const row = (id, kind, state, extra = {}) => ({
 
 test('gauge : a discreet percentage, red with a warning that cannot be closed from 80 %', () => {
 	const { w, $, receive } = page()
+	const helps = []
+	w.document.addEventListener('anim:help', (e) => helps.push(e.detail))
 	assert.equal(w.WARN_AT, 80)
 	assert.equal($('context-gauge').hidden, true, 'nothing before the first reading')
 	receive({ type: 'context', used: 84_000, max: 200_000, percent: 42 })
@@ -82,17 +93,12 @@ test('gauge : a discreet percentage, red with a warning that cannot be closed fr
 		`${(2 * Math.PI * 9 * 0.42).toFixed(2)} ${(2 * Math.PI * 9).toFixed(2)}`,
 	)
 	$('context-gauge').click()
-	assert.equal($('context-gauge').classList.contains('open'), true, 'a click pins the explanation')
-	$('messages').click()
-	assert.equal($('context-gauge').classList.contains('open'), false, 'a click elsewhere closes it')
-	assert.match(
+	assert.deepEqual(helps, ['usage#context'], 'a click opens the Aide at the context section')
+	assert.equal($('context-gauge').classList.contains('open'), false, 'nothing pinned')
+	assert.equal(
 		$('context-gauge').dataset.tip,
-		/Mémoire de la conversation : .+ tokens sur .+\.\n.*\nÀ 80 % : passe à une nouvelle session/s,
-		'the hover explanation carries the numbers and what to do',
-	)
-	assert.match(
-		$('context-gauge').dataset.tip,
-		/\nC'est la mémoire de cette conversation-ci ; les limites 5 h et semaine, elles, sont celles de ton compte\.$/,
+		"Mémoire de la conversation : 84\u202f000 tokens sur 200\u202f000.\nÀ 60 %, le studio propose une nouvelle session ; à 80 %, il demande de s'arrêter.\nClic : l’explication complète.",
+		'the hover detail : the numbers and the thresholds',
 	)
 	assert.equal($('context-gauge').classList.contains('danger'), false)
 	assert.equal($('context-warning').hidden, true)
@@ -181,6 +187,7 @@ test('Activité : a one-line count, the list on click, ended rows fade after the
 	assert.equal($('activity-list').hidden, false)
 	assert.equal($('activity-strip').getAttribute('aria-expanded'), 'true')
 	const items = [...$('activity-rows').children]
+	/** The text of a row's part `cls`. */
 	const text = (li, cls) => li.querySelector(cls)?.textContent
 	assert.deepEqual(
 		items.map((li) => [
@@ -238,6 +245,7 @@ const at = (days, h, m = 0) => {
 	d.setHours(h, m, 0, 0)
 	return d.getTime()
 }
+/** A limit window as the server sends it. */
 const win = (percent, resetsAt, status = 'allowed') => ({ percent, resetsAt, status })
 
 test('limits : nothing until a window is known, then only the windows known', () => {
@@ -252,18 +260,14 @@ test('limits : nothing until a window is known, then only the windows known', ()
 	assert.equal($('limit-5h').hidden, false)
 	assert.equal($('limit-5h').textContent, '34 %')
 	assert.ok($('limit-5h').querySelector('svg'), 'an icon before the number')
-	assert.match($('limit-5h').getAttribute('aria-label'), /^5 h : 34 %\. Ton abonnement Claude/)
+	assert.match($('limit-5h').getAttribute('aria-label'), /^5 h : 34 %\. Les limites de ton abonnement Claude/)
 	assert.equal($('limit-week').hidden, true)
 	const tip = $('limit-5h').dataset.tip
-	assert.match(
-		tip,
-		/^Ton abonnement Claude \(Pro, Max\) limite l'usage sur 5 heures glissantes et sur 7 jours ; tout ce que Claude fait ici compte, comme dans Claude Code ou claude\.ai\.\n/,
-	)
+	assert.match(tip, /^Les limites de ton abonnement Claude, pour tout ton compte\.\n/)
 	assert.match(tip, /\n5 heures glissantes : 34 % utilisés, se réinitialise demain à 15 h 20\.\n/)
-	assert.match(tip, /\nSi une limite est atteinte : attends sa réinitialisation, rien n'est perdu/)
 	assert.match(
 		tip,
-		/\nCes valeurs se mettent à jour après chaque réponse de Claude\.$/,
+		/\nCes valeurs se mettent à jour après chaque réponse de Claude\.\nClic : l’explication complète\.$/,
 		'headers only : said when they update',
 	)
 
@@ -296,6 +300,7 @@ test('limits : nothing until a window is known, then only the windows known', ()
 
 test('limits : orange from 80 %, red when the window is rejected', () => {
 	const { $, receive } = page()
+	/** The chip's colour classes. */
 	const cls = (id) => ['warn', 'danger'].filter((c) => $(id).classList.contains(c)).join(' ')
 	receive({ type: 'limits', five_hour: win(79, at(1, 10)), seven_day: win(80, at(3, 9)), source: 'headers' })
 	assert.equal(cls('limit-5h'), '')
@@ -322,27 +327,19 @@ test('cache : hidden before the first reply, minutes since it, red past its life
 	receive({ type: 'cache', at: 1_000_000, now: 1_000_000 + 12 * 60_000 + 5_000, ttl: 60 })
 	assert.equal($('cache-chip').hidden, false)
 	assert.equal($('cache-chip').textContent, '12 min')
-	assert.match(
+	assert.equal(
 		$('cache-chip').getAttribute('aria-label'),
-		/^Cache : 12 min\. Dernière réponse de Claude il y a 12 min\.\n/,
-	)
-	assert.match(
-		$('cache-chip').dataset.tip,
-		/après 60 min sans réponse, il expire et le prochain message relit toute la conversation : c'est plus lent et ça compte davantage dans les limites 5 h et semaine\.\n.*« Reprendre en nouvelle session »/s,
+		'Cache : 12 min. Dernière réponse de Claude il y a 12 min ; le cache dure 60 min.\nClic : l’explication complète.',
 	)
 	assert.equal($('cache-chip').classList.contains('danger'), false)
 	assert.equal($('cache-resume').hidden, true, 'the resume button waits for the expiry')
-	$('cache-chip').click()
-	assert.equal($('cache-resume').hidden, false, 'or for the bubble pinned open')
-	$('messages').click()
-	assert.equal($('cache-resume').hidden, true)
 
 	receive({ type: 'cache', at: now - 61 * 60_000, now, ttl: null })
 	assert.equal($('cache-chip').textContent, '61 min')
 	assert.equal($('cache-chip').classList.contains('danger'), true)
 	assert.match(
 		$('cache-chip').getAttribute('aria-label'),
-		/^Cache : 61 min, expiré\. Cache expiré : plus de 60 min sans réponse de Claude\./,
+		/^Cache : 61 min, expiré\. Cache expiré : plus de 60 min sans réponse de Claude, le prochain message relit toute la conversation\./,
 	)
 	assert.match($('cache-chip').dataset.tip, /\(Durée du cache non indiquée par les réponses : 60 min supposées\.\)/)
 	assert.equal($('cache-resume').hidden, false)
@@ -375,7 +372,7 @@ function card(w, title, data) {
 	d.getElementById('messages').append(c)
 }
 
-test('« Reprendre en nouvelle session » : a new session, the composer pre-filled with the last card, not sent', () => {
+test('« Reprendre en nouvelle session » : a new session, the composer pre-filled with the last card, not sent', async () => {
 	const { w, $, receive, sent } = page()
 	card(w, 'Plan nitrites', { plan: 'nitrites' })
 	card(w, 'Nitrites — titre', { anim: 'nitrites-s01-titre' })
@@ -389,6 +386,8 @@ test('« Reprendre en nouvelle session » : a new session, the composer pre-fill
 		[{ type: 'new' }],
 		'a new session through « + Nouvelle session », nothing asked to the old one, nothing sent',
 	)
+	receive({ type: 'reset' })
+	await Promise.resolve()
 	const prompt = $('prompt')
 	assert.equal(prompt.value, 'Reprends : Nitrites — titre (animations/nitrites-s01-titre/)\n')
 	assert.equal(prompt.selectionStart, prompt.value.length, 'the caret on the empty line')
@@ -401,6 +400,7 @@ test('« Reprendre en nouvelle session » : a plan card, else the session title'
 	card(w, 'Plan nitrites', { plan: 'nitrites' })
 	receive({ type: 'cache', at: 0, now: 70 * 60_000, ttl: 60 })
 	$('cache-resume').click()
+	receive({ type: 'reset' })
 	assert.equal($('prompt').value, 'Reprends : Plan nitrites (videos/nitrites/PLAN.md)\n')
 
 	$('messages').replaceChildren()
@@ -409,12 +409,14 @@ test('« Reprendre en nouvelle session » : a plan card, else the session title'
 		'<button aria-current="true"><span class="initial">NI</span><span class="title">Nitrites, la vidéo</span></button>'
 	$('session-list').replaceChildren(li)
 	$('cache-resume').click()
+	receive({ type: 'reset' })
 	assert.equal($('prompt').value, 'Reprends : Nitrites, la vidéo\n')
 })
 
 test('bubbles : hung from the action row, never wider than it (no overflow at 400 px)', () => {
 	const { $ } = page()
 	const css = readFileSync(new URL('activity.css', web), 'utf8')
+	/** The body of CSS rule `sel`. */
 	const rule = (sel) => {
 		const i = css.indexOf(`${sel} {`)
 		assert.notEqual(i, -1, sel)
@@ -422,7 +424,7 @@ test('bubbles : hung from the action row, never wider than it (no overflow at 40
 	}
 	assert.match(rule('#composer .composer-actions'), /position: relative/)
 	assert.doesNotMatch(rule('.usage-chip'), /position/, "a chip is not the bubble's containing block")
-	const bubble = rule('.usage-chip.open::after')
+	const bubble = rule('.usage-chip:hover::after, .usage-chip:focus-visible::after')
 	assert.match(bubble, /right: 0;/)
 	assert.match(bubble, /width: min\(20rem, 100%\);/)
 	assert.match(bubble, /box-sizing: border-box/)
