@@ -1,7 +1,7 @@
-// Paramètres : a dialog with three tabs — Token (the token window ; its
+// Paramètres : a dialog with four tabs — Token (the token window ; its
 // logic stays in app.js), Raccourcis (shortcuts.js : re-assign a key, refused
-// when another action holds it, back to the default per line or for all)
-// and Notifications (the switch ; notify.js). A dialog rather than a panel
+// when another action holds it, back to the default per line or for all),
+// Notifications (the switch ; notify.js) and Stockage (the packs ; storage.js). A dialog rather than a panel
 // view : it sits over whatever the panel shows, beside the chat or « en
 // grand », without replacing it, and the first-load token prompt needs a
 // modal anyway.
@@ -165,7 +165,7 @@ function record(e) {
 let dialog = null
 let show = null
 
-/** Opens Paramètres on `tab` : token, shortcuts or notify. */
+/** Opens Paramètres on `tab` : token, shortcuts, notify or storage. */
 export function openSettings(tab = 'token') {
 	show(tab)
 	openModal(dialog)

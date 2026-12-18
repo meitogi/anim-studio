@@ -1,0 +1,45 @@
+{
+	"about": "The packs Claude can install on demand (runtime/anim-pack.mjs), each a group of libraries at pinned versions. A pack whose packages are all in the toolkit manifest (template/toolkit/package.json) is bundled : nothing to install. docs/features/packs/",
+	"packs": {
+		"pixi": {
+			"label": "2D GPU (PixiJS)",
+			"for": "Thousands of sprites or particles in 2D, GPU filters.",
+			"packages": { "pixi.js": "8.23.0", "pixi-filters": "6.1.5" }
+		},
+		"icons": {
+			"label": "Icônes",
+			"for": "SVG icons : Lucide, Tabler, and brand logos (Simple Icons).",
+			"packages": { "lucide-static": "1.88.0", "@tabler/icons": "3.55.0", "simple-icons": "16.40.0" }
+		},
+		"noto": {
+			"label": "Emoji et Noto",
+			"for": "Colour emoji and Noto Sans (scripts the Latin fonts lack).",
+			"packages": { "@fontsource/noto-color-emoji": "5.3.4", "@fontsource/noto-sans": "5.3.1" }
+		},
+		"lottie": {
+			"label": "Lottie",
+			"for": "A Lottie JSON file played frame by frame (lottie-web).",
+			"packages": { "lottie-web": "5.13.0" }
+		},
+		"gl-transitions": {
+			"label": "Transitions GL",
+			"for": "GLSL transitions between two images or scenes.",
+			"packages": { "gl-transitions": "3.7.0" }
+		},
+		"dotlottie": {
+			"label": "dotLottie",
+			"for": "A .lottie file (what LottieFiles serves today), or Lottie JSON.",
+			"packages": { "@lottiefiles/dotlottie-web": "0.84.0" }
+		},
+		"rapier": {
+			"label": "Physique Rapier",
+			"for": "Deterministic 2D or 3D physics : piles of falling objects, many collisions.",
+			"packages": { "@dimforge/rapier3d-compat": "0.21.0", "@dimforge/rapier2d-compat": "0.21.0" }
+		},
+		"rive": {
+			"label": "Rive",
+			"for": "A .riv file made in the Rive editor.",
+			"packages": { "@rive-app/canvas": "2.61.0" }
+		}
+	}
+}

@@ -27,6 +27,7 @@ import { pipeline } from 'node:stream/promises'
 import { hostAllowed, originAllowed } from './origin.mjs'
 import { handlePagesApi } from './pages.mjs'
 import { runtimes } from '../runtime/vite.config.mjs'
+import { STORE, packsResolver } from '../runtime/packs.mjs'
 
 const WORK = process.env.WORK_DIR || '/work'
 const RUNTIME = join(dirname(fileURLToPath(import.meta.url)), '..', 'runtime')
@@ -70,8 +71,9 @@ function plain(res, status, text) {
 /**
  * Serves `work` read-only on `port` through Vite (dev server : bare imports
  * resolved up the folders — an animation's own node_modules, then the
- * toolkit in /node_modules — reload when Claude edits a file), plus
- * /anim-runtime.js and /pages-runtime.js from `runtime`.
+ * toolkit in /node_modules, then the pack store `packs` — reload when Claude
+ * edits a file), plus /anim-runtime.js and /pages-runtime.js from `runtime`.
+ * `onPackUse(pack)` is called when an import resolves from the store.
  * Resolves to the http.Server once listening.
  */
 export async function startPreview({
@@ -80,6 +82,8 @@ export async function startPreview({
 	host,
 	runtime = RUNTIME,
 	toolkit = process.env.TOOLKIT_DIR || '/node_modules',
+	packs = STORE,
+	onPackUse = () => {},
 } = {}) {
 	const { createServer } = await import('vite')
 	const server = http.createServer()
@@ -93,11 +97,11 @@ export async function startPreview({
 		server: {
 			middlewareMode: true,
 			hmr: { server },
-			fs: { strict: true, allow: [work, runtime, toolkit] },
+			fs: { strict: true, allow: [work, runtime, toolkit, packs] },
 			allowedHosts: ['localhost', '127.0.0.1'],
 			watch: { ignored: ['**/exports/**'] },
 		},
-		plugins: [runtimes(runtime)],
+		plugins: [runtimes(runtime), packsResolver({ store: packs, onUse: onPackUse })],
 	})
 	server.on('request', (req, res) => {
 		if (!hostAllowed(req)) return plain(res, 403, 'host refused\n')

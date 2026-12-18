@@ -137,6 +137,19 @@
 			"files": ["web/update.js", "scripts/app-archive.mjs", "scripts/core-inputs.mjs", "scripts/core-layers.mjs"],
 			"docs": ["docs/features/core-split/README.md", "docs/features/core-split/DATA.md"]
 		},
+		"packs": {
+			"screen": "Paramètres › Stockage",
+			"line": "Libraries Claude installs on demand into a store outside the image (one command), remembered, resolved by the preview and the build check after the toolkit ; the Storage view shows size and last use and removes one in a click.",
+			"files": [
+				"runtime/packs.json",
+				"runtime/packs.mjs",
+				"runtime/anim-pack.mjs",
+				"server/packs.mjs",
+				"web/storage.js",
+				"web/storage.css"
+			],
+			"docs": ["docs/features/packs/README.md", "docs/features/packs/DATA.md", "docs/LIBRARIES.md#packs"]
+		},
 		"layout": {
 			"screen": "The panel and its tabs, Paramètres",
 			"line": "The page's frame : side panel, tabs, « en grand », addresses and Back / Forward, shortcuts, notifications.",

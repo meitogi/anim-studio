@@ -341,6 +341,39 @@ Icons (SVG) : `lucide-static`, `@tabler/icons`, `simple-icons` (brand
 logos : CC0 files, but the brands belong to their owners — same rule as
 above).
 
+**Packs** : libraries outside the toolkit that anim-studio knows, installed
+on demand into a shared store (every animation sees them) with one command,
+a few seconds through the gateway. Install the pack **before** writing its
+import, then import by bare name : the preview, the build check and
+`check.mjs` resolve it after the animation's folder and the toolkit. The
+person sees each pack's size in Paramètres › Stockage and may remove it :
+an animation importing a removed pack needs it installed again before you
+work on it (the build check fails with « failed to resolve import »).
+
+```
+node /opt/anim-studio/runtime/anim-pack.mjs add <pack>
+node /opt/anim-studio/runtime/anim-pack.mjs list
+```
+
+Which pack :
+- a `.lottie` file (what LottieFiles serves today), or Lottie JSON with the
+  maintained player : `dotlottie` (`@lottiefiles/dotlottie-web`). Load its
+  WASM from the pack, never from a CDN : `import wasm from
+  '@lottiefiles/dotlottie-web/dotlottie-player.wasm?url'`, then
+  `DotLottie.setWasmUrl(wasm)` before the first player ; place frames from
+  the timeline with `setFrame(n)`, never its own playback.
+- physics that must replay to the bit (piles of falling objects, many
+  collisions) : `rapier` (`@dimforge/rapier3d-compat`,
+  `@dimforge/rapier2d-compat`) ; `await RAPIER.init()` at the module's top
+  level, `build()` stays sync ; simulate the frames in order from `t = 0`
+  and seek into the recorded frames.
+- a `.riv` file from the Rive editor : `rive` (`@rive-app/canvas`) ; WASM
+  from the pack too : `import wasm from '@rive-app/canvas/rive.wasm?url'`,
+  `RuntimeLoader.setWasmUrl(wasm)`.
+- `pixi`, `icons`, `noto`, `lottie`, `gl-transitions` : today in the
+  toolkit — the command says so and installs nothing ; a later version may
+  move them out, and the same command will install them then.
+
 **Adding a package** : `npm install` at the top of `/work` cannot work
 (its `package.json` is read-only for you). Install it **in the animation's
 folder** instead — imports resolve from there first, then from the toolkit :

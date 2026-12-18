@@ -15,6 +15,11 @@
 import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { join, resolve, dirname } from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
+import { registerHooks } from 'node:module'
+import { packsNodeResolve } from './packs.mjs'
+
+// A pack's import resolves here as in Aperçu : after the folder and the toolkit, from the pack store.
+registerHooks({ resolve: packsNodeResolve() })
 
 const arg = process.argv[2]
 if (!arg) {

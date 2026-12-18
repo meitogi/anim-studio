@@ -36,6 +36,7 @@ import { handleParams } from './params.mjs'
 import { handlePagesList } from './pages.mjs'
 import { PAGE_HEADER, pageRefusal } from './page-guard.mjs'
 import { createSkills, NEW_DIR } from './skills.mjs'
+import { createPacks } from './packs.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -426,6 +427,7 @@ export function createServer({
 	files = createFiles({ work }),
 	skills = createSkills({ work, template: join(ROOT, 'template') }),
 	projects = createProjects({ work }),
+	packs = createPacks({ work }),
 	terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK, running: (id) => chat.running(id) }),
 }) {
 	let libs = null
@@ -468,6 +470,7 @@ export function createServer({
 				if (files(req, res, path)) return
 				if (skills(req, res, path)) return
 				if (projects.handle(req, res, path)) return
+				if (packs.handle(req, res, path)) return
 			} catch (e) {
 				return json(res, 400, { error: 'bad request' })
 			}
@@ -569,9 +572,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		return railSessions({ list, claudeDir: process.env.CLAUDE_CONFIG_DIR, delivered })
 	}
 	const deletion = createSessions({ chat, projects })
-	createServer({ tokens, chat, sessions, deletion, projects }).listen(PAGE_PORT, () =>
+	const packs = createPacks({ work: WORK })
+	createServer({ tokens, chat, sessions, deletion, projects, packs }).listen(PAGE_PORT, () =>
 		console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`),
 	)
-	startPreview({ work: WORK, port: PREVIEW_PORT }).catch((e) => console.error(`preview: ${e.message}`))
+	startPreview({ work: WORK, port: PREVIEW_PORT, onPackUse: packs.used }).catch((e) =>
+		console.error(`preview: ${e.message}`),
+	)
 	process.on('SIGTERM', () => process.exit(0))
 }

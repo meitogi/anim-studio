@@ -14,6 +14,9 @@
 //          ends with X, as a model following that rule would
 //   PRETE → a reply ending with an « Animation prête » line (MOCK_ANIM, else
 //          nitrites-s01-titre)
+//   PACK <name> → a Bash tool call installing that pack, as the guide says
+//          (MOCK_PACK_CMD, else node /opt/anim-studio/runtime/anim-pack.mjs) ;
+//          the command's output is echoed back as text
 //   else → a short streamed reply
 // Every request is logged (method, path, whether a bearer was present, and
 // every tool_result in full) so a test can grep for a leaked token.
@@ -56,6 +59,7 @@ function plan(body, raw = '') {
 		console.log(JSON.stringify({ event: 'tool_result', id: toolResult.id, content: toolResult.content }))
 		if (toolResult.id.startsWith('toolu_ask')) return { text: `Réponse reçue : ${toolResult.content}` }
 		if (toolResult.id.startsWith('toolu_env')) return { text: `Sortie de la commande :\n${toolResult.content}` }
+		if (toolResult.id.startsWith('toolu_pack')) return { text: `Pack : ${toolResult.content}` }
 		return { text: 'ok' }
 	}
 	if (/\bASK\b/.test(text)) {
@@ -102,6 +106,17 @@ function plan(body, raw = '') {
 		return {
 			text: `C'est fait.\nAnimation prête : [Mock](/animations/${process.env.MOCK_ANIM || 'nitrites-s01-titre'}/)`,
 		}
+	const pack = /\bPACK ([a-z0-9-]+)/.exec(said || text)
+	if (pack) {
+		const cmd = process.env.MOCK_PACK_CMD || 'node /opt/anim-studio/runtime/anim-pack.mjs'
+		return {
+			tool: {
+				id: `toolu_pack_${++n}`,
+				name: 'Bash',
+				input: { command: `${cmd} add ${pack[1]}`, description: `Install the ${pack[1]} pack` },
+			},
+		}
+	}
 	const run = /\bRUN: (.+)$/s.exec(text)
 	if (run)
 		return { tool: { id: `toolu_env_${++n}`, name: 'Bash', input: { command: run[1], description: 'Run a command' } } }
@@ -223,4 +238,6 @@ http
 			res.end('{"type":"error","error":{"type":"not_found_error","message":"mock"}}')
 		})
 	})
-	.listen(8080, () => console.log('mock API on :8080'))
+	.listen(Number(process.env.MOCK_PORT ?? 8080), function () {
+		console.log(`mock API on :${this.address().port}`)
+	})
