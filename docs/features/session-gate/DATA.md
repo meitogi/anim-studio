@@ -7,8 +7,8 @@ One thing is stored, in the browser only (never on the server, never in `work/`)
 | `localStorage` | `anim-studio.drafts` | `{ "<sessionId>": { "text": string, "at": number } }` |
 
 - `text` : the prompt typed in that session and not sent ; `at` : when it was last saved (ms).
-- Written on every keystroke, when the page shows another session, and on `pagehide` ; an
-  empty text removes the entry ; a send removes it.
+- Written on every keystroke and on `pagehide` ; an empty text removes the entry ; sending
+  removes it when the text sent is the draft (a plan's « Créer cette animation » does not).
 - At most 50 entries (`DRAFTS_MAX`) : past that, the oldest `at` goes.
 - A session that has no id yet (new, nothing sent) has no entry : its text stays in the box
   and is saved once the session gets its id.
