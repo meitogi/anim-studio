@@ -180,6 +180,8 @@ function startGate() {
 			}
 			busy = m.busy === true
 		} else if (type === 'reset') {
+			// A new session is shown : it has no id until its first message.
+			id = null
 			percent = cacheAt = ttl = null
 			firstPrompt = ''
 			leaving = false

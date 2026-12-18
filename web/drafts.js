@@ -66,7 +66,6 @@ function startDrafts() {
 	function switchTo(next) {
 		const prev = current
 		if (prev === next && !(carried && next === null)) return
-		keep()
 		current = next
 		if (carried) {
 			prompt.value = carried.text
@@ -77,7 +76,9 @@ function startDrafts() {
 				prompt.focus()
 				prompt.setSelectionRange(prompt.value.length, prompt.value.length)
 			})
-		} else if (next && draftOf(next)) prompt.value = draftOf(next)
+		} else if (next && draftOf(next))
+			// Text typed in a new session, unsent, is not lost : it follows the session's own draft.
+			prompt.value = prev === null && prompt.value.trim() ? `${draftOf(next)}\n${prompt.value}` : draftOf(next)
 		// From a session with an id, its text stays its draft ; from a new one (or a
 		// new one getting its id), the text typed so far stays in the box.
 		else if (prev) prompt.value = ''
@@ -94,8 +95,14 @@ function startDrafts() {
 		carried = e.detail
 	})
 	prompt.addEventListener('input', keep)
-	// app.js empties the box when it sends (its listener runs first) : the draft goes.
-	document.getElementById('composer').addEventListener('submit', keep)
+	// The text sent : read before app.js's listener empties the box.
+	let sending = ''
+	document.addEventListener('submit', () => (sending = prompt.value), true)
+	// Sent and emptied : the draft goes — unless the box held another text than the draft
+	// (a plan's « Créer cette animation » sends its own prompt).
+	document.getElementById('composer').addEventListener('submit', () => {
+		if (current && !prompt.value && draftOf(current) === sending) saveDraft(current, '')
+	})
 	addEventListener('pagehide', keep)
 }
 

@@ -80,3 +80,23 @@ test('at most 50 drafts : the oldest goes', () => {
 	assert.equal(kept.s0, undefined)
 	assert.equal(kept[A].text, 'Le 51e')
 })
+
+test('text typed in a new session, then a session with a draft opened : both kept, the draft first', () => {
+	const { $, receive, type } = page()
+	show(receive, B)
+	type('Pour B')
+	fresh(receive)
+	type('Pas envoyé')
+	show(receive, B)
+	assert.equal($('prompt').value, 'Pour B\nPas envoyé')
+})
+
+test('a plan’s « Créer cette animation » (anim:prompt) leaves the session’s draft alone', () => {
+	const { w, receive, type, sent } = page()
+	show(receive, A)
+	type('Mon brouillon')
+	w.document.dispatchEvent(new w.CustomEvent('anim:prompt', { detail: { text: 'Crée la séquence 2' } }))
+	assert.deepEqual(sent.slice(-2), [{ type: 'new' }, { type: 'send', text: 'Crée la séquence 2' }])
+	fresh(receive)
+	assert.equal(w.draftOf(A), 'Mon brouillon')
+})

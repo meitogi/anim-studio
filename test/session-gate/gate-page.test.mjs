@@ -148,7 +148,7 @@ test('a failed summary : the gate comes back, the draft stays where it was', () 
 	assert.equal(w.draftOf(A), 'Change la couleur')
 })
 
-test('example : « Refaire cet exemple » opens a new session with its first prompt as is, unsent ; the example untouched', () => {
+test('example : « Refaire cet exemple » opens a new session with its first prompt as is, unsent ; the example untouched', async () => {
 	const { $, receive, rail, sent, button, w } = page()
 	show(receive, A, [
 		{ role: 'user', text: 'Fais une ouverture typographique pour « Le sel », 9:16.' },
@@ -168,8 +168,12 @@ test('example : « Refaire cet exemple » opens a new session with its first pro
 	const before = sent.length
 	button('Refaire cet exemple').click()
 	assert.deepEqual(sent.slice(before), [{ type: 'new' }], 'a new session ; nothing asked of the example')
-	fresh(receive)
-	assert.deepEqual(composer($), OPEN)
+	// The server's `reset` and `state` come as two messages : the caret is placed in between.
+	receive({ type: 'reset' })
+	assert.deepEqual(composer($), OPEN, 'the new session is not the example')
+	await Promise.resolve()
+	assert.equal(w.document.activeElement, $('prompt'))
+	receive({ type: 'state', busy: false, sessionId: null, project: null, pending: [] })
 	assert.equal($('prompt').value, 'Fais une ouverture typographique pour « Le sel », 9:16.')
 	assert.equal(sent.filter((m) => m.type === 'send').length, 0)
 	assert.equal(w.draftOf(A), '')
