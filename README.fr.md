@@ -13,7 +13,7 @@ abonnement Claude et ton propre token.
 ![Le studio : le chat à gauche, une animation qui joue dans l'Aperçu à droite](docs/images/studio.png)
 
 Des prompts à essayer en premier : [docs/EXAMPLES.fr.md](docs/EXAMPLES.fr.md).
-Un studio neuf contient déjà neuf animations d'exemple et les conversations
+Un studio neuf contient déjà treize animations d'exemple et les conversations
 qui les ont faites, dans le projet « Exemples » (lisibles sans token,
 supprimables).
 
@@ -244,8 +244,9 @@ volume Docker (`gateway-data`), que `down` conserve aussi.
   flou de mouvement ; les exports font la queue et arrivent dans
   `work\exports\` (ou se téléchargent tout de suite avec « Exporter et
   télécharger »). « Exports », en haut, les liste avec leur avancement.
-- **Fichiers** : parcourir, modifier, envoyer et télécharger (`.zip`) dans
-  `work\` et dans le dossier de Claude.
+- **Fichiers** : parcourir, modifier et télécharger dans `work\` et dans le
+  dossier de Claude ; envoyer des fichiers et télécharger en `.zip`
+  seulement dans `work\`.
 - **Vidéos** : les plans écrits par le planificateur de vidéo — chaque
   séquence avec ses timecodes et un bouton « Créer cette animation » qui
   ouvre une session avec son prompt.
@@ -261,15 +262,16 @@ volume Docker (`gateway-data`), que `down` conserve aussi.
   toujours).
 - **Aide** (?) : les commandes pour installer, arrêter, voir les journaux,
   les bibliothèques d'animation installées, des liens utiles.
-  **Paramètres** (⚙) : le token, les raccourcis clavier (tous modifiables),
+  **Paramètres** (⚙) : le token, les raccourcis clavier (tous modifiables, sauf Alt+← / Alt+→),
   les notifications du bureau.
 - **Raccourcis** : une touche chacun, hors des champs de texte — `N` nouvelle
   session, `C` écrire, `G` Galerie, `F` Fichiers, `V` Vidéos, `P` Pages, `E`
   panneau en grand, `X` fermer le panneau, `W` fermer l'onglet, `/`
   chercher, `H` Aide, `,` Paramètres, `?` la liste ; dans l'Aperçu `Espace`
   lecture / pause, `R` rejouer, `Maj+E` exporter.
-- **Précédent / Suivant** : les ← → en haut à gauche (et Alt+← / Alt+→, les
-  boutons du navigateur, les boutons latéraux de la souris) reparcourent les
+- **Précédent / Suivant** : les ← → en haut à gauche (et Alt+← / Alt+→, qui ne
+  se changent pas, et les boutons d'historique du navigateur, que les boutons
+  latéraux d'une souris peuvent commander) reparcourent les
   endroits où tu es passé, onglets fermés compris. Chaque endroit a sa propre
   adresse : un rechargement ou un favori y ramène.
 
@@ -301,7 +303,9 @@ de Claude, lu dans le code :
   du `gateway`, qui ne laisse passer que le port 443 vers une liste de sites
   autorisés (l'API d'Anthropic, npm, quelques bibliothèques de ressources
   libres) et refuse les adresses privées. Le reste est refusé et affiché sur
-  la page « Sites autorisés », où tu peux l'autoriser. Cette page est servie
+  la page « Sites autorisés », où tu peux autoriser un site qui manque
+  seulement à la liste ; un autre port, une adresse privée et le HTTP sans
+  chiffrement ne sont jamais autorisés. Cette page est servie
   par le gateway sur un port que Claude ne peut pas atteindre. Les deux
   conteneurs tournent sans capability, avec une racine en lecture seule et
   `no-new-privileges`.
@@ -330,9 +334,13 @@ de Claude, lu dans le code :
   configuration qu'un autre outil exécuterait. La page les masque.
 - **Les animations et les pages tournent sur une origine à part** (port
   24301), sous une politique de sécurité du contenu qui ne leur laisse rien
-  envoyer hors du navigateur. Une page ne peut écrire que dans son propre
-  dossier `work\pages\<nom>\`, et ne peut toucher ni au token ni aux fichiers
-  protégés ci-dessus.
+  envoyer hors du navigateur. Une page garde ses fichiers dans
+  `work\pages\<nom>\`, mais, par le studio, elle peut aussi écrire tout
+  fichier non protégé de `work\`, changer les Réglages de n'importe quelle
+  animation et écrire dans le dossier d'une autre page ; certaines
+  suppressions te demandent ton accord, le `deleteFile()` d'une page non. Elle
+  ne peut toucher ni au token, ni aux fichiers protégés ci-dessus, ni au
+  dossier de Claude.
 
 Ce contre quoi il **ne** protège **pas** :
 
@@ -348,8 +356,8 @@ Ce contre quoi il **ne** protège **pas** :
   envoyer (le contrôle de l'Origin arrête les sites web, pas les programmes
   locaux). Tout ce qui tourne déjà sur ton ordinateur est considéré comme sûr.
 - **Les pages peuvent se lire entre elles.** Toutes les animations et pages
-  partagent l'origine de l'aperçu : une page peut agir sur une autre ; la
-  limite au dossier ne vaut que pour les écritures.
+  partagent l'origine de l'aperçu : une page peut agir sur une autre et
+  écrire dans son dossier.
 - **Docker lui-même** : une faille de Docker Desktop, de WSL ou du noyau
   Linux qui laisserait un processus sortir de son conteneur échappe au
   studio. Garde Docker Desktop à jour.
@@ -376,8 +384,9 @@ une consommation que tu ne reconnais pas est le signe d'une fuite.
   Deux onglets sur la même session la montrent tous les deux ; un onglet sur
   une autre session n'en voit rien.
 - **Les fichiers vides du bac à sable se voient dans l'Explorateur.** La page
-  masque les fichiers vides que le bac à sable laisse en haut de `work\`,
-  l'Explorateur Windows non. Laisse-les : ils reviennent à chaque session.
+  masque, par leur nom, les fichiers que le bac à sable laisse en haut de
+  `work\` (un `package.json` non vide y est masqué aussi), l'Explorateur
+  Windows non. Laisse-les : ils reviennent à chaque session.
 - **Le token se recolle après chaque mise à jour** (et après chaque
   redémarrage des conteneurs ou de Docker Desktop), puisqu'il n'est jamais
   enregistré.

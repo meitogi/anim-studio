@@ -622,7 +622,11 @@ async function uploadAll(files) {
 		}
 		let overwrite = false
 		if (dir === work.cwd && work.names[file.name]) {
-			overwrite = confirm(`« ${file.name} » existe déjà dans ce dossier. Le remplacer ?`)
+			overwrite = await confirmBox(
+				`« ${file.name} » existe déjà dans ce dossier`,
+				"Le fichier envoyé prendra sa place. Ça ne s'annule pas.",
+				'Remplacer',
+			)
 			if (!overwrite) {
 				row.remove()
 				continue

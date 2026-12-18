@@ -77,8 +77,9 @@ temporary file renamed, and keeps no state. Shapes : [DATA.md](DATA.md).
 - `test/files/files-search.test.mjs` — the search ranking, limits, truncation.
 - `test/chat/mentions.test.mjs`, `test/projects/projects-dom.test.mjs` — the tab's hidden files,
   the editor's unsaved mark, Ctrl+S, conflicts, closing.
-- Not tested : the zip over its limits, the chat's drop chips, a dropped folder refused, the
-  replace question.
+- `test/files/upload-overwrite.test.mjs` — the replace question : a dialog, Annuler sends nothing,
+  Remplacer sends with `overwrite`.
+- Not tested : the zip over its limits, the chat's drop chips, a dropped folder refused.
 
 ### Invariants
 

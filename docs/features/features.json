@@ -105,7 +105,7 @@
 			"screen": "The « Exemples » project",
 			"line": "The animations and conversations a fresh studio ships with, delivered once.",
 			"files": ["server/examples.mjs", "template/examples/", "scripts/clean-transcript.mjs"],
-			"docs": ["docs/EXAMPLES.md"]
+			"docs": ["docs/EXAMPLES.md", "docs/EXAMPLES-SIX.md", "docs/EXAMPLES-SHOWCASE.md"]
 		},
 		"skills": {
 			"screen": "Skills",
