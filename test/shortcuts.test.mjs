@@ -13,7 +13,10 @@ import { loadTabs } from './tabs-dom.mjs'
 
 const web = new URL('../web/', import.meta.url)
 const html = readFileSync(new URL('index.html', web), 'utf8')
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const windows = []
 after(() => {
 	for (const w of windows) w.close()
@@ -22,7 +25,7 @@ after(() => {
 /** A storage standing in for localStorage. */
 function memory(initial = {}) {
 	const data = { ...initial }
-	return { data, getItem: k => (k in data ? data[k] : null), setItem: (k, v) => (data[k] = String(v)) }
+	return { data, getItem: (k) => (k in data ? data[k] : null), setItem: (k, v) => (data[k] = String(v)) }
 }
 
 test('keyOf : modifiers first, Shift only for letters and named keys, Alt reads the physical key', () => {
@@ -48,17 +51,39 @@ test('defaults : every action once, a French label, a known scope, no key twice'
 		assert.equal(seen[s.key], undefined, `${s.key} : ${seen[s.key]} and ${s.id}`)
 		seen[s.key] = s.id
 	}
-	const ids = SHORTCUTS.map(s => s.id)
-	for (const id of ['new-session', 'focus-prompt', 'gallery', 'files', 'videos', 'pages', 'panel-wide', 'panel-close', 'search', 'play-pause', 'replay', 'frame-prev', 'frame-next', 'second-prev', 'second-next', 'export', 'settings', 'shortcuts', 'help', 'back', 'forward']) {
+	const ids = SHORTCUTS.map((s) => s.id)
+	for (const id of [
+		'new-session',
+		'focus-prompt',
+		'gallery',
+		'files',
+		'videos',
+		'pages',
+		'panel-wide',
+		'panel-close',
+		'search',
+		'play-pause',
+		'replay',
+		'frame-prev',
+		'frame-next',
+		'second-prev',
+		'second-next',
+		'export',
+		'settings',
+		'shortcuts',
+		'help',
+		'back',
+		'forward',
+	]) {
 		assert.ok(ids.includes(id), id)
 	}
-	const key = id => SHORTCUTS.find(s => s.id === id).key
+	const key = (id) => SHORTCUTS.find((s) => s.id === id).key
 	assert.equal(key('search'), '/')
 	assert.equal(key('shortcuts'), '?')
 	assert.equal(key('play-pause'), 'Space')
 	assert.equal(key('frame-next'), 'ArrowRight')
 	assert.equal(key('second-next'), 'Shift+ArrowRight')
-	assert.ok(SHORTCUTS.find(s => s.id === 'back').fixed)
+	assert.ok(SHORTCUTS.find((s) => s.id === 'back').fixed)
 })
 
 test('assign : a free key is taken and stored ; a held one refused with its holder ; fixed ones never change', () => {
@@ -80,8 +105,8 @@ test('assign : a free key is taken and stored ; a held one refused with its hold
 	const again = createShortcuts({ storage })
 	assert.equal(again.keyFor('gallery'), 'Alt+G')
 	assert.equal(again.keyFor('files'), 'G')
-	assert.equal(again.rows().find(s => s.id === 'files').custom, true)
-	assert.equal(again.rows().find(s => s.id === 'videos').custom, false)
+	assert.equal(again.rows().find((s) => s.id === 'files').custom, true)
+	assert.equal(again.rows().find((s) => s.id === 'videos').custom, false)
 })
 
 test('swap : the key goes to the action asking, the one holding it takes its old key ; never a fixed one', () => {
@@ -119,7 +144,14 @@ test('reset : one line back to its default (refused while another holds it), the
 })
 
 test('storage : unreadable, corrupt or stale entries fall back to the defaults', () => {
-	const throwing = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('blocked') } }
+	const throwing = {
+		getItem() {
+			throw new Error('blocked')
+		},
+		setItem() {
+			throw new Error('blocked')
+		},
+	}
 	const r = createShortcuts({ storage: throwing })
 	assert.equal(r.keyFor('gallery'), 'G')
 	assert.deepEqual(r.assign('gallery', 'Alt+G'), { ok: true }, 'works for the page, just not remembered')
@@ -136,9 +168,11 @@ function page({ stored } = {}) {
 	windows.push(w)
 	if (stored) w.localStorage.setItem('anim-studio.shortcuts', JSON.stringify(stored))
 	const opened = []
-	for (const b of w.document.querySelectorAll('.menu [data-open]')) b.addEventListener('click', () => opened.push(b.dataset.open))
-	for (const id of ['new-session', 'pages-all', 'panel-wide', 'panel-close']) w.document.getElementById(id).addEventListener('click', () => opened.push(id))
-	w.document.addEventListener('anim:shortcut', e => opened.push(`preview:${e.detail}`))
+	for (const b of w.document.querySelectorAll('.menu [data-open]'))
+		b.addEventListener('click', () => opened.push(b.dataset.open))
+	for (const id of ['new-session', 'pages-all', 'panel-wide', 'panel-close'])
+		w.document.getElementById(id).addEventListener('click', () => opened.push(id))
+	w.document.addEventListener('anim:shortcut', (e) => opened.push(`preview:${e.detail}`))
 	// The panel's tabs (tabs.js) : Galerie alone at start.
 	loadTabs(w)
 	const api = w.eval(`(() => {${source('shortcuts.js')}\nreturn { shortcuts } })()`)
@@ -147,7 +181,7 @@ function page({ stored } = {}) {
 		target.dispatchEvent(e)
 		return e.defaultPrevented
 	}
-	const $ = id => w.document.getElementById(id)
+	const $ = (id) => w.document.getElementById(id)
 	return { w, $, opened, press, ...api }
 }
 
@@ -177,7 +211,9 @@ test('dispatch : ignored while typing in a field, a textarea or a select ; Space
 })
 
 test('dispatch : an action marked `typing` works in a field', () => {
-	const r = createShortcuts({ list: [{ id: 'send', label: 'Envoyer', key: 'Ctrl+Enter', scope: 'page', typing: true }] })
+	const r = createShortcuts({
+		list: [{ id: 'send', label: 'Envoyer', key: 'Ctrl+Enter', scope: 'page', typing: true }],
+	})
 	let ran = 0
 	r.on('send', () => ran++)
 	const w = new JSDOM('<textarea></textarea>').window
@@ -221,7 +257,15 @@ test('dispatch : the panel keys need the panel ; Aperçu keys need Aperçu, the 
 	stage.focus()
 	assert.equal(p.press('ArrowRight', {}, stage), true)
 	assert.equal(p.press('ArrowLeft', { shiftKey: true }, stage), true)
-	assert.deepEqual(p.opened, ['panel-wide', 'panel-close', 'preview:play-pause', 'preview:replay', 'preview:export', 'preview:frame-next', 'preview:second-prev'])
+	assert.deepEqual(p.opened, [
+		'panel-wide',
+		'panel-close',
+		'preview:play-pause',
+		'preview:replay',
+		'preview:export',
+		'preview:frame-next',
+		'preview:second-prev',
+	])
 })
 
 test('search : « / » goes to the search field of the view on screen', () => {
@@ -243,17 +287,34 @@ test('Aperçu (preview.js) : Space pauses then plays, ← → seek one frame, Sh
 	w.subTimes = () => []
 	w.blender = () => null
 	w.eval(source('preview.js'))
-	const $ = id => w.document.getElementById(id)
+	const $ = (id) => w.document.getElementById(id)
 	const posts = []
 	w.eval('open("exemple")')
 	const target = $('preview-frame').contentWindow
-	target.postMessage = msg => {
+	target.postMessage = (msg) => {
 		posts.push(msg)
-		if (msg.type === 'anim:seek') setTimeout(() => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: target, data: { type: 'anim:frame', t: msg.t, id: msg.id, bitmap: { close() {} } } })), 1)
+		if (msg.type === 'anim:seek')
+			setTimeout(
+				() =>
+					w.dispatchEvent(
+						new w.MessageEvent('message', {
+							origin: PREVIEW,
+							source: target,
+							data: { type: 'anim:frame', t: msg.t, id: msg.id, bitmap: { close() {} } },
+						}),
+					),
+				1,
+			)
 	}
-	w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: target, data: { type: 'anim:ready', duration: 4, fps: 25, width: 64, height: 36, params: {}, values: {} } }))
-	const send = id => w.document.dispatchEvent(new w.CustomEvent('anim:shortcut', { detail: id }))
-	const settle = () => new Promise(r => setTimeout(r, 20))
+	w.dispatchEvent(
+		new w.MessageEvent('message', {
+			origin: PREVIEW,
+			source: target,
+			data: { type: 'anim:ready', duration: 4, fps: 25, width: 64, height: 36, params: {}, values: {} },
+		}),
+	)
+	const send = (id) => w.document.dispatchEvent(new w.CustomEvent('anim:shortcut', { detail: id }))
+	const settle = () => new Promise((r) => setTimeout(r, 20))
 	assert.equal($('preview-stage').tabIndex, 0, 'the stage can take the focus')
 	const play = $('preview-play')
 	assert.equal(play.dataset.paused, 'false')
@@ -265,7 +326,10 @@ test('Aperçu (preview.js) : Space pauses then plays, ← → seek one frame, Sh
 	play.click()
 	assert.equal(play.dataset.paused, 'true', 'the button pauses too')
 	play.click()
-	assert.deepEqual(posts.map(m => m.type), ['anim:pause', 'anim:play', 'anim:pause', 'anim:play'])
+	assert.deepEqual(
+		posts.map((m) => m.type),
+		['anim:pause', 'anim:play', 'anim:pause', 'anim:play'],
+	)
 	// The picture clicked : the focus lands in the animation's frame, then comes back to the stage.
 	$('side-panel').hidden = w.document.querySelector('[data-panel="preview"]').hidden = false
 	$('preview-frame').focus()
@@ -282,7 +346,7 @@ test('Aperçu (preview.js) : Space pauses then plays, ← → seek one frame, Sh
 	await settle()
 	send('second-prev')
 	await settle()
-	const seeks = posts.filter(m => m.type === 'anim:seek').map(m => Math.round(m.t * 1000) / 1000)
+	const seeks = posts.filter((m) => m.type === 'anim:seek').map((m) => Math.round(m.t * 1000) / 1000)
 	assert.deepEqual(seeks, [1, 1.04, 1, 0, 0], 'one frame = 1/25 s ; never before 0')
 	assert.equal($('preview-time').textContent, '0.00 s / 4.00 s')
 	assert.equal($('preview-image').textContent, 'image 1 / 100', 'the frame number, at 25 i/s')

@@ -20,7 +20,8 @@ after(() => {
 	for (const w of windows) w.close()
 })
 
-const S = n => `${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`
+const S = (n) =>
+	`${String(n).repeat(8)}-${String(n).repeat(4)}-4${String(n).repeat(3)}-8${String(n).repeat(3)}-${String(n).repeat(12)}`
 const SESSIONS = [
 	{ id: S(1), title: 'Titre + molécule', lastModified: 1_765_000_000_000 },
 	{ id: S(2), title: 'Plan de la vidéo', lastModified: 1_764_990_000_000 },
@@ -28,13 +29,32 @@ const SESSIONS = [
 	{ id: S(4), title: 'Essai export', lastModified: 1_764_970_000_000 },
 ]
 const PROJECTS = () => [
-	{ nom: 'nitrites', title: 'Nitrites', sessions: [S(1), S(2)], animations: ['nitrites-titre'], pages: ['outil'], plans: ['nitrites'], claudeMdMtime: 1 },
-	{ nom: 'ultra', title: 'Ultra-transformés', sessions: [S(3)], animations: [], pages: [], plans: [], claudeMdMtime: 1 },
+	{
+		nom: 'nitrites',
+		title: 'Nitrites',
+		sessions: [S(1), S(2)],
+		animations: ['nitrites-titre'],
+		pages: ['outil'],
+		plans: ['nitrites'],
+		claudeMdMtime: 1,
+	},
+	{
+		nom: 'ultra',
+		title: 'Ultra-transformés',
+		sessions: [S(3)],
+		animations: [],
+		pages: [],
+		plans: [],
+		claudeMdMtime: 1,
+	},
 ]
 
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const module = (file, names) => `(() => {${source(file)}\nreturn { ${names} } })()`
-const tick = () => new Promise(r => setTimeout(r, 0))
+const tick = () => new Promise((r) => setTimeout(r, 0))
 const settle = async () => {
 	for (let i = 0; i < 5; i++) await tick()
 }
@@ -65,25 +85,35 @@ function studio({ stored = {}, files = {} } = {}) {
 		if (route === '/api/sessions') return reply(200, SESSIONS)
 		if (route === '/api/sessions/delete' && method === 'POST') {
 			const ids = JSON.parse(init.body).ids
-			return reply(200, { deleted: ids.filter(id => id !== w.refuseId), refused: ids.filter(id => id === w.refuseId).map(id => ({ id, reason: 'Claude répond dans cette session.' })) })
+			return reply(200, {
+				deleted: ids.filter((id) => id !== w.refuseId),
+				refused: ids
+					.filter((id) => id === w.refuseId)
+					.map((id) => ({ id, reason: 'Claude répond dans cette session.' })),
+			})
 		}
-		if (route.startsWith('/api/sessions/') && method === 'DELETE') return reply(200, { deleted: [route.slice(14)], refused: [] })
+		if (route.startsWith('/api/sessions/') && method === 'DELETE')
+			return reply(200, { deleted: [route.slice(14)], refused: [] })
 		if (/^\/api\/projects\/[^/]+$/.test(route) && method === 'DELETE') {
-			projects = projects.filter(p => `/api/projects/${p.nom}` !== route)
+			projects = projects.filter((p) => `/api/projects/${p.nom}` !== route)
 			return reply(200, { deleted: route.slice(14) })
 		}
 		if (route === '/api/projects' && method === 'GET') return reply(200, projects)
 		let m = /^\/api\/projects\/([^/]+)\/sessions\/(.+)$/.exec(route)
 		if (m) {
-			for (const p of projects) p.sessions = p.sessions.filter(id => id !== m[2])
-			if (method === 'PUT') projects.find(p => p.nom === m[1]).sessions.push(m[2])
+			for (const p of projects) p.sessions = p.sessions.filter((id) => id !== m[2])
+			if (method === 'PUT') projects.find((p) => p.nom === m[1]).sessions.push(m[2])
 			return reply(200, {})
 		}
 		if (route === '/api/files/text') {
 			const params = new URLSearchParams(query)
 			const f = files[params.get('path')]
-			if (method === 'GET') return f ? reply(200, { path: params.get('path'), text: f.text, mtime: f.mtime }) : reply(404, { error: 'not-found' })
-			if (!params.get('force') && Number(params.get('mtime')) !== f.mtime) return reply(409, { error: 'conflict', message: 'Modifié ailleurs depuis l\'ouverture.', mtime: f.mtime })
+			if (method === 'GET')
+				return f
+					? reply(200, { path: params.get('path'), text: f.text, mtime: f.mtime })
+					: reply(404, { error: 'not-found' })
+			if (!params.get('force') && Number(params.get('mtime')) !== f.mtime)
+				return reply(409, { error: 'conflict', message: "Modifié ailleurs depuis l'ouverture.", mtime: f.mtime })
 			f.text = init.body
 			f.mtime++
 			return reply(200, { path: params.get('path'), mtime: f.mtime })
@@ -91,10 +121,10 @@ function studio({ stored = {}, files = {} } = {}) {
 		return new Promise(() => {})
 	}
 	w.PREVIEW = PREVIEW
-	w.preview = { PREVIEW, state: () => ({ name: null }), open() {}, animationUrl: n => `${PREVIEW}/animations/${n}/` }
+	w.preview = { PREVIEW, state: () => ({ name: null }), open() {}, animationUrl: (n) => `${PREVIEW}/animations/${n}/` }
 	w.matchMedia = () => ({ matches: false })
 	w.formatLabel = () => ''
-	w.titleOf = name => name
+	w.titleOf = (name) => name
 	const sent = []
 	w.WebSocket = class {
 		static OPEN = 1
@@ -114,22 +144,30 @@ function studio({ stored = {}, files = {} } = {}) {
 		return yes && check ? { checked: w.confirmChecked === true } : yes
 	}
 	w.deletePath = async () => ''
-	const p = w.eval(module('projects.js', 'refreshProjects, setCurrent, setSessions, applyFilters, tagMenu, menu, railLabel'))
+	const p = w.eval(
+		module('projects.js', 'refreshProjects, setCurrent, setSessions, applyFilters, tagMenu, menu, railLabel'),
+	)
 	Object.assign(w, p)
 	w.eval(source('copy.js'))
 	// Eval code keeps its consts to itself : app.js's receive() is handed out.
 	w.eval(`{\n${source('app.js')}\nwindow.receive = receive\n}`)
 	loadTabs(w)
-	const files_ = w.eval(module('files.js', 'textEditor, editInPanel, closeEditor, hintFor, TRASH, dragsPath, mention, sendFile'))
+	const files_ = w.eval(
+		module('files.js', 'textEditor, editInPanel, closeEditor, hintFor, TRASH, dragsPath, mention, sendFile'),
+	)
 	Object.assign(w, files_)
-	w.pages = { currentPage: () => null, openPage: name => `page:${name}`, titleOf: name => name }
+	w.pages = { currentPage: () => null, openPage: (name) => `page:${name}`, titleOf: (name) => name }
 	const layout = w.eval(module('layout.js', 'openPanel, closePanel, openKind, showKind'))
 	Object.assign(w, layout)
-	const $ = id => w.document.getElementById(id)
-	return { w, $, p, sent, calls, asked, files_, layout, set: list => (projects = list), projectsNow: () => projects }
+	const $ = (id) => w.document.getElementById(id)
+	return { w, $, p, sent, calls, asked, files_, layout, set: (list) => (projects = list), projectsNow: () => projects }
 }
 
-const groups = w => [...w.document.querySelectorAll('#session-list > li.project')].map(g => [g.querySelector('.project-title').textContent, [...g.querySelectorAll('.session-open .title')].map(t => t.textContent)])
+const groups = (w) =>
+	[...w.document.querySelectorAll('#session-list > li.project')].map((g) => [
+		g.querySelector('.project-title').textContent,
+		[...g.querySelectorAll('.session-open .title')].map((t) => t.textContent),
+	])
 
 test('rail : sessions grouped by project, « Sans projet » last, each project with « CLAUDE.md », « + » and its menu', async () => {
 	const { w, $, sent } = studio()
@@ -141,7 +179,11 @@ test('rail : sessions grouped by project, « Sans projet » last, each project w
 	])
 	const nitrites = w.document.querySelector('li.project[data-nom="nitrites"]')
 	assert.equal(nitrites.querySelector('.project-claude').textContent, 'CLAUDE.md')
-	assert.equal(w.document.querySelector('li.project.no-project .project-claude'), null, '« Sans projet » has no CLAUDE.md')
+	assert.equal(
+		w.document.querySelector('li.project.no-project .project-claude'),
+		null,
+		'« Sans projet » has no CLAUDE.md',
+	)
 	// « + » : a new session in that project.
 	nitrites.querySelector('.project-new').click()
 	assert.deepEqual(sent.at(-1), { type: 'new', project: 'nitrites' })
@@ -152,7 +194,10 @@ test('rail : sessions grouped by project, « Sans projet » last, each project w
 	assert.deepEqual(sent.at(-1), { type: 'resume', sessionId: S(3) })
 	// The project's menu : Renommer, Supprimer.
 	nitrites.querySelector('.project-more').click()
-	assert.deepEqual([...w.document.querySelectorAll('.proj-menu button')].map(b => b.textContent), ['Renommer…', 'Supprimer…'])
+	assert.deepEqual(
+		[...w.document.querySelectorAll('.proj-menu button')].map((b) => b.textContent),
+		['Renommer…', 'Supprimer…'],
+	)
 	assert.equal(nitrites.querySelector('.project-more').getAttribute('aria-expanded'), 'true')
 })
 
@@ -186,22 +231,34 @@ test('« Déplacer vers… » : the projects and « Sans projet », the current 
 	row.querySelector('.session-move').click()
 	const items = [...w.document.querySelectorAll('.proj-menu button')]
 	assert.equal(w.document.querySelector('.proj-menu-heading').textContent, 'Déplacer vers…')
-	assert.deepEqual(items.map(b => [b.textContent, b.getAttribute('aria-checked')]), [['Nitrites', 'false'], ['Ultra-transformés', 'false'], ['Sans projet', 'true'], ['Supprimer…', null]])
+	assert.deepEqual(
+		items.map((b) => [b.textContent, b.getAttribute('aria-checked')]),
+		[
+			['Nitrites', 'false'],
+			['Ultra-transformés', 'false'],
+			['Sans projet', 'true'],
+			['Supprimer…', null],
+		],
+	)
 	items[1].click()
 	await settle()
-	assert.ok(calls.some(c => c.method === 'PUT' && c.path === `/api/projects/ultra/sessions/${S(4)}`))
+	assert.ok(calls.some((c) => c.method === 'PUT' && c.path === `/api/projects/ultra/sessions/${S(4)}`))
 	assert.deepEqual(groups(w)[1], ['Ultra-transformés', ['Échelle de risque', 'Essai export']])
 	assert.deepEqual(groups(w)[2], ['Sans projet', []])
 	assert.equal(w.document.querySelector('.proj-menu'), null, 'the menu closes on a choice')
 	// Back to « Sans projet » : a DELETE on the project it is in.
-	w.document.querySelector(`.session-open[data-id="${S(4)}"]`).closest('.session').querySelector('.session-move').click()
+	w.document
+		.querySelector(`.session-open[data-id="${S(4)}"]`)
+		.closest('.session')
+		.querySelector('.session-move')
+		.click()
 	;[...w.document.querySelectorAll('.proj-menu button')].at(-2).click()
 	await settle()
-	assert.ok(calls.some(c => c.method === 'DELETE' && c.path === `/api/projects/ultra/sessions/${S(4)}`))
+	assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === `/api/projects/ultra/sessions/${S(4)}`))
 	assert.deepEqual(groups(w)[2], ['Sans projet', ['Essai export']])
 })
 
-test('band : shown for a session in a project, naming both CLAUDE.md ; its link opens the project\'s file in the editor view', async () => {
+test("band : shown for a session in a project, naming both CLAUDE.md ; its link opens the project's file in the editor view", async () => {
 	const { w, $, files_ } = studio({ files: { 'projects/nitrites/CLAUDE.md': { text: '# Nitrites\n', mtime: 10 } } })
 	await settle()
 	assert.equal($('project-band').hidden, true)
@@ -219,7 +276,10 @@ test('band : shown for a session in a project, naming both CLAUDE.md ; its link 
 	assert.equal(tab.textContent, 'CLAUDE.md')
 	const area = w.document.querySelector('[data-panel="editor"] .editor-text')
 	assert.equal(area.value, '# Nitrites\n')
-	assert.equal(w.document.querySelector('[data-panel="editor"] .editor-path').textContent, 'projects/nitrites/CLAUDE.md')
+	assert.equal(
+		w.document.querySelector('[data-panel="editor"] .editor-path').textContent,
+		'projects/nitrites/CLAUDE.md',
+	)
 	assert.equal(files_.hintFor('projects/nitrites/CLAUDE.md'), 'Pris en compte à la prochaine session du projet.')
 	w.receive({ type: 'state', busy: false, sessionId: S(4), project: null, pending: [] })
 	await settle()
@@ -243,7 +303,7 @@ test('editor : unsaved mark, Ctrl+S saves with the mtime, a conflict offers Rech
 	assert.equal(mark.textContent, 'Non enregistré')
 	area.dispatchEvent(new w.KeyboardEvent('keydown', { key: 's', ctrlKey: true, bubbles: true, cancelable: true }))
 	await settle()
-	const put = calls.find(c => c.method === 'PUT')
+	const put = calls.find((c) => c.method === 'PUT')
 	assert.equal(put.path, '/api/files/text?path=CLAUDE.md&mtime=5')
 	assert.equal(put.body, 'après\n')
 	assert.equal(files['CLAUDE.md'].text, 'après\n')
@@ -258,7 +318,7 @@ test('editor : unsaved mark, Ctrl+S saves with the mtime, a conflict offers Rech
 	assert.equal(bar.hidden, false)
 	assert.match(bar.textContent, /^Modifié ailleurs depuis l'ouverture — recharger/)
 	assert.equal(files['CLAUDE.md'].text, 'par Claude\n')
-	;[...bar.querySelectorAll('button')].find(b => b.textContent === 'Écraser').click()
+	;[...bar.querySelectorAll('button')].find((b) => b.textContent === 'Écraser').click()
 	await settle()
 	assert.ok(calls.at(-1).path.endsWith('&force=1'))
 	assert.equal(files['CLAUDE.md'].text, 'encore\n')
@@ -281,7 +341,7 @@ test('editor : unsaved mark, Ctrl+S saves with the mtime, a conflict offers Rech
 	assert.equal(view.querySelector('.editor-text').value, 'pas enregistré\n', 'its text kept')
 })
 
-test('« Uniquement du projet en cours » : hidden outside a project ; ticked, only the project\'s items ; remembered per view', async () => {
+test("« Uniquement du projet en cours » : hidden outside a project ; ticked, only the project's items ; remembered per view", async () => {
 	const { w, $ } = studio()
 	await settle()
 	const box = w.document.querySelector('.only-project[data-view="gallery"]')
@@ -297,7 +357,7 @@ test('« Uniquement du projet en cours » : hidden outside a project ; ticked, o
 	await settle()
 	assert.equal(box.hidden, false)
 	assert.equal(box.querySelector('input').checked, false, 'unchecked by default')
-	const visible = () => [...list.children].filter(li => !li.hidden).map(li => li.dataset.name)
+	const visible = () => [...list.children].filter((li) => !li.hidden).map((li) => li.dataset.name)
 	assert.deepEqual(visible(), ['nitrites-titre', 'autre', 'essai'])
 	box.querySelector('input').checked = true
 	box.querySelector('input').dispatchEvent(new w.Event('change', { bubbles: true }))
@@ -314,13 +374,22 @@ test('« Uniquement du projet en cours » : hidden outside a project ; ticked, o
 	const pages = $('pages-list')
 	pages.innerHTML = '<li><button data-page="outil"></button></li><li><button data-page="autre"></button></li>'
 	w.document.querySelector('.only-project[data-view="pages"] input').checked = true
-	w.document.querySelector('.only-project[data-view="pages"] input').dispatchEvent(new w.Event('change', { bubbles: true }))
-	assert.deepEqual([...pages.children].map(li => li.hidden), [false, true])
+	w.document
+		.querySelector('.only-project[data-view="pages"] input')
+		.dispatchEvent(new w.Event('change', { bubbles: true }))
+	assert.deepEqual(
+		[...pages.children].map((li) => li.hidden),
+		[false, true],
+	)
 	const videos = w.document.querySelector('[data-panel="videos"]')
-	videos.innerHTML = '<div class="plans-bar"><label class="only-project" data-view="videos" hidden><input type="checkbox"></label></div><div class="plans-list"><article data-topic="nitrites"></article><article data-topic="sel"></article></div>'
+	videos.innerHTML =
+		'<div class="plans-bar"><label class="only-project" data-view="videos" hidden><input type="checkbox"></label></div><div class="plans-list"><article data-topic="nitrites"></article><article data-topic="sel"></article></div>'
 	await settle()
 	assert.equal(videos.querySelector('.only-project').hidden, false)
-	assert.deepEqual([...videos.querySelectorAll('[data-topic]')].map(a => a.hidden), [false, false])
+	assert.deepEqual(
+		[...videos.querySelectorAll('[data-topic]')].map((a) => a.hidden),
+		[false, false],
+	)
 	// A project with nothing in this view : a sentence instead of an empty grid.
 	w.receive({ type: 'state', busy: false, sessionId: S(3), project: 'ultra', pending: [] })
 	await settle()
@@ -341,17 +410,27 @@ test('gallery card menu : « Ajouter à » / « Retirer de » each project, by w
 	w.document.body.append(anchor)
 	p.tagMenu(anchor, 'animations', 'nitrites-titre')
 	const items = [...w.document.querySelectorAll('.proj-menu button')]
-	assert.deepEqual(items.map(b => [b.textContent, b.getAttribute('aria-checked')]), [['Retirer de « Nitrites »', 'true'], ['Ajouter à « Ultra-transformés »', 'false']])
+	assert.deepEqual(
+		items.map((b) => [b.textContent, b.getAttribute('aria-checked')]),
+		[
+			['Retirer de « Nitrites »', 'true'],
+			['Ajouter à « Ultra-transformés »', 'false'],
+		],
+	)
 	items[1].click()
 	await settle()
-	assert.ok(calls.some(c => c.method === 'PUT' && c.path === '/api/projects/ultra/animations/nitrites-titre'))
+	assert.ok(calls.some((c) => c.method === 'PUT' && c.path === '/api/projects/ultra/animations/nitrites-titre'))
 })
 
 test('search : accents and case ignored, on the folder name and the <title> ; Escape clears ; « Effacer » on an empty result', async () => {
 	const { w, $ } = studio()
 	await settle()
 	const list = $('gallery-list')
-	for (const [name, title] of [['nitrites-titre', 'Nitrites — titre'], ['echelle-risque', 'Échelle de risque'], ['essai', '']]) {
+	for (const [name, title] of [
+		['nitrites-titre', 'Nitrites — titre'],
+		['echelle-risque', 'Échelle de risque'],
+		['essai', ''],
+	]) {
 		const li = w.document.createElement('li')
 		li.dataset.name = name
 		li.dataset.title = title
@@ -363,8 +442,8 @@ test('search : accents and case ignored, on the folder name and the <title> ; Es
 	assert.equal(field.type, 'search')
 	assert.equal(field.placeholder, 'Rechercher…')
 	assert.equal(field.closest('.view-search').hidden, false)
-	const visible = () => [...list.children].filter(li => !li.hidden).map(li => li.dataset.name)
-	const type = value => {
+	const visible = () => [...list.children].filter((li) => !li.hidden).map((li) => li.dataset.name)
+	const type = (value) => {
 		field.value = value
 		field.dispatchEvent(new w.Event('input'))
 	}
@@ -394,7 +473,11 @@ test('search : combined with « Uniquement du projet en cours » ; Pages and Vid
 	const { w, $ } = studio({ stored: { 'anim-studio.onlyProject.gallery': '1' } })
 	await settle()
 	const list = $('gallery-list')
-	for (const [name, title] of [['nitrites-titre', 'Nitrites — titre'], ['nitrites-autre', 'Hors projet'], ['essai', '']]) {
+	for (const [name, title] of [
+		['nitrites-titre', 'Nitrites — titre'],
+		['nitrites-autre', 'Hors projet'],
+		['essai', ''],
+	]) {
 		const li = w.document.createElement('li')
 		li.dataset.name = name
 		li.dataset.title = title
@@ -402,7 +485,7 @@ test('search : combined with « Uniquement du projet en cours » ; Pages and Vid
 	}
 	w.receive({ type: 'state', busy: false, sessionId: S(1), project: 'nitrites', pending: [] })
 	await settle()
-	const visible = () => [...list.children].filter(li => !li.hidden).map(li => li.dataset.name)
+	const visible = () => [...list.children].filter((li) => !li.hidden).map((li) => li.dataset.name)
 	assert.deepEqual(visible(), ['nitrites-titre'], 'the remembered box applies')
 	const field = w.document.querySelector('.view-search[data-view="gallery"] input')
 	field.value = 'autre'
@@ -415,34 +498,49 @@ test('search : combined with « Uniquement du projet en cours » ; Pages and Vid
 	assert.deepEqual(visible(), ['nitrites-autre'])
 
 	const pages = $('pages-list')
-	pages.innerHTML = '<li><button data-page="outil"><span class="page-title">Carnet de tournage</span></button></li><li><button data-page="autre"><span class="page-title">Sources</span></button></li>'
+	pages.innerHTML =
+		'<li><button data-page="outil"><span class="page-title">Carnet de tournage</span></button></li><li><button data-page="autre"><span class="page-title">Sources</span></button></li>'
 	await settle()
 	const pageField = w.document.querySelector('.view-search[data-view="pages"] input')
 	pageField.value = 'carnet'
 	pageField.dispatchEvent(new w.Event('input'))
-	assert.deepEqual([...pages.children].map(li => li.hidden), [false, true])
+	assert.deepEqual(
+		[...pages.children].map((li) => li.hidden),
+		[false, true],
+	)
 	pageField.value = 'rien'
 	pageField.dispatchEvent(new w.Event('input'))
 	assert.equal(pages.nextElementSibling.firstChild.textContent, 'Aucune page ne correspond')
 
 	const videos = w.document.querySelector('[data-panel="videos"]')
 	const draw = () => {
-		videos.innerHTML = '<div class="plans-bar"><h2>Plans</h2><label class="only-project" data-view="videos" hidden><input type="checkbox"></label></div><div class="plans-list"><article data-topic="nitrites"><h3>Nitrites</h3><span class="plan-seq-title">Échelle de risque</span></article><article data-topic="sel"><h3>Le sel</h3><span class="plan-seq-title">Titre</span></article></div>'
+		videos.innerHTML =
+			'<div class="plans-bar"><h2>Plans</h2><label class="only-project" data-view="videos" hidden><input type="checkbox"></label></div><div class="plans-list"><article data-topic="nitrites"><h3>Nitrites</h3><span class="plan-seq-title">Échelle de risque</span></article><article data-topic="sel"><h3>Le sel</h3><span class="plan-seq-title">Titre</span></article></div>'
 	}
 	draw()
 	await settle()
 	const videoField = () => videos.querySelector('.view-search[data-view="videos"] input')
 	videoField().value = 'ECHELLE'
 	videoField().dispatchEvent(new w.Event('input'))
-	assert.deepEqual([...videos.querySelectorAll('[data-topic]')].map(a => a.hidden), [false, true], 'a sequence title finds its plan')
+	assert.deepEqual(
+		[...videos.querySelectorAll('[data-topic]')].map((a) => a.hidden),
+		[false, true],
+		'a sequence title finds its plan',
+	)
 	// plans.js redraws its bar : the field comes back with what was typed.
 	draw()
 	await settle()
 	assert.equal(videoField().value, 'ECHELLE')
-	assert.deepEqual([...videos.querySelectorAll('[data-topic]')].map(a => a.hidden), [false, true])
+	assert.deepEqual(
+		[...videos.querySelectorAll('[data-topic]')].map((a) => a.hidden),
+		[false, true],
+	)
 	videoField().value = 'sel'
 	videoField().dispatchEvent(new w.Event('input'))
-	assert.deepEqual([...videos.querySelectorAll('[data-topic]')].map(a => a.hidden), [true, false])
+	assert.deepEqual(
+		[...videos.querySelectorAll('[data-topic]')].map((a) => a.hidden),
+		[true, false],
+	)
 })
 
 test('editor tab : one per file, its × shows the tab beside it ; unsaved, « Fermer sans enregistrer ? » with Enregistrer / Fermer sans enregistrer / Annuler', async () => {
@@ -458,7 +556,11 @@ test('editor tab : one per file, its × shows the tab beside it ; unsaved, « Fe
 	await settle()
 	assert.equal(selected(), 'editor')
 	assert.equal(editorTabs().length, 1)
-	assert.equal(w.document.querySelector('.tab-item[data-kind="editor"] .tab-close').getAttribute('aria-label'), 'Fermer l\'onglet CLAUDE.md', 'the × sits in the editor tab')
+	assert.equal(
+		w.document.querySelector('.tab-item[data-kind="editor"] .tab-close').getAttribute('aria-label'),
+		"Fermer l'onglet CLAUDE.md",
+		'the × sits in the editor tab',
+	)
 	// The same file again : its tab, not a second one.
 	layout.openPanel('gallery')
 	await files_.editInPanel('projects/nitrites/CLAUDE.md')
@@ -481,7 +583,10 @@ test('editor tab : one per file, its × shows the tab beside it ; unsaved, « Fe
 		close.click()
 		const d = w.document.querySelector('dialog.confirm-dialog[open]')
 		assert.equal(d.querySelector('h2').textContent, 'Fermer sans enregistrer ?')
-		assert.deepEqual([...d.querySelectorAll('button')].map(b => b.textContent), ['Annuler', 'Fermer sans enregistrer', 'Enregistrer'])
+		assert.deepEqual(
+			[...d.querySelectorAll('button')].map((b) => b.textContent),
+			['Annuler', 'Fermer sans enregistrer', 'Enregistrer'],
+		)
 		return d
 	}
 	ask().querySelector('button').click()
@@ -498,7 +603,11 @@ test('editor tab : one per file, its × shows the tab beside it ; unsaved, « Fe
 	area().dispatchEvent(new w.Event('input'))
 	;[...ask().querySelectorAll('button')][1].click()
 	await settle()
-	assert.equal(files['projects/nitrites/CLAUDE.md'].text, '# Nitrites\n- fond vert\n', 'Fermer sans enregistrer : nothing written')
+	assert.equal(
+		files['projects/nitrites/CLAUDE.md'].text,
+		'# Nitrites\n- fond vert\n',
+		'Fermer sans enregistrer : nothing written',
+	)
 	assert.equal(selected(), 'files')
 })
 
@@ -530,29 +639,36 @@ test('editor tab : unsaved text puts a dot on its tab (named in its label and to
 const rowOf = (w, id) => w.document.querySelector(`.session-open[data-id="${id}"]`)
 const box = (w, id) => w.document.querySelector(`.session-check[data-id="${id}"]`)
 const groupBox = (w, nom) => w.document.querySelector(`li.project[data-nom="${nom}"] .group-check`)
-const click = (w, node, shiftKey = false) => node.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey }))
-const escape = w => w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+const click = (w, node, shiftKey = false) =>
+	node.dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true, shiftKey }))
+const escape = (w) => w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
 
-test('« Supprimer… » in a session\'s menu : asks first (« définitif »), Annuler deletes nothing ; OK deletes it and the rail drops it', async () => {
+test("« Supprimer… » in a session's menu : asks first (« définitif »), Annuler deletes nothing ; OK deletes it and the rail drops it", async () => {
 	const { w, calls, asked } = studio()
 	await settle()
-	const menuOf = id => {
+	const menuOf = (id) => {
 		rowOf(w, id).closest('.session').querySelector('.session-move').click()
-		return [...w.document.querySelectorAll('.proj-menu button')].find(b => b.textContent === 'Supprimer…')
+		return [...w.document.querySelectorAll('.proj-menu button')].find((b) => b.textContent === 'Supprimer…')
 	}
-	assert.equal(rowOf(w, S(4)).closest('.session').querySelector('.session-move').title, 'Déplacer ou supprimer « Essai export »')
+	assert.equal(
+		rowOf(w, S(4)).closest('.session').querySelector('.session-move').title,
+		'Déplacer ou supprimer « Essai export »',
+	)
 	const item = menuOf(S(4))
 	assert.equal(item.previousElementSibling.className, 'proj-menu-sep', 'a line before « Supprimer… »')
 	item.click()
 	await settle()
 	assert.equal(asked.at(-1).title, 'Supprimer la session « Essai export » ?')
-	assert.equal(asked.at(-1).detail, 'Son historique sera effacé, c\'est définitif. Les animations, pages et plans restent.')
-	assert.ok(!calls.some(c => c.method === 'DELETE' && c.path.startsWith('/api/sessions/')), 'Annuler : no call')
+	assert.equal(
+		asked.at(-1).detail,
+		"Son historique sera effacé, c'est définitif. Les animations, pages et plans restent.",
+	)
+	assert.ok(!calls.some((c) => c.method === 'DELETE' && c.path.startsWith('/api/sessions/')), 'Annuler : no call')
 	assert.ok(rowOf(w, S(4)))
 	w.confirmAnswer = true
 	menuOf(S(4)).click()
 	await settle()
-	assert.ok(calls.some(c => c.method === 'DELETE' && c.path === `/api/sessions/${S(4)}`))
+	assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === `/api/sessions/${S(4)}`))
 	assert.equal(rowOf(w, S(4)), null, 'gone from the rail')
 	assert.deepEqual(groups(w)[2], ['Sans projet', []])
 	assert.ok(rowOf(w, S(3)), 'the others stay')
@@ -574,7 +690,10 @@ test('« Sélectionner » : a box per row and per project, Maj+clic ticks a rang
 	click(w, box(w, S(1)))
 	assert.equal($('select-count').textContent, '1 sélectionnée')
 	click(w, box(w, S(3)), true)
-	assert.deepEqual([S(1), S(2), S(3), S(4)].map(id => box(w, id).checked), [true, true, true, false])
+	assert.deepEqual(
+		[S(1), S(2), S(3), S(4)].map((id) => box(w, id).checked),
+		[true, true, true, false],
+	)
 	assert.equal($('select-count').textContent, '3 sélectionnées')
 	assert.equal($('select-delete').disabled, false)
 	assert.equal(groupBox(w, 'nitrites').checked, true)
@@ -584,14 +703,17 @@ test('« Sélectionner » : a box per row and per project, Maj+clic ticks a rang
 	click(w, rowOf(w, S(2)))
 	assert.equal(box(w, S(2)).checked, false)
 	assert.equal(groupBox(w, 'nitrites').indeterminate, true, 'half the group : mixed')
-	assert.ok(!sent.some(m => m.type === 'resume'), 'no session opened')
+	assert.ok(!sent.some((m) => m.type === 'resume'), 'no session opened')
 	// The group box : every session of the group.
 	click(w, groupBox(w, '-'))
 	assert.equal(box(w, S(4)).checked, true)
 	click(w, groupBox(w, 'nitrites'))
 	assert.equal($('select-count').textContent, '4 sélectionnées')
 	click(w, groupBox(w, 'nitrites'))
-	assert.deepEqual([S(1), S(2), S(3), S(4)].map(id => box(w, id).checked), [false, false, true, true])
+	assert.deepEqual(
+		[S(1), S(2), S(3), S(4)].map((id) => box(w, id).checked),
+		[false, false, true, true],
+	)
 	// Keyboard : the boxes are inputs, the bar's buttons are buttons.
 	assert.equal(box(w, S(1)).tagName, 'INPUT')
 	assert.equal(box(w, S(1)).getAttribute('aria-label'), 'Sélectionner « Titre + molécule »')
@@ -617,14 +739,17 @@ test('« Supprimer » in the bar : the count and the first three titles asked ; 
 	$('select-delete').click()
 	await settle()
 	assert.equal(asked.at(-1).title, 'Supprimer 4 sessions ?')
-	assert.equal(asked.at(-1).detail, '« Titre + molécule », « Plan de la vidéo », « Échelle de risque » et 1 autre. Leur historique sera effacé, c\'est définitif. Les animations, pages et plans restent.')
-	assert.ok(!calls.some(c => c.path === '/api/sessions/delete'), 'Annuler : no call')
+	assert.equal(
+		asked.at(-1).detail,
+		"« Titre + molécule », « Plan de la vidéo », « Échelle de risque » et 1 autre. Leur historique sera effacé, c'est définitif. Les animations, pages et plans restent.",
+	)
+	assert.ok(!calls.some((c) => c.path === '/api/sessions/delete'), 'Annuler : no call')
 	assert.equal($('select-bar').hidden, false, 'still selecting after Annuler')
 	w.confirmAnswer = true
 	w.refuseId = S(3)
 	$('select-delete').click()
 	await settle()
-	const call = calls.find(c => c.path === '/api/sessions/delete')
+	const call = calls.find((c) => c.path === '/api/sessions/delete')
 	assert.equal(call.method, 'POST')
 	assert.deepEqual(JSON.parse(call.body), { ids: [S(1), S(2), S(3), S(4)] })
 	for (const id of [S(1), S(2), S(4)]) assert.equal(rowOf(w, id), null, id)
@@ -635,13 +760,13 @@ test('« Supprimer » in the bar : the count and the first three titles asked ; 
 	assert.equal(notice.querySelector('p').textContent, '« Échelle de risque » : Claude répond dans cette session.')
 })
 
-test('a project\'s « Supprimer… » : a box « Supprimer aussi ses n sessions », off by default ; on, the sessions go with it', async () => {
+test("a project's « Supprimer… » : a box « Supprimer aussi ses n sessions », off by default ; on, the sessions go with it", async () => {
 	const s = studio()
 	const { w, calls, asked } = s
 	await settle()
-	const deleteMenu = nom => {
+	const deleteMenu = (nom) => {
 		w.document.querySelector(`li.project[data-nom="${nom}"] .project-more`).click()
-		;[...w.document.querySelectorAll('.proj-menu button')].find(b => b.textContent === 'Supprimer…').click()
+		;[...w.document.querySelectorAll('.proj-menu button')].find((b) => b.textContent === 'Supprimer…').click()
 	}
 	w.confirmAnswer = true
 	// Unticked : the project only, its sessions to « Sans projet ».
@@ -649,14 +774,14 @@ test('a project\'s « Supprimer… » : a box « Supprimer aussi ses n sessions 
 	await settle()
 	assert.equal(asked.at(-1).check, 'Supprimer aussi sa session (historique effacé)')
 	assert.match(asked.at(-1).detail, /c'est définitif/)
-	assert.ok(calls.some(c => c.method === 'DELETE' && c.path === '/api/projects/ultra'))
+	assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === '/api/projects/ultra'))
 	assert.ok(rowOf(w, S(3)), 'its session stays')
 	// Ticked : the sessions are deleted with it.
 	w.confirmChecked = true
 	deleteMenu('nitrites')
 	await settle()
 	assert.equal(asked.at(-1).check, 'Supprimer aussi ses 2 sessions (historique effacé)')
-	assert.ok(calls.some(c => c.method === 'DELETE' && c.path === '/api/projects/nitrites?sessions=1'))
+	assert.ok(calls.some((c) => c.method === 'DELETE' && c.path === '/api/projects/nitrites?sessions=1'))
 	assert.equal(rowOf(w, S(1)), null)
 	assert.equal(rowOf(w, S(2)), null)
 	assert.ok(rowOf(w, S(4)))
@@ -674,7 +799,8 @@ test('confirmBox with a box : unticked by default, OK answers { checked } ; with
 		this.dispatchEvent(new w.Event('close'))
 	}
 	const { confirmBox } = w.eval(module('confirm.js', 'confirmBox'))
-	const press = label => [...w.document.querySelectorAll('dialog button')].find(b => b.textContent === label).click()
+	const press = (label) =>
+		[...w.document.querySelectorAll('dialog button')].find((b) => b.textContent === label).click()
 	let answer = confirmBox('T', 'D', 'Supprimer', 'Supprimer aussi ses 2 sessions')
 	const input = w.document.querySelector('dialog .confirm-check input')
 	assert.equal(input.checked, false)

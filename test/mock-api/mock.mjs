@@ -20,12 +20,12 @@
 
 import http from 'node:http'
 
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 let n = 0
 
 function lastUser(body) {
 	// Claude Code may append a role:"system" note after the user turn.
-	const msgs = (body.messages || []).filter(m => m.role !== 'system')
+	const msgs = (body.messages || []).filter((m) => m.role !== 'system')
 	const last = msgs[msgs.length - 1]
 	if (!last || last.role !== 'user') return { text: '', toolResult: null }
 	if (typeof last.content === 'string') return { text: last.content, said: last.content, toolResult: null }
@@ -39,7 +39,7 @@ function lastUser(body) {
 			said = b.text
 		}
 		if (b.type === 'tool_result') {
-			const c = typeof b.content === 'string' ? b.content : (b.content || []).map(x => x.text || '').join('')
+			const c = typeof b.content === 'string' ? b.content : (b.content || []).map((x) => x.text || '').join('')
 			toolResult = { id: b.tool_use_id, content: c }
 		}
 	}
@@ -47,8 +47,8 @@ function lastUser(body) {
 }
 
 /** The distinct MARK-… words of a raw request body, sorted. */
-const marksIn = raw => [...new Set(raw.match(/MARK-[A-Z0-9-]+/g) || [])].sort()
-const hasWorkGuide = raw => /anim-studio (—|\\u2014) your workspace/.test(raw)
+const marksIn = (raw) => [...new Set(raw.match(/MARK-[A-Z0-9-]+/g) || [])].sort()
+const hasWorkGuide = (raw) => /anim-studio (—|\\u2014) your workspace/.test(raw)
 
 function plan(body, raw = '') {
 	const { text, said, toolResult } = lastUser(body)
@@ -70,7 +70,7 @@ function plan(body, raw = '') {
 							header: 'Fond',
 							multiSelect: false,
 							options: [
-								{ label: 'Transparent (Recommandé)', description: 'Pour poser l\'animation en calque sur la vidéo.' },
+								{ label: 'Transparent (Recommandé)', description: "Pour poser l'animation en calque sur la vidéo." },
 								{ label: 'Noir', description: 'Plein écran, fond noir.' },
 							],
 						},
@@ -93,12 +93,18 @@ function plan(body, raw = '') {
 		}
 	}
 	if (/\bMARKS\?/.test(said || text)) {
-		const marks = marksIn(raw).filter(m => !(said || text).includes(m))
-		return { text: `Marqueurs vus : ${marks.join(', ') || 'aucun'} ; /work/.claude/CLAUDE.md : ${hasWorkGuide(raw) ? 'oui' : 'non'}` }
+		const marks = marksIn(raw).filter((m) => !(said || text).includes(m))
+		return {
+			text: `Marqueurs vus : ${marks.join(', ') || 'aucun'} ; /work/.claude/CLAUDE.md : ${hasWorkGuide(raw) ? 'oui' : 'non'}`,
+		}
 	}
-	if (/\bPRETE\b/.test(said || text)) return { text: `C'est fait.\nAnimation prête : [Mock](/animations/${process.env.MOCK_ANIM || 'nitrites-s01-titre'}/)` }
+	if (/\bPRETE\b/.test(said || text))
+		return {
+			text: `C'est fait.\nAnimation prête : [Mock](/animations/${process.env.MOCK_ANIM || 'nitrites-s01-titre'}/)`,
+		}
 	const run = /\bRUN: (.+)$/s.exec(text)
-	if (run) return { tool: { id: `toolu_env_${++n}`, name: 'Bash', input: { command: run[1], description: 'Run a command' } } }
+	if (run)
+		return { tool: { id: `toolu_env_${++n}`, name: 'Bash', input: { command: run[1], description: 'Run a command' } } }
 	if (/\bSLOW\b/.test(text)) {
 		// SLOW-<tag> : each word carries the tag, to tell two streams apart.
 		const tag = /\bSLOW-(\w+)/.exec(text)?.[1]
@@ -115,14 +121,42 @@ function sse(res, event, data) {
 async function stream(res, p) {
 	res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' })
 	const id = `msg_mock_${++n}`
-	sse(res, 'message_start', { type: 'message_start', message: { id, type: 'message', role: 'assistant', model: 'claude-mock', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 1 } } })
+	sse(res, 'message_start', {
+		type: 'message_start',
+		message: {
+			id,
+			type: 'message',
+			role: 'assistant',
+			model: 'claude-mock',
+			content: [],
+			stop_reason: null,
+			stop_sequence: null,
+			usage: { input_tokens: 10, output_tokens: 1 },
+		},
+	})
 	if (p.tool) {
-		sse(res, 'content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'tool_use', id: p.tool.id, name: p.tool.name, input: {} } })
-		sse(res, 'content_block_delta', { type: 'content_block_delta', index: 0, delta: { type: 'input_json_delta', partial_json: JSON.stringify(p.tool.input) } })
+		sse(res, 'content_block_start', {
+			type: 'content_block_start',
+			index: 0,
+			content_block: { type: 'tool_use', id: p.tool.id, name: p.tool.name, input: {} },
+		})
+		sse(res, 'content_block_delta', {
+			type: 'content_block_delta',
+			index: 0,
+			delta: { type: 'input_json_delta', partial_json: JSON.stringify(p.tool.input) },
+		})
 		sse(res, 'content_block_stop', { type: 'content_block_stop', index: 0 })
-		sse(res, 'message_delta', { type: 'message_delta', delta: { stop_reason: 'tool_use', stop_sequence: null }, usage: { output_tokens: 20 } })
+		sse(res, 'message_delta', {
+			type: 'message_delta',
+			delta: { stop_reason: 'tool_use', stop_sequence: null },
+			usage: { output_tokens: 20 },
+		})
 	} else {
-		sse(res, 'content_block_start', { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } })
+		sse(res, 'content_block_start', {
+			type: 'content_block_start',
+			index: 0,
+			content_block: { type: 'text', text: '' },
+		})
 		const words = p.text.match(/\S+\s*|\s+/g) || ['']
 		for (const w of words) {
 			if (res.destroyed) return
@@ -130,7 +164,11 @@ async function stream(res, p) {
 			await sleep(p.delay ?? 40)
 		}
 		sse(res, 'content_block_stop', { type: 'content_block_stop', index: 0 })
-		sse(res, 'message_delta', { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: words.length } })
+		sse(res, 'message_delta', {
+			type: 'message_delta',
+			delta: { stop_reason: 'end_turn', stop_sequence: null },
+			usage: { output_tokens: words.length },
+		})
 	}
 	sse(res, 'message_stop', { type: 'message_stop' })
 	res.end()
@@ -139,11 +177,20 @@ async function stream(res, p) {
 http
 	.createServer((req, res) => {
 		let raw = ''
-		req.on('data', c => (raw += c))
+		req.on('data', (c) => (raw += c))
 		req.on('end', async () => {
 			const auth = req.headers.authorization || ''
 			const key = req.headers['x-api-key'] || ''
-			console.log(JSON.stringify({ event: 'request', method: req.method, path: req.url, bearer: auth.startsWith('Bearer '), bearerTail: auth.slice(-6), apiKey: Boolean(key) }))
+			console.log(
+				JSON.stringify({
+					event: 'request',
+					method: req.method,
+					path: req.url,
+					bearer: auth.startsWith('Bearer '),
+					bearerTail: auth.slice(-6),
+					apiKey: Boolean(key),
+				}),
+			)
 			const path = req.url.split('?')[0]
 			if (req.method === 'POST' && path === '/v1/messages') {
 				let body = {}
@@ -155,7 +202,18 @@ http
 				if (body.stream) return stream(res, p)
 				res.writeHead(200, { 'content-type': 'application/json' })
 				const content = p.tool ? [{ type: 'tool_use', ...p.tool }] : [{ type: 'text', text: p.text }]
-				return res.end(JSON.stringify({ id: `msg_mock_${++n}`, type: 'message', role: 'assistant', model: 'claude-mock', content, stop_reason: p.tool ? 'tool_use' : 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } }))
+				return res.end(
+					JSON.stringify({
+						id: `msg_mock_${++n}`,
+						type: 'message',
+						role: 'assistant',
+						model: 'claude-mock',
+						content,
+						stop_reason: p.tool ? 'tool_use' : 'end_turn',
+						stop_sequence: null,
+						usage: { input_tokens: 10, output_tokens: 10 },
+					}),
+				)
 			}
 			if (path === '/v1/messages/count_tokens') {
 				res.writeHead(200, { 'content-type': 'application/json' })

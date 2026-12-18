@@ -7,7 +7,12 @@ test('messages : « Page prête » lines become page cards, in the variants Clau
 		{ type: 'text', text: 'Voilà ton outil.' },
 		{ type: 'page', title: 'Carnet de tournage', name: 'carnet' },
 	])
-	for (const line of ['**Page prête :** [Carnet](/pages/carnet/)', 'Page prête : [Carnet](/pages/carnet)', 'page prête: [Carnet](/pages/carnet/index.html).', 'Page prête : [Carnet](/pages/c%61rnet/)']) {
+	for (const line of [
+		'**Page prête :** [Carnet](/pages/carnet/)',
+		'Page prête : [Carnet](/pages/carnet)',
+		'page prête: [Carnet](/pages/carnet/index.html).',
+		'Page prête : [Carnet](/pages/c%61rnet/)',
+	]) {
 		assert.deepEqual(parseMessage(line), [{ type: 'page', title: 'Carnet', name: 'carnet' }], line)
 	}
 })

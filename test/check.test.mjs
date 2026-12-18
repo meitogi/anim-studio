@@ -30,7 +30,7 @@ async function check(name, html) {
 	}
 }
 
-test('check : the guide\'s GSAP recipe starts, and is placed at five times', async () => {
+test("check : the guide's GSAP recipe starts, and is placed at five times", async () => {
 	const r = await check('recette', recipe)
 	assert.equal(r.code, 0, r.out)
 	assert.match(r.out, /^OK : [\d.]+ s, 30 i\/s, 1920×1080, \d+ réglages ; prête, et placée sans erreur/)
@@ -43,7 +43,10 @@ test('check : an async build returning a GSAP timeline fails with the reason, no
 })
 
 test('check : an error in the drawing at some time is reported with that time', async () => {
-	const html = recipe.replace('g.clearRect(0, 0, W, H)', "if (s.text > 0.5) throw new Error('trait cassé'); g.clearRect(0, 0, W, H)")
+	const html = recipe.replace(
+		'g.clearRect(0, 0, W, H)',
+		"if (s.text > 0.5) throw new Error('trait cassé'); g.clearRect(0, 0, W, H)",
+	)
 	const r = await check('casse', html)
 	assert.equal(r.code, 1)
 	assert.match(r.out, /trait cassé/)
@@ -56,9 +59,16 @@ test('check : a missing register() is said', async () => {
 })
 
 test('check : a WebGL animation whose library makes elements with createElementNS (three.js) is « not checkable », not a failure', async () => {
-	const html = recipe.replace('function build(v)', "document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas').getContext('webgl2')\nfunction build(v)")
+	const html = recipe.replace(
+		'function build(v)',
+		"document.createElementNS('http://www.w3.org/1999/xhtml', 'canvas').getContext('webgl2')\nfunction build(v)",
+	)
 	const r = await check('webgl-ns', html)
 	assert.equal(r.code, 2, r.out)
 	assert.match(r.out, /^NON VÉRIFIABLE ICI : l'animation utilise webgl2/)
-	assert.deepEqual(readdirSync(join(root, 'animations', 'webgl-ns')), ['index.html'], 'no .check-*.mjs left in the folder')
+	assert.deepEqual(
+		readdirSync(join(root, 'animations', 'webgl-ns')),
+		['index.html'],
+		'no .check-*.mjs left in the folder',
+	)
 })

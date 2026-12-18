@@ -14,12 +14,15 @@ import { SHORTCUTS } from '../web/shortcuts.js'
 
 const web = new URL('../web/', import.meta.url)
 const html = readFileSync(new URL('index.html', web), 'utf8')
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const windows = []
 after(() => {
 	for (const w of windows) w.close()
 })
-const tick = () => new Promise(r => setTimeout(r, 10))
+const tick = () => new Promise((r) => setTimeout(r, 10))
 
 /** The page : shortcuts.js, settings.js, and app.js with `token` as /api/token's answer. */
 async function page({ token = { state: 'absent' }, withApp = true } = {}) {
@@ -32,13 +35,17 @@ async function page({ token = { state: 'absent' }, withApp = true } = {}) {
 		this.removeAttribute('open')
 		this.dispatchEvent(new w.Event('close'))
 	}
-	w.fetch = path => (path === '/api/token' ? Promise.resolve({ ok: true, json: async () => token }) : new Promise(() => {}))
+	w.fetch = (path) =>
+		path === '/api/token' ? Promise.resolve({ ok: true, json: async () => token }) : new Promise(() => {})
 	w.WebSocket = class {
 		static OPEN = 1
 		readyState = 0
 		addEventListener() {}
 	}
-	Object.assign(w, w.eval(`(() => {${source('shortcuts.js')}\nreturn { shortcuts, SHORTCUTS, SCOPES, keyOf, keyLabel } })()`))
+	Object.assign(
+		w,
+		w.eval(`(() => {${source('shortcuts.js')}\nreturn { shortcuts, SHORTCUTS, SCOPES, keyOf, keyLabel } })()`),
+	)
 	Object.assign(w, w.eval(`(() => {${source('settings.js')}\nreturn { openSettings } })()`))
 	if (withApp) {
 		w.parseMessage = parseMessage
@@ -48,12 +55,13 @@ async function page({ token = { state: 'absent' }, withApp = true } = {}) {
 		for (const file of ['copy.js', 'app.js']) w.eval(source(file))
 	}
 	await tick()
-	const $ = id => w.document.getElementById(id)
+	const $ = (id) => w.document.getElementById(id)
 	const dialog = $('settings')
 	const tab = () => dialog.querySelector('[role="tab"][aria-selected="true"]').dataset.tab
-	const shownPanel = () => [...dialog.querySelectorAll('[role="tabpanel"]')].filter(p => !p.hidden).map(p => p.dataset.tab)
-	const row = id => dialog.querySelector(`#shortcut-rows tr[data-id="${id}"]`)
-	const keyButton = id => row(id).querySelector('.shortcut-key')
+	const shownPanel = () =>
+		[...dialog.querySelectorAll('[role="tabpanel"]')].filter((p) => !p.hidden).map((p) => p.dataset.tab)
+	const row = (id) => dialog.querySelector(`#shortcut-rows tr[data-id="${id}"]`)
+	const keyButton = (id) => row(id).querySelector('.shortcut-key')
 	const press = (target, key, init = {}) => {
 		const e = new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init })
 		target.dispatchEvent(e)
@@ -87,18 +95,24 @@ test('header : Aide and Paramètres as icons with their name ; both in the narro
 	const p = await page({ withApp: false })
 	const d = p.w.document
 	assert.equal(d.getElementById('launch-open'), null)
-	assert.ok(![...d.querySelectorAll('#menu > *')].some(b => b.textContent.includes('Lancer')))
+	assert.ok(![...d.querySelectorAll('#menu > *')].some((b) => b.textContent.includes('Lancer')))
 	const wide = [...d.querySelectorAll('header.top > .wide-only')]
-	assert.deepEqual(wide.map(b => b.getAttribute('aria-label')), ['Aide', 'Paramètres'])
+	assert.deepEqual(
+		wide.map((b) => b.getAttribute('aria-label')),
+		['Aide', 'Paramètres'],
+	)
 	for (const b of wide) {
 		assert.equal(b.title, b.getAttribute('aria-label'), 'tooltip')
 		assert.ok(b.querySelector('svg'), 'an icon')
 		assert.equal(b.textContent.trim(), '', 'no visible word')
 	}
 	// Beside Exports, before the token badge.
-	const order = [...d.querySelector('header.top').children].map(c => c.id || c.getAttribute('aria-label'))
-	assert.ok(order.indexOf('exports') < order.indexOf('Aide') && order.indexOf('Paramètres') < order.indexOf('token-badge'), order.join(' '))
-	const narrow = [...d.querySelectorAll('#menu > .only-narrow')].map(b => b.textContent.trim())
+	const order = [...d.querySelector('header.top').children].map((c) => c.id || c.getAttribute('aria-label'))
+	assert.ok(
+		order.indexOf('exports') < order.indexOf('Aide') && order.indexOf('Paramètres') < order.indexOf('token-badge'),
+		order.join(' '),
+	)
+	const narrow = [...d.querySelectorAll('#menu > .only-narrow')].map((b) => b.textContent.trim())
 	assert.deepEqual(narrow, ['Aide', 'Paramètres'])
 	d.querySelector('#menu [data-open-settings]').click()
 	assert.equal(p.dialog.open, true)
@@ -121,7 +135,10 @@ test('notifications : the switch lives in Paramètres › Notifications ; the Ex
 test('raccourcis : every action listed with its key and scope ; history keys read-only', async () => {
 	const p = await page({ withApp: false })
 	const rows = [...p.dialog.querySelectorAll('#shortcut-rows tr')]
-	assert.deepEqual(rows.map(r => r.dataset.id), SHORTCUTS.map(s => s.id))
+	assert.deepEqual(
+		rows.map((r) => r.dataset.id),
+		SHORTCUTS.map((s) => s.id),
+	)
 	assert.equal(p.keyButton('search').textContent, '/')
 	assert.equal(p.keyButton('second-next').textContent, 'Maj + →')
 	assert.equal(p.row('play-pause').children[2].textContent, 'Aperçu ouvert')
@@ -156,7 +173,10 @@ test('raccourcis : a key already held is refused, naming the action that holds i
 	p.keyButton('files').click()
 	p.press(p.keyButton('files'), 'g')
 	assert.equal(p.$('shortcut-msg').hidden, false)
-	assert.equal(p.$('shortcut-msg').textContent, 'G est déjà pris par « Galerie ». Choisis une autre touche, ou échange : « Galerie » prendra F. Échanger')
+	assert.equal(
+		p.$('shortcut-msg').textContent,
+		'G est déjà pris par « Galerie ». Choisis une autre touche, ou échange : « Galerie » prendra F. Échanger',
+	)
 	assert.equal(p.$('shortcut-msg').getAttribute('role'), 'alert')
 	assert.equal(p.keyButton('files').textContent, 'F', 'unchanged')
 	p.$('shortcut-msg').querySelector('button.shortcut-swap').click()
@@ -169,7 +189,11 @@ test('raccourcis : a key already held is refused, naming the action that holds i
 	p.keyButton('files').click()
 	assert.equal(p.$('shortcut-msg').hidden, true, 'a new try clears the message')
 	p.press(p.keyButton('files'), 'ArrowLeft', { altKey: true })
-	assert.equal(p.$('shortcut-msg').textContent, 'Alt + ← est réservé à « Précédent » (la navigation du navigateur) : choisis une autre touche.', 'a history key : no swap, and nothing to change first')
+	assert.equal(
+		p.$('shortcut-msg').textContent,
+		'Alt + ← est réservé à « Précédent » (la navigation du navigateur) : choisis une autre touche.',
+		'a history key : no swap, and nothing to change first',
+	)
 	assert.equal(p.$('shortcut-msg').querySelector('button'), null)
 })
 
@@ -181,7 +205,10 @@ test('raccourcis : Échap cancels the wait, the dialog stays ; « Tout remettre 
 	assert.equal(p.keyButton('videos').getAttribute('aria-pressed'), 'false')
 	assert.equal(p.keyButton('videos').textContent, 'V')
 	assert.equal(p.dialog.open, true)
-	for (const [id, key] of [['videos', 'B'], ['pages', 'J']]) {
+	for (const [id, key] of [
+		['videos', 'B'],
+		['pages', 'J'],
+	]) {
 		p.keyButton(id).click()
 		p.press(p.keyButton(id), key.toLowerCase())
 	}

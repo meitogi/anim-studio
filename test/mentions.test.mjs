@@ -16,13 +16,28 @@ after(() => {
 	for (const w of windows) w.close()
 })
 
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const module = (file, names) => `{\n${source(file)}\nObject.assign(window, { ${names} })\n}`
 
 const dir = (name, mtime = 1) => ({ name, kind: 'dir', size: null, mtime, deletable: false })
 const file = (name, size = 10) => ({ name, kind: 'file', size, mtime: 1, deletable: true })
 const LISTINGS = {
-	'': [dir('.claude'), dir('animations'), dir('pages'), dir('img'), dir('node_modules'), dir('uploads'), file('.env', 0), file('notes.md'), file('clip.bin', 2048), file('package.json', 120), file('yarn.lock', 0)],
+	'': [
+		dir('.claude'),
+		dir('animations'),
+		dir('pages'),
+		dir('img'),
+		dir('node_modules'),
+		dir('uploads'),
+		file('.env', 0),
+		file('notes.md'),
+		file('clip.bin', 2048),
+		file('package.json', 120),
+		file('yarn.lock', 0),
+	],
 	animations: [dir('nitrites-s01-titre')],
 	'animations/nitrites-s01-titre': [file('index.html'), file('meta.json')],
 	pages: [dir('outil')],
@@ -41,26 +56,38 @@ const SEARCH = {
 		{ path: 'animations/nitrites-s01-titre/meta.json', kind: 'file', size: 60, mtime: 1 },
 	],
 	'a b': [{ path: 'uploads/a b.png', kind: 'file', size: 3000, mtime: 1 }],
-	upl: [{ path: 'uploads', kind: 'dir', size: null, mtime: 1 }, { path: 'up loads', kind: 'dir', size: null, mtime: 1 }],
+	upl: [
+		{ path: 'uploads', kind: 'dir', size: null, mtime: 1 },
+		{ path: 'up loads', kind: 'dir', size: null, mtime: 1 },
+	],
 	'up loads/': [{ path: 'up loads/x.txt', kind: 'file', size: 1, mtime: 1 }],
 	'': [{ path: 'animations', kind: 'dir', size: null, mtime: 1 }],
 }
 
 function page() {
-	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
+		url: 'http://127.0.0.1:26300/',
+		runScripts: 'outside-only',
+	})
 	const w = dom.window
 	windows.push(w)
 	const sent = []
 	const asked = []
 	const opened = []
-	w.fetch = async path => {
+	w.fetch = async (path) => {
 		asked.push(path)
 		const url = new URL(path, 'http://x')
 		let body = null
-		if (url.pathname === '/api/files/search') body = { entries: SEARCH[url.searchParams.get('q')] || [], truncated: false }
+		if (url.pathname === '/api/files/search')
+			body = { entries: SEARCH[url.searchParams.get('q')] || [], truncated: false }
 		else if (url.pathname === '/api/files' && url.searchParams.get('root') === 'claude') {
 			const d = url.searchParams.get('dir')
-			body = { root: 'claude', dir: d, entries: d === '' ? [dir('memory'), dir('projects'), file('.claude.json'), file('CLAUDE.md')] : [file('MEMORY.md')] }
+			body = {
+				root: 'claude',
+				dir: d,
+				entries:
+					d === '' ? [dir('memory'), dir('projects'), file('.claude.json'), file('CLAUDE.md')] : [file('MEMORY.md')],
+			}
 		} else if (url.pathname === '/api/files') {
 			const d = url.searchParams.get('dir')
 			if (LISTINGS[d]) body = { dir: d, entries: LISTINGS[d] }
@@ -84,13 +111,13 @@ function page() {
 	w.confirmBox = async () => false
 	w.deletePath = async () => ''
 	w.setSessions = w.setCurrent = w.refreshProjects = () => {}
-	w.openPanel = view => opened.push(['panel', view])
+	w.openPanel = (view) => opened.push(['panel', view])
 	w.closePanel = () => {}
-	w.openAnimation = name => opened.push(['animation', name])
-	w.openPage = name => opened.push(['page', name])
+	w.openAnimation = (name) => opened.push(['animation', name])
+	w.openPage = (name) => opened.push(['page', name])
 	// layout.js's tab openers, over the real tabs.js : files.js's views follow its anim:tab.
 	w.openKind = (kind, options) => (opened.push(['panel', kind]), w.tabsUi.openTab(kind, options))
-	w.showKind = kind => (opened.push(['panel', kind]), w.tabsUi.openTab(kind))
+	w.showKind = (kind) => (opened.push(['panel', kind]), w.tabsUi.openTab(kind))
 	w.eval(source('copy.js'))
 	w.eval(module('app.js', 'receive'))
 	loadTabs(w)
@@ -98,7 +125,7 @@ function page() {
 	w.eval(module('mentions.js', 'tokenAt, pathType, resolveMention, mentionsSettled, claudeEntries'))
 	const doc = w.document
 	const prompt = doc.getElementById('prompt')
-	const settle = () => new Promise(r => setTimeout(r, 0))
+	const settle = () => new Promise((r) => setTimeout(r, 0))
 	/** Types `text` (caret at its end, or at `caret`) as an input event. */
 	const type = async (text, caret = text.length) => {
 		prompt.value = text
@@ -107,7 +134,7 @@ function page() {
 		await settle()
 		await settle()
 	}
-	const key = async k => {
+	const key = async (k) => {
 		const e = new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })
 		prompt.dispatchEvent(e)
 		await settle()
@@ -115,7 +142,8 @@ function page() {
 		return e
 	}
 	const list = () => doc.getElementById('mention-list')
-	const rows = () => [...list().querySelectorAll('.mention-row')].map(r => r.querySelector('.mention-path').textContent)
+	const rows = () =>
+		[...list().querySelectorAll('.mention-row')].map((r) => r.querySelector('.mention-path').textContent)
 	const selected = () => list().querySelector('[aria-selected="true"] .mention-path')?.textContent ?? null
 	return { w, doc, prompt, sent, asked, opened, type, key, list, rows, selected, settle }
 }
@@ -135,9 +163,16 @@ test('mentions : splitMentions — start or after whitespace, @"…" for spaces,
 		{ type: 'mention', path: 'c d/e.txt', text: '@"c d/e.txt"' },
 		{ type: 'text', text: '.' },
 	])
-	assert.deepEqual(splitMentions('@animations/x/'), [{ type: 'mention', path: 'animations/x/', text: '@animations/x/' }])
-	for (const t of ['mail@example.com', '(@a.png)', '@', '@.', 'rien']) assert.deepEqual(splitMentions(t), t === '' ? [] : [{ type: 'text', text: t }], t)
-	assert.deepEqual(splitMentions('a\n@b c'), [{ type: 'text', text: 'a\n' }, { type: 'mention', path: 'b', text: '@b' }, { type: 'text', text: ' c' }])
+	assert.deepEqual(splitMentions('@animations/x/'), [
+		{ type: 'mention', path: 'animations/x/', text: '@animations/x/' },
+	])
+	for (const t of ['mail@example.com', '(@a.png)', '@', '@.', 'rien'])
+		assert.deepEqual(splitMentions(t), t === '' ? [] : [{ type: 'text', text: t }], t)
+	assert.deepEqual(splitMentions('a\n@b c'), [
+		{ type: 'text', text: 'a\n' },
+		{ type: 'mention', path: 'b', text: '@b' },
+		{ type: 'text', text: ' c' },
+	])
 })
 
 // ── the composer's list ─────────────────────────────────────────────────
@@ -148,7 +183,12 @@ test('mentions : « @ » at the start or after a space opens the list ; in a wor
 	assert.equal(p.list().hidden, false)
 	assert.equal(p.prompt.getAttribute('aria-expanded'), 'true')
 	assert.ok(p.asked.includes('/api/files/search?q=nitr&limit=12'))
-	assert.deepEqual(p.rows(), ['animations/nitrites-s01-titre/', 'pages/nitro/', 'img/nitrate.png', 'animations/nitrites-s01-titre/index.html'])
+	assert.deepEqual(p.rows(), [
+		'animations/nitrites-s01-titre/',
+		'pages/nitro/',
+		'img/nitrate.png',
+		'animations/nitrites-s01-titre/index.html',
+	])
 	for (const text of ['mail@nitr', '(@nitr', '@"a b" ', 'plain text']) {
 		await p.type(text)
 		assert.equal(p.list().hidden, true, text)
@@ -168,8 +208,14 @@ test('mentions : each row has its icon by kind, its path and a muted hint', asyn
 	const p = page()
 	await p.type('@nitr')
 	const rows = [...p.list().querySelectorAll('.mention-row')]
-	assert.deepEqual(rows.map(r => r.dataset.type), ['animation', 'page', 'image', 'text'])
-	assert.deepEqual(rows.map(r => r.querySelector('.mention-hint').textContent), ['animation', 'page', p.w.humanSize(2048), p.w.humanSize(900)])
+	assert.deepEqual(
+		rows.map((r) => r.dataset.type),
+		['animation', 'page', 'image', 'text'],
+	)
+	assert.deepEqual(
+		rows.map((r) => r.querySelector('.mention-hint').textContent),
+		['animation', 'page', p.w.humanSize(2048), p.w.humanSize(900)],
+	)
 	for (const r of rows) {
 		assert.equal(r.getAttribute('role'), 'option')
 		assert.equal(r.querySelector('svg.mention-icon').getAttribute('aria-hidden'), 'true')
@@ -197,10 +243,17 @@ test('mentions : ↑ ↓ move (and wrap), Enter inserts a file with a space afte
 	assert.equal(enter.defaultPrevented, true)
 	assert.equal(p.prompt.value, 'vois @animations/nitrites-s01-titre/index.html ')
 	assert.equal(p.list().hidden, true)
-	assert.deepEqual(p.sent.filter(m => m.type === 'send'), [], 'Enter chose, it did not send')
+	assert.deepEqual(
+		p.sent.filter((m) => m.type === 'send'),
+		[],
+		'Enter chose, it did not send',
+	)
 	// List closed : Enter sends again.
 	await p.key('Enter')
-	assert.deepEqual(p.sent.filter(m => m.type === 'send').map(m => m.text), ['vois @animations/nitrites-s01-titre/index.html '])
+	assert.deepEqual(
+		p.sent.filter((m) => m.type === 'send').map((m) => m.text),
+		['vois @animations/nitrites-s01-titre/index.html '],
+	)
 })
 
 test('mentions : Tab inserts too ; the rest of the word under the caret is replaced ; a path with a space is quoted', async () => {
@@ -226,7 +279,10 @@ test('mentions : Escape closes and the same @ stays closed while typing ; a new 
 	await p.type('@nitr')
 	assert.equal(p.list().hidden, true, 'same @, still closed')
 	await p.key('Enter')
-	assert.deepEqual(p.sent.filter(m => m.type === 'send').map(m => m.text), ['@nitr'])
+	assert.deepEqual(
+		p.sent.filter((m) => m.type === 'send').map((m) => m.text),
+		['@nitr'],
+	)
 	await p.type('x @nitr')
 	assert.equal(p.list().hidden, false)
 })
@@ -265,19 +321,25 @@ test('mentions : « @ » on a Fichiers row and a drop quote a name with a space'
 
 test('mentions : the @paths of a sent message that exist become chips ; an unknown one stays text', async () => {
 	const p = page()
-	p.w.receive({ type: 'user', text: 'Regarde @animations/nitrites-s01-titre/ avec @pages/outil/, @notes.md, @img/photo.png, @img/film.mp4, @clip.bin, @uploads/ et @inconnu.txt.' })
+	p.w.receive({
+		type: 'user',
+		text: 'Regarde @animations/nitrites-s01-titre/ avec @pages/outil/, @notes.md, @img/photo.png, @img/film.mp4, @clip.bin, @uploads/ et @inconnu.txt.',
+	})
 	await p.w.mentionsSettled()
 	const msg = p.doc.querySelector('.msg.user')
 	const chips = [...msg.querySelectorAll('.mention-chip')]
-	assert.deepEqual(chips.map(c => [c.dataset.type, c.textContent]), [
-		['animation', 'animations/nitrites-s01-titre/'],
-		['page', 'pages/outil/'],
-		['text', 'notes.md'],
-		['image', 'img/photo.png'],
-		['video', 'img/film.mp4'],
-		['file', 'clip.bin'],
-		['folder', 'uploads/'],
-	])
+	assert.deepEqual(
+		chips.map((c) => [c.dataset.type, c.textContent]),
+		[
+			['animation', 'animations/nitrites-s01-titre/'],
+			['page', 'pages/outil/'],
+			['text', 'notes.md'],
+			['image', 'img/photo.png'],
+			['video', 'img/film.mp4'],
+			['file', 'clip.bin'],
+			['folder', 'uploads/'],
+		],
+	)
 	assert.match(msg.textContent, /et @inconnu\.txt\.$/, 'unknown : plain text, punctuation kept')
 	for (const c of chips) {
 		assert.equal(c.tagName, 'BUTTON', 'keyboard focusable')
@@ -286,19 +348,25 @@ test('mentions : the @paths of a sent message that exist become chips ; an unkno
 	}
 	assert.equal(chips[0].title, 'Ouvrir dans Aperçu : animations/nitrites-s01-titre')
 	// One listing per folder, whatever the number of chips in it.
-	assert.equal(p.asked.filter(a => a === '/api/files?dir=img').length, 1)
+	assert.equal(p.asked.filter((a) => a === '/api/files?dir=img').length, 1)
 })
 
 test('mentions : a chip opens what it names — Aperçu, the page tab, the editor, Fichiers at that place', async () => {
 	const p = page()
-	p.w.receive({ type: 'user', text: '@animations/nitrites-s01-titre/ @pages/outil/ @notes.md @img/photo.png @uploads/' })
+	p.w.receive({
+		type: 'user',
+		text: '@animations/nitrites-s01-titre/ @pages/outil/ @notes.md @img/photo.png @uploads/',
+	})
 	await p.w.mentionsSettled()
-	const chip = path => p.doc.querySelector(`.mention-chip[data-path="${path}"]`)
+	const chip = (path) => p.doc.querySelector(`.mention-chip[data-path="${path}"]`)
 	chip('animations/nitrites-s01-titre').click()
 	chip('pages/outil').click()
-	assert.deepEqual(p.opened, [['animation', 'nitrites-s01-titre'], ['page', 'outil']])
+	assert.deepEqual(p.opened, [
+		['animation', 'nitrites-s01-titre'],
+		['page', 'outil'],
+	])
 	const edits = []
-	p.doc.addEventListener('anim:edit', e => edits.push(e.detail.path))
+	p.doc.addEventListener('anim:edit', (e) => edits.push(e.detail.path))
 	chip('notes.md').click()
 	assert.deepEqual(edits, ['notes.md'])
 	await p.settle()
@@ -307,32 +375,45 @@ test('mentions : a chip opens what it names — Aperçu, the page tab, the edito
 	await p.settle()
 	await p.settle()
 	assert.deepEqual(p.opened.slice(3), [['panel', 'files']])
-	assert.equal(p.doc.getElementById('files-crumbs').textContent, 'work/img', 'Fichiers opened on the file\'s folder')
-	assert.equal(p.doc.querySelector('#files-preview img').getAttribute('src'), '/api/files/raw?path=img%2Fphoto.png', 'and shows the file')
+	assert.equal(p.doc.getElementById('files-crumbs').textContent, 'work/img', "Fichiers opened on the file's folder")
+	assert.equal(
+		p.doc.querySelector('#files-preview img').getAttribute('src'),
+		'/api/files/raw?path=img%2Fphoto.png',
+		'and shows the file',
+	)
 	chip('uploads').click()
 	await p.settle()
 	await p.settle()
 	assert.equal(p.doc.getElementById('files-crumbs').textContent, 'work/uploads', 'a folder : Fichiers inside it')
 })
 
-test('mentions : in Claude\'s replies too, but not inside code ; a streamed reply keeps its chips', async () => {
+test("mentions : in Claude's replies too, but not inside code ; a streamed reply keeps its chips", async () => {
 	const p = page()
-	p.w.receive({ type: 'delta', text: 'J\'ai lu @notes.md' })
+	p.w.receive({ type: 'delta', text: "J'ai lu @notes.md" })
 	await p.w.mentionsSettled()
 	assert.equal(p.doc.querySelectorAll('.msg.assistant .mention-chip').length, 1)
 	p.w.receive({ type: 'delta', text: ' et `@img/photo.png` :\n\n```\n@notes.md\n```\nvois @img/photo.png' })
 	await p.w.mentionsSettled()
 	const bubble = p.doc.querySelector('.msg.assistant')
-	assert.deepEqual([...bubble.querySelectorAll('.mention-chip')].map(c => c.dataset.path), ['notes.md', 'img/photo.png'])
+	assert.deepEqual(
+		[...bubble.querySelectorAll('.mention-chip')].map((c) => c.dataset.path),
+		['notes.md', 'img/photo.png'],
+	)
 	assert.equal(bubble.querySelector('p code').textContent, '@img/photo.png', 'inline code stays code')
 	assert.equal(bubble.querySelector('pre code').textContent, '@notes.md', 'a code block stays code')
 })
 
 test('mentions : a path out of /work or with « .. » never becomes a chip', async () => {
 	const p = page()
-	for (const path of ['/etc/hostname', '../x', 'img/../notes.md', 'a\\b']) assert.equal(await p.w.resolveMention(path), null, path)
+	for (const path of ['/etc/hostname', '../x', 'img/../notes.md', 'a\\b'])
+		assert.equal(await p.w.resolveMention(path), null, path)
 	assert.equal(await p.w.resolveMention('notes.md/'), null, 'a file named as a folder')
-	assert.deepEqual(JSON.parse(JSON.stringify(await p.w.resolveMention('notes.md'))), { path: 'notes.md', kind: 'file', size: 10, type: 'text' })
+	assert.deepEqual(JSON.parse(JSON.stringify(await p.w.resolveMention('notes.md'))), {
+		path: 'notes.md',
+		kind: 'file',
+		size: 10,
+		type: 'text',
+	})
 })
 
 // ── Claude's home : two fixed entries, their chips, and Fichiers' « Claude » root ──
@@ -350,23 +431,32 @@ test('mentions : « Tes consignes » and « Mémoire de Claude » are offered by
 	assert.deepEqual(p.rows().slice(-2), ['Tes consignes', 'Mémoire de Claude'], 'a bare @ lists them after /work')
 	await p.type('@animations/')
 	assert.ok(!p.rows().includes('Tes consignes'), 'not inside a folder of /work')
-	assert.deepEqual([...p.w.claudeEntries('claude/memory')].map(e => e.rel), ['memory/MEMORY.md'])
+	assert.deepEqual(
+		[...p.w.claudeEntries('claude/memory')].map((e) => e.rel),
+		['memory/MEMORY.md'],
+	)
 })
 
-test('mentions : their chips carry the name and open the editor on Claude\'s home ; any other path there stays text', async () => {
+test("mentions : their chips carry the name and open the editor on Claude's home ; any other path there stays text", async () => {
 	const p = page()
 	p.w.receive({ type: 'user', text: 'Relis @/home/node/.claude/memory/MEMORY.md et @/home/node/.claude/settings.json' })
 	await p.w.mentionsSettled()
 	const chips = [...p.doc.querySelectorAll('.msg.user .mention-chip')]
-	assert.deepEqual(chips.map(c => c.textContent), ['Mémoire de Claude'])
-	assert.equal(chips[0].title, 'Ouvrir dans l\'éditeur : claude/memory/MEMORY.md')
+	assert.deepEqual(
+		chips.map((c) => c.textContent),
+		['Mémoire de Claude'],
+	)
+	assert.equal(chips[0].title, "Ouvrir dans l'éditeur : claude/memory/MEMORY.md")
 	const edits = []
-	p.doc.addEventListener('anim:edit', e => edits.push(e.detail))
+	p.doc.addEventListener('anim:edit', (e) => edits.push(e.detail))
 	chips[0].click()
 	assert.deepEqual(JSON.parse(JSON.stringify(edits)), [{ path: 'memory/MEMORY.md', root: 'claude' }])
 	await p.settle()
 	assert.equal(p.doc.querySelector('[data-panel="editor"] .editor-path').textContent, 'claude/memory/MEMORY.md')
-	assert.ok(p.asked.includes('/api/files/text?path=memory%2FMEMORY.md&root=claude'), 'the editor reads it from Claude\'s home')
+	assert.ok(
+		p.asked.includes('/api/files/text?path=memory%2FMEMORY.md&root=claude'),
+		"the editor reads it from Claude's home",
+	)
 	assert.equal(await p.w.resolveMention('/home/node/.claude/settings.json'), null)
 })
 
@@ -374,7 +464,7 @@ test('Fichiers : « Mes fichiers » open, « Claude » folded ; dot entries and 
 	const p = page()
 	await p.settle()
 	await p.settle()
-	const labels = id => [...p.doc.querySelectorAll(`#${id} .entry .label`)].map(e => e.textContent)
+	const labels = (id) => [...p.doc.querySelectorAll(`#${id} .entry .label`)].map((e) => e.textContent)
 	assert.equal(p.doc.getElementById('root-work').open, true)
 	assert.equal(p.doc.getElementById('root-claude').open, false)
 	assert.deepEqual(labels('files-list'), ['animations', 'pages', 'img', 'uploads', 'notes.md', 'clip.bin'])
@@ -383,23 +473,49 @@ test('Fichiers : « Mes fichiers » open, « Claude » folded ; dot entries and 
 	toggle.dispatchEvent(new p.w.Event('change'))
 	await p.settle()
 	await p.settle()
-	assert.deepEqual(labels('files-list'), ['.claude', 'animations', 'pages', 'img', 'node_modules', 'uploads', '.env', 'notes.md', 'clip.bin', 'package.json', 'yarn.lock'])
-	assert.ok(!p.asked.some(a => a.includes('root=claude')), 'Claude\'s home is not listed while folded')
+	assert.deepEqual(labels('files-list'), [
+		'.claude',
+		'animations',
+		'pages',
+		'img',
+		'node_modules',
+		'uploads',
+		'.env',
+		'notes.md',
+		'clip.bin',
+		'package.json',
+		'yarn.lock',
+	])
+	assert.ok(!p.asked.some((a) => a.includes('root=claude')), "Claude's home is not listed while folded")
 	const claude = p.doc.getElementById('root-claude')
 	claude.open = true
 	claude.dispatchEvent(new p.w.Event('toggle'))
 	await p.settle()
 	await p.settle()
 	assert.ok(p.asked.includes('/api/files?dir=&root=claude'))
-	assert.deepEqual(labels('claude-list'), ['CLAUDE.md', 'memory', 'projects', '.claude.json'], 'nothing hidden in « Claude » ; the person\'s two entries first')
-	assert.deepEqual([...p.doc.querySelectorAll('#claude-list .pinned')].map(e => e.textContent), ['tes consignes', 'sa mémoire'])
+	assert.deepEqual(
+		labels('claude-list'),
+		['CLAUDE.md', 'memory', 'projects', '.claude.json'],
+		"nothing hidden in « Claude » ; the person's two entries first",
+	)
+	assert.deepEqual(
+		[...p.doc.querySelectorAll('#claude-list .pinned')].map((e) => e.textContent),
+		['tes consignes', 'sa mémoire'],
+	)
 	const tech = p.doc.querySelector('#claude-list > .tech-group > details')
-	assert.ok(tech && !tech.open, 'Claude Code\'s own entries folded')
+	assert.ok(tech && !tech.open, "Claude Code's own entries folded")
 	assert.match(tech.querySelector('summary').textContent, /^Fichiers techniques de Claude \(2\)/)
-	assert.deepEqual([...tech.querySelectorAll('.entry .label')].map(e => e.textContent), ['projects', '.claude.json'])
-	assert.deepEqual([...p.doc.querySelectorAll('#claude-list > .entry .label')].map(e => e.textContent), ['CLAUDE.md', 'memory'], 'the person\'s two entries outside the fold')
+	assert.deepEqual(
+		[...tech.querySelectorAll('.entry .label')].map((e) => e.textContent),
+		['projects', '.claude.json'],
+	)
+	assert.deepEqual(
+		[...p.doc.querySelectorAll('#claude-list > .entry .label')].map((e) => e.textContent),
+		['CLAUDE.md', 'memory'],
+		"the person's two entries outside the fold",
+	)
 	assert.equal(p.doc.getElementById('claude-crumbs').textContent, 'claude')
-	assert.equal(p.doc.querySelectorAll('#claude-list .mention').length, 0, 'no « @ » on Claude\'s files')
+	assert.equal(p.doc.querySelectorAll('#claude-list .mention').length, 0, "no « @ » on Claude's files")
 })
 
 test('Fichiers : « Joindre », « + Ajouter des fichiers », « Envoyer des fichiers » are reached with Tab and open with Enter or Space', async () => {

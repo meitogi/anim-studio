@@ -40,12 +40,15 @@ test('messages : anything else stays text — other links, a card line inside a 
 	assert.deepEqual(parseMessage(''), [])
 })
 
-const t = text => ({ type: 'text', text })
+const t = (text) => ({ type: 'text', text })
 const p = (...inline) => ({ type: 'paragraph', inline })
 
 test('messages : a card line inside a code fence stays code — closed or still streaming', () => {
 	const fenced = '```\nAnimation prête : [x](/animations/x/)\n```'
-	assert.deepEqual(parseMessage(`${fenced}\nPlan prêt : [y](/videos/y/PLAN.md)`), [t(fenced), { type: 'plan', title: 'y', topic: 'y' }])
+	assert.deepEqual(parseMessage(`${fenced}\nPlan prêt : [y](/videos/y/PLAN.md)`), [
+		t(fenced),
+		{ type: 'plan', title: 'y', topic: 'y' },
+	])
 	const open = 'Voici :\n~~~~md\nAnimation prête : [x](/animations/x/)\n~~~'
 	assert.deepEqual(parseMessage(open), [t(open)])
 	assert.deepEqual(markdown(open)[1], { type: 'code', lang: 'md', text: 'Animation prête : [x](/animations/x/)\n~~~' })
@@ -72,7 +75,9 @@ test('markdown : fenced code keeps its language and its text verbatim ; untermin
 		p(t('Après')),
 	])
 	assert.deepEqual(markdown('````\n```\nnested\n```\n````'), [{ type: 'code', lang: '', text: '```\nnested\n```' }])
-	assert.deepEqual(markdown('```python\nprint(1)\n# pas un titre'), [{ type: 'code', lang: 'python', text: 'print(1)\n# pas un titre' }])
+	assert.deepEqual(markdown('```python\nprint(1)\n# pas un titre'), [
+		{ type: 'code', lang: 'python', text: 'print(1)\n# pas un titre' },
+	])
 	assert.deepEqual(markdown('``` x ```'), [p({ type: 'code', text: 'x' })])
 })
 
@@ -83,11 +88,24 @@ test('markdown : bullet and numbered lists, their items, one nested level, the s
 			type: 'list',
 			ordered: false,
 			start: 1,
-			items: [item('un'), item('deux', { type: 'list', ordered: false, start: 1, items: [item('sous un'), item('sous deux')] }), item('trois\nsuite de trois')],
+			items: [
+				item('un'),
+				item('deux', { type: 'list', ordered: false, start: 1, items: [item('sous un'), item('sous deux')] }),
+				item('trois\nsuite de trois'),
+			],
 		},
 	])
 	assert.deepEqual(markdown('3. trois\n4) quatre\n   1. a\n\n5. cinq\n\nFin'), [
-		{ type: 'list', ordered: true, start: 3, items: [item('trois'), item('quatre', { type: 'list', ordered: true, start: 1, items: [item('a')] }), item('cinq')] },
+		{
+			type: 'list',
+			ordered: true,
+			start: 3,
+			items: [
+				item('trois'),
+				item('quatre', { type: 'list', ordered: true, start: 1, items: [item('a')] }),
+				item('cinq'),
+			],
+		},
 		p(t('Fin')),
 	])
 	assert.deepEqual(markdown('- a\n1. b'), [
@@ -100,7 +118,10 @@ test('markdown : blockquotes hold blocks, --- *** ___ are rules', () => {
 	assert.deepEqual(markdown('> **Note**\n> suite\n>\n> - point\n\n---\n* * *\n___'), [
 		{
 			type: 'quote',
-			blocks: [p({ type: 'strong', children: [t('Note')] }, t('\nsuite')), { type: 'list', ordered: false, start: 1, items: [{ inline: [t('point')], sub: null }] }],
+			blocks: [
+				p({ type: 'strong', children: [t('Note')] }, t('\nsuite')),
+				{ type: 'list', ordered: false, start: 1, items: [{ inline: [t('point')], sub: null }] },
+			],
 		},
 		{ type: 'rule' },
 		{ type: 'rule' },
@@ -121,29 +142,38 @@ test('markdown : GFM tables — header, alignment, cells (pipes inside code and 
 		},
 		p(t('Fin')),
 	])
-	assert.deepEqual(markdown('a | b\n--|--\n1 | 2'), [{ type: 'table', align: ['', ''], head: [[t('a')], [t('b')]], rows: [[[t('1')], [t('2')]]] }])
+	assert.deepEqual(markdown('a | b\n--|--\n1 | 2'), [
+		{ type: 'table', align: ['', ''], head: [[t('a')], [t('b')]], rows: [[[t('1')], [t('2')]]] },
+	])
 	assert.deepEqual(markdown('pas | une table\n---'), [p(t('pas | une table')), { type: 'rule' }])
 })
 
 test('markdown : inline code, bold, italic, links keep their payload ; links carry the URL as data only', () => {
-	assert.deepEqual(markdown('Le `fichier.js`, **gras**, *italique*, _aussi_, ***les deux*** et [la doc](https://example.com/a_b?x=1 "titre").'), [
-		p(
-			t('Le '),
-			{ type: 'code', text: 'fichier.js' },
-			t(', '),
-			{ type: 'strong', children: [t('gras')] },
-			t(', '),
-			{ type: 'em', children: [t('italique')] },
-			t(', '),
-			{ type: 'em', children: [t('aussi')] },
-			t(', '),
-			{ type: 'strong', children: [{ type: 'em', children: [t('les deux')] }] },
-			t(' et '),
-			{ type: 'link', url: 'https://example.com/a_b?x=1', children: [t('la doc')] },
-			t('.'),
+	assert.deepEqual(
+		markdown(
+			'Le `fichier.js`, **gras**, *italique*, _aussi_, ***les deux*** et [la doc](https://example.com/a_b?x=1 "titre").',
 		),
+		[
+			p(
+				t('Le '),
+				{ type: 'code', text: 'fichier.js' },
+				t(', '),
+				{ type: 'strong', children: [t('gras')] },
+				t(', '),
+				{ type: 'em', children: [t('italique')] },
+				t(', '),
+				{ type: 'em', children: [t('aussi')] },
+				t(', '),
+				{ type: 'strong', children: [{ type: 'em', children: [t('les deux')] }] },
+				t(' et '),
+				{ type: 'link', url: 'https://example.com/a_b?x=1', children: [t('la doc')] },
+				t('.'),
+			),
+		],
+	)
+	assert.deepEqual(markdown('[**gras**](/x)'), [
+		p({ type: 'link', url: '/x', children: [{ type: 'strong', children: [t('gras')] }] }),
 	])
-	assert.deepEqual(markdown('[**gras**](/x)'), [p({ type: 'link', url: '/x', children: [{ type: 'strong', children: [t('gras')] }] })])
 })
 
 test('markdown : what is not Markdown stays as written — snake_case, lone stars, escapes, unclosed code, HTML', () => {
@@ -152,7 +182,10 @@ test('markdown : what is not Markdown stays as written — snake_case, lone star
 		['\\*pas italique\\* et \\`pas code\\`', '*pas italique* et `pas code`'],
 		['un ` seul et **pas fermé', 'un ` seul et **pas fermé'],
 		['[pas un lien] (x) et [vide]()x', '[pas un lien] (x) et '],
-		['<img src=x onerror=alert(1)> <script>alert(1)</script> <a href="https://e.x">a</a>', '<img src=x onerror=alert(1)> <script>alert(1)</script> <a href="https://e.x">a</a>'],
+		[
+			'<img src=x onerror=alert(1)> <script>alert(1)</script> <a href="https://e.x">a</a>',
+			'<img src=x onerror=alert(1)> <script>alert(1)</script> <a href="https://e.x">a</a>',
+		],
 	]) {
 		const blocks = markdown(src)
 		assert.equal(blocks.length, 1, src)

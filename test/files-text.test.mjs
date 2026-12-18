@@ -6,7 +6,16 @@
 import { test, before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, rmSync, symlinkSync, utimesSync } from 'node:fs'
+import {
+	mkdtempSync,
+	mkdirSync,
+	writeFileSync,
+	readFileSync,
+	readdirSync,
+	rmSync,
+	symlinkSync,
+	utimesSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createFiles } from '../server/files.mjs'
@@ -17,16 +26,26 @@ const ORIGIN = () => `http://localhost:${port}`
 
 function request(method, path, body, headers = {}) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, method, path, agent: false, headers: { host: `localhost:${port}`, origin: ORIGIN(), ...headers } }, res => {
-			let text = ''
-			res.on('data', d => (text += d))
-			res.on('end', () => resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null }))
-		})
+		const req = http.request(
+			{
+				host: '127.0.0.1',
+				port,
+				method,
+				path,
+				agent: false,
+				headers: { host: `localhost:${port}`, origin: ORIGIN(), ...headers },
+			},
+			(res) => {
+				let text = ''
+				res.on('data', (d) => (text += d))
+				res.on('end', () => resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null }))
+			},
+		)
 		req.on('error', reject)
 		req.end(body)
 	})
 }
-const read = rel => readFileSync(join(work, rel), 'utf8')
+const read = (rel) => readFileSync(join(work, rel), 'utf8')
 const q = (path, extra = '') => `/api/files/text?path=${encodeURIComponent(path)}${extra}`
 
 before(async () => {
@@ -48,7 +67,7 @@ before(async () => {
 		files: createFiles({ work, log: () => {} }),
 		terminal: { upgrade: () => false, serve: () => false },
 	})
-	await new Promise(r => server.listen(0, '127.0.0.1', r))
+	await new Promise((r) => server.listen(0, '127.0.0.1', r))
 	port = server.address().port
 })
 after(() => {
@@ -76,14 +95,14 @@ test('text : PUT with the opening mtime saves (temp + rename) ; a file changed s
 	assert.equal(read('CLAUDE.md'), '# Guide\nligne ajoutée\n')
 	assert.equal(r.body.size, Buffer.byteLength('# Guide\nligne ajoutée\n'))
 	const saved = r.body.mtime
-	assert.ok(!readdirSync(work).some(n => n.startsWith('.edit-')), 'no temp file left')
+	assert.ok(!readdirSync(work).some((n) => n.startsWith('.edit-')), 'no temp file left')
 	// Someone else writes it : the old mtime no longer matches.
 	writeFileSync(join(work, 'CLAUDE.md'), 'écrit par Claude\n')
 	utimesSync(join(work, 'CLAUDE.md'), new Date(), new Date(Date.now() + 5000))
 	r = await request('PUT', q('CLAUDE.md', `&mtime=${saved}`), 'mon texte\n')
 	assert.equal(r.status, 409)
 	assert.equal(r.body.error, 'conflict')
-	assert.equal(r.body.message, 'Modifié ailleurs depuis l\'ouverture.')
+	assert.equal(r.body.message, "Modifié ailleurs depuis l'ouverture.")
 	assert.notEqual(r.body.mtime, saved)
 	assert.equal(read('CLAUDE.md'), 'écrit par Claude\n', 'nothing written on a conflict')
 	assert.equal((await request('PUT', q('CLAUDE.md'), 'sans mtime\n')).status, 409, 'an existing file needs its mtime')
@@ -106,7 +125,7 @@ test('text : PUT creates a new file in an existing folder ; refuses other types,
 	assert.equal(r.status, 409, 'a stale mtime on an existing file')
 })
 
-test('page-guard : a page may use the text route and the projects routes, never on Claude\'s protected files', async () => {
+test("page-guard : a page may use the text route and the projects routes, never on Claude's protected files", async () => {
 	const page = { 'x-anim-page': 'outil' }
 	let r = await request('PUT', q('.claude/settings.json', '&force=1'), '{"hooks":{}}', page)
 	assert.equal(r.status, 403)
@@ -125,6 +144,14 @@ test('page-guard : a page may use the text route and the projects routes, never 
 		r = await request(method, path, body, page)
 		assert.ok(r.status < 300, `${method} ${path} : ${r.status}`)
 	}
-	assert.equal((await request('POST', '/api/projects/par-une-page', '{}', page)).body.error, 'page-refused', 'an unmapped write stays closed')
-	assert.equal((await request('DELETE', '/api/projects/par-une-page', undefined, page)).status, 200, 'a delete reaches the server (the bridge asked the person first)')
+	assert.equal(
+		(await request('POST', '/api/projects/par-une-page', '{}', page)).body.error,
+		'page-refused',
+		'an unmapped write stays closed',
+	)
+	assert.equal(
+		(await request('DELETE', '/api/projects/par-une-page', undefined, page)).status,
+		200,
+		'a delete reaches the server (the bridge asked the person first)',
+	)
 })

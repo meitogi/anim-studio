@@ -31,18 +31,18 @@ const RUNTIME = pathToFileURL(join(dirname(fileURLToPath(import.meta.url)), 'ani
 const READY_MS = 15_000
 const source = readFileSync(html, 'utf8')
 
-const fail = msg => {
+const fail = (msg) => {
 	console.log(`ÉCHEC : ${msg}`)
 	process.exit(1)
 }
-const notHere = msg => {
+const notHere = (msg) => {
 	console.log(`NON VÉRIFIABLE ICI : ${msg} Regarde l'animation dans Aperçu.`)
 	process.exit(2)
 }
 
 // ── the module ──────────────────────────────────────────────────────────
 const scripts = [...source.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-const module = scripts.find(m => /type\s*=\s*["']module["']/i.test(m[1]))
+const module = scripts.find((m) => /type\s*=\s*["']module["']/i.test(m[1]))
 if (!module) fail('pas de <script type="module"> dans index.html.')
 let code = module[2]
 const src = /\bsrc\s*=\s*["']([^"']+)["']/i.exec(module[1])
@@ -56,21 +56,32 @@ code = code
 	.replace(/(from\s+|import\s*\(\s*)(['"])\/anim-runtime\.js\2/g, `$1'${RUNTIME}'`)
 
 const canvasTag = /<canvas\b([^>]*)>/i.exec(source)
-const attr = name => Number(new RegExp(`\\b${name}\\s*=\\s*["']?(\\d+)`, 'i').exec(canvasTag?.[1] || '')?.[1]) || 0
+const attr = (name) => Number(new RegExp(`\\b${name}\\s*=\\s*["']?(\\d+)`, 'i').exec(canvasTag?.[1] || '')?.[1]) || 0
 
 // ── a stand-in document ─────────────────────────────────────────────────
 let drawn = 0
-const DRAWS = { fill: 1, stroke: 1, fillRect: 1, strokeRect: 1, fillText: 1, strokeText: 1, drawImage: 1, putImageData: 1 }
+const DRAWS = {
+	fill: 1,
+	stroke: 1,
+	fillRect: 1,
+	strokeRect: 1,
+	fillText: 1,
+	strokeText: 1,
+	drawImage: 1,
+	putImageData: 1,
+}
 function context2d(canvas) {
 	const state = { canvas }
 	const gradient = () => ({ addColorStop() {} })
 	return new Proxy(state, {
 		get(t, k) {
 			if (k in t) return t[k]
-			if (k === 'measureText') return text => ({ width: String(text).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 })
+			if (k === 'measureText')
+				return (text) => ({ width: String(text).length * 10, actualBoundingBoxAscent: 8, actualBoundingBoxDescent: 2 })
 			if (k === 'createLinearGradient' || k === 'createRadialGradient' || k === 'createConicGradient') return gradient
 			if (k === 'createPattern') return () => ({ setTransform() {} })
-			if (k === 'getImageData' || k === 'createImageData') return (x, y, w = 1, h = 1) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(1, w * h) * 4) })
+			if (k === 'getImageData' || k === 'createImageData')
+				return (x, y, w = 1, h = 1) => ({ width: w, height: h, data: new Uint8ClampedArray(Math.max(1, w * h) * 4) })
 			if (k === 'getTransform') return () => ({ a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 })
 			if (k === 'isPointInPath' || k === 'isPointInStroke') return () => false
 			if (k === 'getLineDash') return () => []
@@ -86,14 +97,30 @@ function context2d(canvas) {
 }
 function element(tag) {
 	const e = {
-		tagName: tag.toUpperCase(), style: {}, dataset: {}, children: [],
-		setAttribute() {}, getAttribute: () => null, appendChild: c => c, append() {}, remove() {}, addEventListener() {}, removeEventListener() {},
-		getBoundingClientRect: () => ({ left: 0, top: 0, width: e.width || 0, height: e.height || 0, right: e.width || 0, bottom: e.height || 0 }),
+		tagName: tag.toUpperCase(),
+		style: {},
+		dataset: {},
+		children: [],
+		setAttribute() {},
+		getAttribute: () => null,
+		appendChild: (c) => c,
+		append() {},
+		remove() {},
+		addEventListener() {},
+		removeEventListener() {},
+		getBoundingClientRect: () => ({
+			left: 0,
+			top: 0,
+			width: e.width || 0,
+			height: e.height || 0,
+			right: e.width || 0,
+			bottom: e.height || 0,
+		}),
 	}
 	if (tag === 'canvas') {
 		e.width = 300
 		e.height = 150
-		e.getContext = type => {
+		e.getContext = (type) => {
 			if (type === '2d') return (e._2d ||= context2d(e))
 			notHere(`l'animation utilise ${type} (WebGL ou autre), que ce test n'a pas.`)
 		}
@@ -106,38 +133,51 @@ canvas.width = attr('width') || 300
 canvas.height = attr('height') || 150
 const listeners = {}
 const sent = []
-const parent = { postMessage: msg => sent.push(msg) }
+const parent = { postMessage: (msg) => sent.push(msg) }
 const doc = {
-	documentElement: element('html'), body: element('body'), head: element('head'),
-	querySelector: s => (/canvas/i.test(s) ? canvas : null),
-	querySelectorAll: s => (/canvas/i.test(s) ? [canvas] : []),
+	documentElement: element('html'),
+	body: element('body'),
+	head: element('head'),
+	querySelector: (s) => (/canvas/i.test(s) ? canvas : null),
+	querySelectorAll: (s) => (/canvas/i.test(s) ? [canvas] : []),
 	getElementById: () => null,
-	createElement: tag => element(String(tag).toLowerCase()),
+	createElement: (tag) => element(String(tag).toLowerCase()),
 	createElementNS: (ns, tag) => element(String(tag).toLowerCase()),
-	addEventListener() {}, removeEventListener() {},
+	addEventListener() {},
+	removeEventListener() {},
 	fonts: { load: async () => [{}], ready: Promise.resolve(), check: () => true, add() {}, status: 'loaded' },
-	visibilityState: 'visible', hidden: false,
+	visibilityState: 'visible',
+	hidden: false,
 }
 Object.assign(globalThis, {
-	window: globalThis, self: globalThis, parent, document: doc,
+	window: globalThis,
+	self: globalThis,
+	parent,
+	document: doc,
 	location: { href: pathToFileURL(html).href, search: '', origin: 'http://check', pathname: '/' },
 	addEventListener: (type, fn) => (listeners[type] ||= []).push(fn),
 	removeEventListener() {},
-	requestAnimationFrame: fn => setTimeout(() => fn(performance.now()), 16),
-	cancelAnimationFrame: id => clearTimeout(id),
+	requestAnimationFrame: (fn) => setTimeout(() => fn(performance.now()), 16),
+	cancelAnimationFrame: (id) => clearTimeout(id),
 	createImageBitmap: async () => ({ close() {} }),
-	devicePixelRatio: 1, innerWidth: canvas.width, innerHeight: canvas.height,
+	devicePixelRatio: 1,
+	innerWidth: canvas.width,
+	innerHeight: canvas.height,
 	getComputedStyle: () => ({ getPropertyValue: () => '' }),
 	Image: class {
 		set src(v) {
 			this._src = v
 			setTimeout(() => this.onload?.(), 0)
 		}
-		get src() { return this._src }
+		get src() {
+			return this._src
+		}
 		width = 100
 		height = 100
 		decode = async () => {}
-		addEventListener(type, fn) { if (type === 'load') setTimeout(fn, 0) }
+		addEventListener(type, fn) {
+			if (type === 'load') setTimeout(fn, 0)
+		}
 	},
 })
 const realFetch = globalThis.fetch
@@ -147,14 +187,20 @@ globalThis.fetch = async (url, opts) => {
 		const path = fileURLToPath(u)
 		if (!existsSync(path)) return { ok: false, status: 404, json: async () => ({}), text: async () => '' }
 		const body = readFileSync(path)
-		return { ok: true, status: 200, json: async () => JSON.parse(body), text: async () => String(body), arrayBuffer: async () => body.buffer }
+		return {
+			ok: true,
+			status: 200,
+			json: async () => JSON.parse(body),
+			text: async () => String(body),
+			arrayBuffer: async () => body.buffer,
+		}
 	}
 	return realFetch(url, opts)
 }
 const problems = []
-process.on('unhandledRejection', e => problems.push(String(e?.message || e)))
-process.on('uncaughtException', e => problems.push(String(e?.message || e)))
-const post = data => {
+process.on('unhandledRejection', (e) => problems.push(String(e?.message || e)))
+process.on('uncaughtException', (e) => problems.push(String(e?.message || e)))
+const post = (data) => {
 	for (const fn of listeners.message || []) fn({ data, source: parent, origin: 'http://check' })
 }
 const waitFor = async (test, ms) => {
@@ -163,7 +209,7 @@ const waitFor = async (test, ms) => {
 		const hit = sent.find(test)
 		if (hit) return hit
 		if (problems.length) return null
-		await new Promise(r => setTimeout(r, 50))
+		await new Promise((r) => setTimeout(r, 50))
 	}
 	return null
 }
@@ -178,7 +224,17 @@ process.on('exit', () => rmSync(tmp, { force: true }))
 try {
 	await Promise.race([
 		import(pathToFileURL(tmp).href),
-		new Promise((_, reject) => setTimeout(() => reject(new Error('le script ne finit pas de se charger en 15 s (une attente qui ne se termine jamais avant register() ?)')), READY_MS)),
+		new Promise((_, reject) =>
+			setTimeout(
+				() =>
+					reject(
+						new Error(
+							'le script ne finit pas de se charger en 15 s (une attente qui ne se termine jamais avant register() ?)',
+						),
+					),
+				READY_MS,
+			),
+		),
 	])
 } catch (e) {
 	rmSync(tmp, { force: true })
@@ -186,22 +242,31 @@ try {
 }
 rmSync(tmp, { force: true })
 
-const ready = await waitFor(m => m?.type === 'anim:ready' || (m?.type === 'anim:error' && m.id === undefined), READY_MS)
+const ready = await waitFor(
+	(m) => m?.type === 'anim:ready' || (m?.type === 'anim:error' && m.id === undefined),
+	READY_MS,
+)
 if (problems.length) fail(problems[0])
-if (!ready) fail(`l'animation ne dit jamais qu'elle est prête en ${READY_MS / 1000} s : register() n'est pas appelé, ou build() ne rend pas la main (build ne doit pas être async).`)
+if (!ready)
+	fail(
+		`l'animation ne dit jamais qu'elle est prête en ${READY_MS / 1000} s : register() n'est pas appelé, ou build() ne rend pas la main (build ne doit pas être async).`,
+	)
 if (ready.type === 'anim:error') fail(ready.message)
 
 const { duration, fps, width, height } = ready
-const times = [0, 0.25, 0.5, 0.75, 1].map(f => Math.round(duration * f * 100) / 100)
+const times = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(duration * f * 100) / 100)
 const before = drawn
 for (let i = 0; i < times.length; i++) {
 	post({ type: 'anim:seek', t: times[i], id: 900 + i })
-	const reply = await waitFor(m => m?.id === 900 + i, 5000)
+	const reply = await waitFor((m) => m?.id === 900 + i, 5000)
 	if (problems.length) fail(`à ${times[i]} s : ${problems[0]}`)
 	if (!reply) fail(`à ${times[i]} s, l'image ne vient pas (pas de réponse en 5 s).`)
 	if (reply.type === 'anim:error') fail(`à ${times[i]} s : ${reply.message}`)
 }
-if (drawn === before && drawn === 0) fail('rien n\'est dessiné dans le <canvas> (ni fill, ni texte, ni image) à aucun des temps essayés.')
+if (drawn === before && drawn === 0)
+	fail("rien n'est dessiné dans le <canvas> (ni fill, ni texte, ni image) à aucun des temps essayés.")
 const params = Object.keys(ready.params || {}).length
-console.log(`OK : ${duration} s, ${fps} i/s, ${width}×${height}, ${params} réglage${params > 1 ? 's' : ''} ; prête, et placée sans erreur à ${times.join(' / ')} s.`)
+console.log(
+	`OK : ${duration} s, ${fps} i/s, ${width}×${height}, ${params} réglage${params > 1 ? 's' : ''} ; prête, et placée sans erreur à ${times.join(' / ')} s.`,
+)
 process.exit(0)

@@ -33,8 +33,10 @@ export function parsePlan(text) {
 	const ids = {}
 	let seq = null
 	const close = () => {
-		if (seq && seq.prompt === null) throw new Error(`Ligne ${seq.line} : la séquence ${seq.id} n'a pas de « #### Prompt » suivi d'un bloc de code.`)
-		if (seq) sequences.push({ id: seq.id, timecode: seq.timecode, title: seq.title, prompt: seq.prompt, folder: seq.folder })
+		if (seq && seq.prompt === null)
+			throw new Error(`Ligne ${seq.line} : la séquence ${seq.id} n'a pas de « #### Prompt » suivi d'un bloc de code.`)
+		if (seq)
+			sequences.push({ id: seq.id, timecode: seq.timecode, title: seq.title, prompt: seq.prompt, folder: seq.folder })
 		seq = null
 	}
 	for (i++; i < count; i++) {
@@ -63,7 +65,8 @@ export function parsePlan(text) {
 		if (!open) throw new Error(`Ligne ${i + 1} : « #### Prompt » doit être suivi d'un bloc de code (\`\`\` … \`\`\`).`)
 		const fence = open[1]
 		const body = []
-		for (j++; j < count && !(lines[j].startsWith(fence) && !lines[j].slice(fence.length).trim()); j++) body.push(lines[j])
+		for (j++; j < count && !(lines[j].startsWith(fence) && !lines[j].slice(fence.length).trim()); j++)
+			body.push(lines[j])
 		if (j === count) throw new Error(`Ligne ${i + 2} : le bloc de code du prompt de ${seq.id} n'est jamais fermé.`)
 		const prompt = body.join('\n').trim()
 		if (!prompt) throw new Error(`Ligne ${i + 1} : le prompt de ${seq.id} est vide.`)
@@ -100,7 +103,7 @@ export function listPlans(work) {
 		}
 		const plan = { topic, title: topic, sequences: [] }
 		try {
-			if (size > MAX_PLAN_BYTES) throw new Error('Le plan dépasse 1 Mo : il n\'est pas lu.')
+			if (size > MAX_PLAN_BYTES) throw new Error("Le plan dépasse 1 Mo : il n'est pas lu.")
 			const parsed = parsePlan(readFileSync(file, 'utf8'))
 			if (parsed.title) plan.title = parsed.title
 			for (const s of parsed.sequences) {

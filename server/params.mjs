@@ -15,7 +15,11 @@ const ROUTE = /^\/api\/animations\/([^/]+)\/params$/
 export const MAX_PARAMS = 64 * 1024
 
 function json(res, status, body) {
-	res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+	res.writeHead(status, {
+		'content-type': 'application/json',
+		'cache-control': 'no-store',
+		'x-content-type-options': 'nosniff',
+	})
 	res.end(JSON.stringify(body))
 }
 
@@ -35,7 +39,7 @@ function readBody(req) {
 	return new Promise((resolve, reject) => {
 		let body = ''
 		req.setEncoding('utf8')
-		req.on('data', chunk => {
+		req.on('data', (chunk) => {
 			body += chunk
 			if (body.length > MAX_PARAMS) {
 				req.destroy()
@@ -97,7 +101,7 @@ export function handleParams(req, res, path, work = WORK) {
 	else if (req.method !== 'PUT') json(res, 405, { error: 'PUT only' })
 	else if (!name) json(res, 400, { error: 'invalid name' })
 	else
-		save(req, res, name, work).catch(e => {
+		save(req, res, name, work).catch((e) => {
 			if (res.headersSent) return res.destroy()
 			console.error(`params: ${e.message}`)
 			json(res, 500, { error: 'failed' })

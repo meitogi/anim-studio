@@ -35,9 +35,22 @@ test('average : opaque pixels mix in linear light, not in sRGB numbers', () => {
 	// Black and white : half the light is sRGB 188, not 128.
 	assert.deepEqual(mean([0, 0, 0, 255], [255, 255, 255, 255]), [188, 188, 188, 255])
 	// The same pixel N times comes back unchanged (every byte, through the tables).
-	for (let v = 0; v < 256; v++) assert.deepEqual(mean([v, 255 - v, v, 255], [v, 255 - v, v, 255], [v, 255 - v, v, 255], [v, 255 - v, v, 255]), [v, 255 - v, v, 255], `byte ${v}`)
+	for (let v = 0; v < 256; v++)
+		assert.deepEqual(
+			mean([v, 255 - v, v, 255], [v, 255 - v, v, 255], [v, 255 - v, v, 255], [v, 255 - v, v, 255]),
+			[v, 255 - v, v, 255],
+			`byte ${v}`,
+		)
 	// Red over two pixels and four sub-frames : each channel on its own.
-	assert.deepEqual(mean([255, 0, 0, 255, 0, 0, 255, 255], [255, 0, 0, 255, 0, 0, 255, 255], [0, 0, 0, 255, 0, 0, 255, 255], [0, 0, 0, 255, 0, 0, 255, 255]), [188, 0, 0, 255, 0, 0, 255, 255])
+	assert.deepEqual(
+		mean(
+			[255, 0, 0, 255, 0, 0, 255, 255],
+			[255, 0, 0, 255, 0, 0, 255, 255],
+			[0, 0, 0, 255, 0, 0, 255, 255],
+			[0, 0, 0, 255, 0, 0, 255, 255],
+		),
+		[188, 0, 0, 255, 0, 0, 255, 255],
+	)
 })
 
 test('average : alpha-weighted — a transparent sub-frame lowers the opacity, never darkens the colour', () => {

@@ -14,13 +14,16 @@ import { SHORTCUTS } from '../web/shortcuts.js'
 
 const web = new URL('../web/', import.meta.url)
 const html = readFileSync(new URL('index.html', web), 'utf8')
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const PREVIEW = 'http://127.0.0.1:26301'
 const windows = []
 after(() => {
 	for (const w of windows) w.close()
 })
-const settle = () => new Promise(r => setTimeout(r, 20))
+const settle = () => new Promise((r) => setTimeout(r, 20))
 
 /** Aperçu alone, driven by tab events ; `withKeys` : tabs.js, shortcuts.js and settings.js too. */
 function page({ withKeys = false } = {}) {
@@ -30,11 +33,14 @@ function page({ withKeys = false } = {}) {
 	w.blender = () => null
 	if (withKeys) {
 		loadTabs(w)
-		Object.assign(w, w.eval(`(() => {${source('shortcuts.js')}\nreturn { shortcuts, SHORTCUTS, SCOPES, keyOf, keyLabel } })()`))
+		Object.assign(
+			w,
+			w.eval(`(() => {${source('shortcuts.js')}\nreturn { shortcuts, SHORTCUTS, SCOPES, keyOf, keyLabel } })()`),
+		)
 		w.eval(`{\n${source('settings.js')}\n}`)
 	}
 	w.eval(`{\n${source('preview.js')}\nwindow.gotoTime = gotoTime\n}`)
-	const $ = id => w.document.getElementById(id)
+	const $ = (id) => w.document.getElementById(id)
 	// Aperçu on screen (a hidden element takes no focus).
 	$('side-panel').hidden = w.document.querySelector('[data-panel="preview"]').hidden = false
 	const posts = []
@@ -44,26 +50,43 @@ function page({ withKeys = false } = {}) {
 		if (f.stubbed) return f
 		f.stubbed = true
 		const name = () => new URL(f.src).pathname.split('/')[2]
-		f.contentWindow.postMessage = msg => {
+		f.contentWindow.postMessage = (msg) => {
 			posts.push([name(), msg])
-			if (msg.type === 'anim:seek') setTimeout(() => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: f.contentWindow, data: { type: 'anim:frame', id: msg.id, bitmap: { close() {} } } })), 1)
+			if (msg.type === 'anim:seek')
+				setTimeout(
+					() =>
+						w.dispatchEvent(
+							new w.MessageEvent('message', {
+								origin: PREVIEW,
+								source: f.contentWindow,
+								data: { type: 'anim:frame', id: msg.id, bitmap: { close() {} } },
+							}),
+						),
+					1,
+				)
 		}
 		return f
 	}
 	const fire = (type, tab) => w.document.dispatchEvent(new w.CustomEvent(type, { detail: { tab } }))
 	let shown = null
-	const show = t => {
+	const show = (t) => {
 		if (shown) fire('anim:tab-leave', shown)
 		shown = t
 		fire('anim:tab', t)
 		return stub()
 	}
 	const tab = (id, key) => ({ id, kind: 'animation', key, title: key, state: {} })
-	const from = (f, data) => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: f.contentWindow, data }))
-	const ready = (f, duration = 4, fps = 25) => from(f, { type: 'anim:ready', duration, fps, width: 1920, height: 1080, params: {}, values: {} })
+	const from = (f, data) =>
+		w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: f.contentWindow, data }))
+	const ready = (f, duration = 4, fps = 25) =>
+		from(f, { type: 'anim:ready', duration, fps, width: 1920, height: 1080, params: {}, values: {} })
 	const seeks = () => posts.filter(([, m]) => m.type === 'anim:seek').map(([, m]) => Math.round(m.t * 1000) / 1000)
 	/** What the bar shows. */
-	const bar = () => ({ time: $('preview-time').textContent, image: $('preview-image').textContent, paused: $('preview-play').dataset.paused })
+	const bar = () => ({
+		time: $('preview-time').textContent,
+		image: $('preview-image').textContent,
+		paused: $('preview-play').dataset.paused,
+	})
 	const key = (el, k) => {
 		const e = new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })
 		el.dispatchEvent(e)
@@ -125,7 +148,11 @@ test('step buttons : off with no animation ; ›  one image, Maj one second, ‹
 	assert.deepEqual(p.bar(), { time: '0.12 s / 4.00 s', image: 'image 4 / 100', paused: 'true' })
 	next.dispatchEvent(new p.w.MouseEvent('click', { shiftKey: true, bubbles: true }))
 	await settle()
-	assert.deepEqual(p.bar(), { time: '1.12 s / 4.00 s', image: 'image 29 / 100', paused: 'true' }, 'Maj+clic : one second')
+	assert.deepEqual(
+		p.bar(),
+		{ time: '1.12 s / 4.00 s', image: 'image 29 / 100', paused: 'true' },
+		'Maj+clic : one second',
+	)
 	prev.click()
 	await settle()
 	assert.equal(p.bar().image, 'image 28 / 100')
@@ -161,7 +188,10 @@ test('« Aller à » : 46 in image, 1.5 or 1,5 in s, Entrée pauses there ; clam
 	assert.equal(n.tabIndex, 0, 'but it takes the focus')
 	n.focus()
 	assert.equal(p.bar().paused, 'true', 'focusing pauses')
-	assert.deepEqual(p.posts.map(([, m]) => m.type), ['anim:pause'])
+	assert.deepEqual(
+		p.posts.map(([, m]) => m.type),
+		['anim:pause'],
+	)
 	assert.equal(n.getAttribute('contenteditable'), 'plaintext-only')
 	assert.equal(at.getAttribute('contenteditable'), 'plaintext-only')
 	// While in the field, a late anim:time does not write over what is typed.
@@ -183,7 +213,11 @@ test('« Aller à » : 46 in image, 1.5 or 1,5 in s, Entrée pauses there ; clam
 	assert.equal(p.bar().time, '1.50 s / 4.00 s')
 	p.type(at, '12')
 	await settle()
-	assert.deepEqual(p.bar(), { time: '4.00 s / 4.00 s', image: 'image 100 / 100', paused: 'true' }, 'past the end : the end')
+	assert.deepEqual(
+		p.bar(),
+		{ time: '4.00 s / 4.00 s', image: 'image 100 / 100', paused: 'true' },
+		'past the end : the end',
+	)
 	p.type(n, '0')
 	await settle()
 	assert.equal(p.bar().image, 'image 1 / 100', 'before the first image : the first')
@@ -193,7 +227,12 @@ test('« Aller à » : 46 in image, 1.5 or 1,5 in s, Entrée pauses there ; clam
 	assert.deepEqual(p.seeks(), [1.8, 1.5, 1.5, 4, 0, 3.96])
 
 	// Garbage : refused, red, the value back, the focus kept, nothing sought.
-	for (const [el, bad, was] of [[at, 'abc', '3.96'], [n, '1.5', '100'], [at, '-1', '3.96'], [n, '', '100']]) {
+	for (const [el, bad, was] of [
+		[at, 'abc', '3.96'],
+		[n, '1.5', '100'],
+		[at, '-1', '3.96'],
+		[n, '', '100'],
+	]) {
 		p.type(el, bad)
 		assert.equal(el.classList.contains('refused'), true, `« ${bad} » refused`)
 		assert.equal(el.getAttribute('aria-invalid'), 'true')
@@ -202,7 +241,7 @@ test('« Aller à » : 46 in image, 1.5 or 1,5 in s, Entrée pauses there ; clam
 	}
 	await settle()
 	assert.equal(p.seeks().length, 6, 'nothing sought')
-	await new Promise(r => setTimeout(r, 750))
+	await new Promise((r) => setTimeout(r, 750))
 	assert.equal(at.classList.contains('refused'), false, 'the red goes')
 
 	// Échap : what was there, the stage focused, nothing sought.
@@ -225,7 +264,7 @@ test('« Aller à » : 46 in image, 1.5 or 1,5 in s, Entrée pauses there ; clam
 	assert.deepEqual(p.bar(), { time: '1.50 s / 4.00 s', image: 'image 46 / 120', paused: 'true' })
 })
 
-test('per tab : switching shows the other animation\'s time and image, and back', async () => {
+test("per tab : switching shows the other animation's time and image, and back", async () => {
 	const p = page()
 	const a = p.tab('t1', 'exemple')
 	const fa = p.show(a)
@@ -242,7 +281,10 @@ test('per tab : switching shows the other animation\'s time and image, and back'
 	p.type(p.$('preview-at'), '1,5')
 	await settle()
 	assert.deepEqual(p.bar(), { time: '1.50 s / 2.00 s', image: 'image 46 / 60', paused: 'true' })
-	assert.deepEqual(p.posts.filter(([, m]) => m.type === 'anim:seek').map(([name, m]) => `${name}@${m.t}`), ['exemple@1.24', 'long@1.5'])
+	assert.deepEqual(
+		p.posts.filter(([, m]) => m.type === 'anim:seek').map(([name, m]) => `${name}@${m.t}`),
+		['exemple@1.24', 'long@1.5'],
+	)
 	p.show(p.tab('t1', 'exemple'))
 	// The first tab's object : the same id brings its held frame back.
 	assert.deepEqual(p.bar(), { time: '1.24 s / 4.00 s', image: 'image 32 / 100', paused: 'true' })
@@ -250,7 +292,7 @@ test('per tab : switching shows the other animation\'s time and image, and back'
 })
 
 test('« Aller à une image » : I by default, scope Aperçu, in Raccourcis ; it focuses the image field, paused', async () => {
-	const s = SHORTCUTS.find(x => x.id === 'goto-image')
+	const s = SHORTCUTS.find((x) => x.id === 'goto-image')
 	assert.deepEqual({ ...s }, { id: 'goto-image', label: 'Aller à une image', key: 'I', scope: 'preview' })
 	const p = page({ withKeys: true })
 	const { w, $ } = p
@@ -268,7 +310,7 @@ test('« Aller à une image » : I by default, scope Aperçu, in Raccourcis ; it
 	const f = p.stub()
 	p.ready(f)
 	assert.equal(p.bar().paused, 'false')
-	const press = k => {
+	const press = (k) => {
 		const e = new w.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })
 		w.document.body.dispatchEvent(e)
 		return e.defaultPrevented

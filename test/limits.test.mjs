@@ -10,7 +10,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createChat, windowsFromEvent, windowsFromUsage } from '../server/chat.mjs'
 
-const settle = () => new Promise(r => setTimeout(r, 10))
+const settle = () => new Promise((r) => setTimeout(r, 10))
 const SID = '11111111-2222-3333-4444-555555555555'
 
 const MEASURED = {
@@ -37,11 +37,18 @@ test('rate_limit_event : every window the CLI read from the headers', () => {
 })
 
 test('rate_limit_event : only the declared fields name one window ; overage is not a window', () => {
-	assert.deepEqual(windowsFromEvent({ status: 'rejected', rateLimitType: 'seven_day', utilization: 1, resetsAt: 1797077707 }), {
-		seven_day: { percent: 100, resetsAt: 1797077707000, status: 'rejected' },
-	})
+	assert.deepEqual(
+		windowsFromEvent({ status: 'rejected', rateLimitType: 'seven_day', utilization: 1, resetsAt: 1797077707 }),
+		{
+			seven_day: { percent: 100, resetsAt: 1797077707000, status: 'rejected' },
+		},
+	)
 	assert.deepEqual(windowsFromEvent({ status: 'allowed_warning', rateLimitType: 'overage', utilization: 0.9 }), {})
-	assert.deepEqual(windowsFromEvent({ status: 'allowed', rateLimitType: 'five_hour' }), {}, 'no utilization : nothing to show')
+	assert.deepEqual(
+		windowsFromEvent({ status: 'allowed', rateLimitType: 'five_hour' }),
+		{},
+		'no utilization : nothing to show',
+	)
 })
 
 test('usage_EXPERIMENTAL : the windows when available, null without the profile scope', () => {
@@ -81,9 +88,15 @@ function chatWith(script, usage) {
 		return q
 	}
 	const logs = []
-	const chat = createChat({ query, getSessionMessages: async () => [], getToken: () => 'fake-token', version: 't', log: l => logs.push(l) })
+	const chat = createChat({
+		query,
+		getSessionMessages: async () => [],
+		getToken: () => 'fake-token',
+		version: 't',
+		log: (l) => logs.push(l),
+	})
 	const got = []
-	const c = { send: text => got.push(JSON.parse(text)), of: type => got.filter(m => m.type === type) }
+	const c = { send: (text) => got.push(JSON.parse(text)), of: (type) => got.filter((m) => m.type === type) }
 	chat.attach(c)
 	return { chat, c, logs }
 }
@@ -93,14 +106,20 @@ const result = (cache_creation = { ephemeral_1h_input_tokens: 0, ephemeral_5m_in
 	type: 'result',
 	subtype: 'success',
 	is_error: false,
-	usage: { input_tokens: 10, output_tokens: 7, cache_read_input_tokens: 100, cache_creation_input_tokens: 500, cache_creation },
+	usage: {
+		input_tokens: 10,
+		output_tokens: 7,
+		cache_read_input_tokens: 100,
+		cache_creation_input_tokens: 500,
+		cache_creation,
+	},
 })
 
 test('limits : sent from the stream, kept across sessions, sent to a tab that opens late', async () => {
 	const calls = []
 	const { chat, c } = chatWith(
 		() => [init, MEASURED, result()],
-		async opts => {
+		async (opts) => {
 			calls.push(opts)
 			return { subscription_type: null, rate_limits_available: false, rate_limits: null }
 		},
@@ -108,23 +127,48 @@ test('limits : sent from the stream, kept across sessions, sent to a tab that op
 	await chat.handle(c, { type: 'send', text: 'bonjour' })
 	await settle()
 	assert.deepEqual(c.of('limits'), [
-		{ type: 'limits', five_hour: { percent: 37, resetsAt: 1796742907000, status: 'allowed' }, seven_day: { percent: 12, resetsAt: 1797077707000, status: 'allowed' }, source: 'headers' },
+		{
+			type: 'limits',
+			five_hour: { percent: 37, resetsAt: 1796742907000, status: 'allowed' },
+			seven_day: { percent: 12, resetsAt: 1797077707000, status: 'allowed' },
+			source: 'headers',
+		},
 	])
-	assert.deepEqual(calls, [{ skipBehaviors: true }, { skipBehaviors: true }], 'asked at the start of the query and after the result')
+	assert.deepEqual(
+		calls,
+		[{ skipBehaviors: true }, { skipBehaviors: true }],
+		'asked at the start of the query and after the result',
+	)
 
 	await chat.handle(c, { type: 'new' })
-	const late = { got: [], send(text) { this.got.push(JSON.parse(text)) } }
+	const late = {
+		got: [],
+		send(text) {
+			this.got.push(JSON.parse(text))
+		},
+	}
 	chat.attach(late)
-	const limits = late.got.find(m => m.type === 'limits')
-	assert.equal(limits.five_hour.percent, 37, 'the account\'s numbers survive a new session')
-	assert.equal(late.got.some(m => m.type === 'cache'), false, 'the cache timer does not')
+	const limits = late.got.find((m) => m.type === 'limits')
+	assert.equal(limits.five_hour.percent, 37, "the account's numbers survive a new session")
+	assert.equal(
+		late.got.some((m) => m.type === 'cache'),
+		false,
+		'the cache timer does not',
+	)
 })
 
 test('limits : the usage endpoint when it answers ; its failure never breaks the chat', async () => {
 	let n = 0
 	const ok = chatWith(
 		() => [init, result()],
-		async () => ({ subscription_type: 'max', rate_limits_available: true, rate_limits: { five_hour: { utilization: 41, resets_at: '2026-12-08T15:20:00.000Z' }, seven_day: { utilization: 17 + n++, resets_at: null } } }),
+		async () => ({
+			subscription_type: 'max',
+			rate_limits_available: true,
+			rate_limits: {
+				five_hour: { utilization: 41, resets_at: '2026-12-08T15:20:00.000Z' },
+				seven_day: { utilization: 17 + n++, resets_at: null },
+			},
+		}),
 	)
 	await ok.chat.handle(ok.c, { type: 'send', text: 'bonjour' })
 	await settle()
@@ -148,7 +192,11 @@ test('limits : the usage endpoint when it answers ; its failure never breaks the
 })
 
 test('cache : after each reply, its lifetime from the usage, kept when a reply does not say it', async () => {
-	const lifetimes = [{ ephemeral_1h_input_tokens: 500, ephemeral_5m_input_tokens: 0 }, undefined, { ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 300 }]
+	const lifetimes = [
+		{ ephemeral_1h_input_tokens: 500, ephemeral_5m_input_tokens: 0 },
+		undefined,
+		{ ephemeral_1h_input_tokens: 0, ephemeral_5m_input_tokens: 300 },
+	]
 	let i = 0
 	const { chat, c } = chatWith(() => [init, result(lifetimes[i++])])
 	const t0 = Date.now()
@@ -157,7 +205,10 @@ test('cache : after each reply, its lifetime from the usage, kept when a reply d
 	await chat.handle(c, { type: 'send', text: 'deux' })
 	await settle()
 	const caches = c.of('cache')
-	assert.deepEqual(caches.map(m => m.ttl), [60, 60])
+	assert.deepEqual(
+		caches.map((m) => m.ttl),
+		[60, 60],
+	)
 	assert.ok(caches[0].at >= t0 && caches[0].now >= caches[0].at)
 
 	await chat.handle(c, { type: 'new' })

@@ -13,7 +13,7 @@ const A = 'aaaaaaaa-0000-4000-8000-000000000001'
 const B = 'bbbbbbbb-0000-4000-8000-000000000002'
 const C = 'cccccccc-0000-4000-8000-000000000003'
 const D = 'dddddddd-0000-4000-8000-000000000004'
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** Waits until `ok()` ; fails fast, saying what it waited for. */
 async function until(ok, what, ms = 3000) {
@@ -24,7 +24,19 @@ async function until(ok, what, ms = 3000) {
 	}
 }
 
-const QUESTION = { questions: [{ question: 'Quel fond ?', header: 'Fond', multiSelect: false, options: [{ label: 'Noir', description: '' }, { label: 'Vert', description: '' }] }] }
+const QUESTION = {
+	questions: [
+		{
+			question: 'Quel fond ?',
+			header: 'Fond',
+			multiSelect: false,
+			options: [
+				{ label: 'Noir', description: '' },
+				{ label: 'Vert', description: '' },
+			],
+		},
+	],
+}
 
 /**
  * Each prompt plays : init, a Bash tool call `echo <tag>`, an
@@ -37,7 +49,14 @@ const QUESTION = { questions: [{ question: 'Quel fond ?', header: 'Fond', multiS
 function slowQuery(runs, { ids, words = 30, delay = 3 }) {
 	let next = 0
 	return ({ prompt, options }) => {
-		const run = { options, prompts: [], closed: false, interrupted: false, results: 0, id: options.resume || ids[next++] }
+		const run = {
+			options,
+			prompts: [],
+			closed: false,
+			interrupted: false,
+			results: 0,
+			id: options.resume || ids[next++],
+		}
 		runs.push(run)
 		async function* play() {
 			for await (const msg of prompt) {
@@ -46,20 +65,35 @@ function slowQuery(runs, { ids, words = 30, delay = 3 }) {
 				run.interrupted = false
 				const tag = text.split(' ')[0]
 				yield { type: 'system', subtype: 'init', session_id: run.id }
-				yield { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'tool_use', id: `toolu_${tag}`, name: 'Bash', input: { command: `echo ${tag}` } }] } }
-				if (text.includes('ASK')) run.decision = await options.canUseTool('AskUserQuestion', QUESTION, { signal: new AbortController().signal })
+				yield {
+					type: 'assistant',
+					parent_tool_use_id: null,
+					message: {
+						content: [{ type: 'tool_use', id: `toolu_${tag}`, name: 'Bash', input: { command: `echo ${tag}` } }],
+					},
+				}
+				if (text.includes('ASK'))
+					run.decision = await options.canUseTool('AskUserQuestion', QUESTION, { signal: new AbortController().signal })
 				let all = ''
 				const n = typeof words === 'function' ? words(text) : words
 				for (let i = 0; i < n && !run.interrupted; i++) {
 					await sleep(delay)
 					const w = `${tag}-w${i} `
 					all += w
-					yield { type: 'stream_event', parent_tool_use_id: null, event: { type: 'content_block_delta', delta: { type: 'text_delta', text: w } } }
+					yield {
+						type: 'stream_event',
+						parent_tool_use_id: null,
+						event: { type: 'content_block_delta', delta: { type: 'text_delta', text: w } },
+					}
 				}
 				yield { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: all }] } }
 				// Counted before the result : a query closed at its result never resumes after the yield.
 				run.results++
-				yield { type: 'result', subtype: run.interrupted ? 'error_during_execution' : 'success', is_error: run.interrupted }
+				yield {
+					type: 'result',
+					subtype: run.interrupted ? 'error_during_execution' : 'success',
+					is_error: run.interrupted,
+				}
 			}
 		}
 		const q = play()
@@ -77,7 +111,12 @@ function slowQuery(runs, { ids, words = 30, delay = 3 }) {
 
 function client() {
 	const got = []
-	return { got, send: text => got.push(JSON.parse(text)), of: type => got.filter(m => m.type === type), mark: () => got.length }
+	return {
+		got,
+		send: (text) => got.push(JSON.parse(text)),
+		of: (type) => got.filter((m) => m.type === type),
+		mark: () => got.length,
+	}
 }
 
 function setup(opts = {}, { stored = {}, token = 'fake-token' } = {}) {
@@ -85,22 +124,27 @@ function setup(opts = {}, { stored = {}, token = 'fake-token' } = {}) {
 	const tokenBox = { value: token }
 	const chat = createChat({
 		query: slowQuery(runs, { ids: [A, B, C, D], ...opts }),
-		getSessionMessages: async id => stored[id] || [],
+		getSessionMessages: async (id) => stored[id] || [],
 		getToken: () => tokenBox.value,
 		version: 't',
 		log: () => {},
 	})
 	return { chat, runs, tokenBox }
 }
-const attach = chat => {
+const attach = (chat) => {
 	const c = client()
 	chat.attach(c)
 	return c
 }
-const deltas = (msgs, from = 0) => msgs.slice(from).filter(m => m.type === 'delta').map(m => m.text).join('')
-const runOf = (runs, id) => runs.find(r => r.id === id)
-const lastStatus = c => c.of('status').at(-1).sessions
-const statusOf = (c, id) => lastStatus(c).find(s => s.id === id)
+const deltas = (msgs, from = 0) =>
+	msgs
+		.slice(from)
+		.filter((m) => m.type === 'delta')
+		.map((m) => m.text)
+		.join('')
+const runOf = (runs, id) => runs.find((r) => r.id === id)
+const lastStatus = (c) => c.of('status').at(-1).sessions
+const statusOf = (c, id) => lastStatus(c).find((s) => s.id === id)
 
 test('one query per session : opening another session cuts nothing ; Stop acts on the shown one only', async () => {
 	const { chat, runs } = setup({ words: 60, delay: 3 })
@@ -115,12 +159,12 @@ test('one query per session : opening another session cuts nothing ; Stop acts o
 	assert.equal(runOf(runs, A).closed, false, 'A is not closed by « new »')
 	assert.equal(runOf(runs, B).options.resume, undefined, 'B is a new session')
 	await chat.handle(c, { type: 'stop' })
-	await until(() => c.of('result').length === 1, 'B\'s result')
+	await until(() => c.of('result').length === 1, "B's result")
 	assert.equal(runOf(runs, B).interrupted, true)
 	assert.equal(runOf(runs, A).interrupted, false, 'Stop from B leaves A running')
 	assert.deepEqual(c.of('result').at(-1), { type: 'result', subtype: 'error_during_execution', isError: true })
 	// A ends its turn on its own, then is closed : nobody shows it.
-	await until(() => runOf(runs, A).results === 1, 'A\'s result')
+	await until(() => runOf(runs, A).results === 1, "A's result")
 	await until(() => runOf(runs, A).closed, 'A closed after its turn')
 	assert.equal(deltas(c.got, atSwitch).includes('A-w'), false, 'nothing of A reaches the tab on B')
 	assert.equal(statusOf(c, A), undefined, 'A leaves the status once closed')
@@ -128,7 +172,10 @@ test('one query per session : opening another session cuts nothing ; Stop acts o
 })
 
 test('each client follows one session : X on A, Y on B, Z on A — no word, no tool of the other', async () => {
-	const { chat, runs } = setup({ words: 40, delay: 3 }, { stored: { [A]: [{ type: 'user', message: { content: 'A go' } }] } })
+	const { chat, runs } = setup(
+		{ words: 40, delay: 3 },
+		{ stored: { [A]: [{ type: 'user', message: { content: 'A go' } }] } },
+	)
 	const x = attach(chat)
 	const y = attach(chat)
 	await chat.handle(x, { type: 'send', text: 'A go' })
@@ -140,7 +187,7 @@ test('each client follows one session : X on A, Y on B, Z on A — no word, no t
 	const z = attach(chat)
 	await chat.handle(z, { type: 'resume', sessionId: A })
 	const xFrom = x.mark()
-	await until(() => runs.every(r => r.results === 1), 'both turns')
+	await until(() => runs.every((r) => r.results === 1), 'both turns')
 	const xText = JSON.stringify(x.got.slice(xFrom))
 	const yText = JSON.stringify(y.got.slice(yFrom))
 	assert.equal(xText.includes('B-w'), false, 'no B delta on X')
@@ -148,9 +195,15 @@ test('each client follows one session : X on A, Y on B, Z on A — no word, no t
 	assert.equal(yText.includes('A-w'), false, 'no A delta on Y')
 	assert.equal(yText.includes('Bash · echo A'), false, 'no A tool on Y')
 	assert.match(deltas(y.got, yFrom), /B-w39 $/, 'Y got all of B')
-	assert.deepEqual(y.of('tool').map(t => t.summary).filter(s => s.endsWith('B')), ['Bash · echo B'])
+	assert.deepEqual(
+		y
+			.of('tool')
+			.map((t) => t.summary)
+			.filter((s) => s.endsWith('B')),
+		['Bash · echo B'],
+	)
 	assert.match(deltas(x.got), /A-w39 $/, 'X got all of A')
-	assert.match(deltas(z.got), /A-w39 $/, 'Z, the second tab on A, gets A\'s stream too')
+	assert.match(deltas(z.got), /A-w39 $/, "Z, the second tab on A, gets A's stream too")
 	assert.equal(deltas(z.got).includes('B-w'), false)
 	assert.deepEqual(x.of('result').length, 1)
 	assert.deepEqual(y.of('result').length, 1)
@@ -160,7 +213,16 @@ test('each client follows one session : X on A, Y on B, Z on A — no word, no t
 })
 
 test('status : ids and flags only, to every tab ; a running session opened mid-turn shows its history, the streaming text, its pending question', async () => {
-	const stored = { [A]: [{ type: 'user', parent_tool_use_id: null, message: { content: 'A ASK' } }, { type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'Avant la question.' }] } }] }
+	const stored = {
+		[A]: [
+			{ type: 'user', parent_tool_use_id: null, message: { content: 'A ASK' } },
+			{
+				type: 'assistant',
+				parent_tool_use_id: null,
+				message: { content: [{ type: 'text', text: 'Avant la question.' }] },
+			},
+		],
+	}
 	const { chat, runs } = setup({ words: 40, delay: 4 }, { stored })
 	const x = attach(chat)
 	const y = attach(chat)
@@ -179,7 +241,10 @@ test('status : ids and flags only, to every tab ; a running session opened mid-t
 	// Y opens A while it waits : the card comes with the state, and Y can answer.
 	await chat.handle(y, { type: 'resume', sessionId: A })
 	const history = y.of('history').at(-1)
-	assert.deepEqual(history.messages, [{ role: 'user', text: 'A ASK' }, { role: 'assistant', text: 'Avant la question.' }])
+	assert.deepEqual(history.messages, [
+		{ role: 'user', text: 'A ASK' },
+		{ role: 'assistant', text: 'Avant la question.' },
+	])
 	assert.equal(history.running, true, 'the page leaves out « Session reprise » mid-turn')
 	const pending = y.of('state').at(-1).pending
 	assert.equal(pending.length, 1)
@@ -189,7 +254,7 @@ test('status : ids and flags only, to every tab ; a running session opened mid-t
 	await until(() => deltas(x.got).includes('A-w5'), 'A streaming again')
 	assert.deepEqual(runOf(runs, A).decision.updatedInput.answers, { 'Quel fond ?': 'Vert' })
 	assert.equal(statusOf(x, A).waiting, false)
-	assert.ok(x.of('answered').length >= 1, 'X\'s card is locked too')
+	assert.ok(x.of('answered').length >= 1, "X's card is locked too")
 
 	// A third tab opens A mid-message : the words streamed so far, then the rest live.
 	const z = attach(chat)
@@ -197,8 +262,12 @@ test('status : ids and flags only, to every tab ; a running session opened mid-t
 	await chat.handle(z, { type: 'resume', sessionId: A })
 	const streaming = z.of('history').at(-1).streaming
 	assert.match(streaming, /^A-w0 A-w1 /)
-	await until(() => runOf(runs, A).results === 1, 'A\'s result')
-	assert.equal(streaming + deltas(z.got), deltas(x.got).slice(deltas(x.got).indexOf('A-w0')), 'nothing lost, nothing twice')
+	await until(() => runOf(runs, A).results === 1, "A's result")
+	assert.equal(
+		streaming + deltas(z.got),
+		deltas(x.got).slice(deltas(x.got).indexOf('A-w0')),
+		'nothing lost, nothing twice',
+	)
 	assert.equal(statusOf(x, A).running, false)
 	assert.equal(statusOf(x, A).since, null)
 	assert.equal(chat.running(A), false)
@@ -213,7 +282,7 @@ test(`cap : at most ${MAX_RUNNING} turns at once ; a 4th is refused with the tex
 		await chat.handle(t, { type: 'send', text: `${tag} go` })
 		tabs.push(t)
 	}
-	await until(() => runs.length === 3 && runs.every(r => r.id), 'three running')
+	await until(() => runs.length === 3 && runs.every((r) => r.id), 'three running')
 	const d = attach(chat)
 	await chat.handle(d, { type: 'new' })
 	await chat.handle(d, { type: 'send', text: 'D go' })
@@ -240,8 +309,8 @@ test('server restart : a fresh chat has no session running', () => {
 	assert.equal(chat.running(A), false)
 })
 
-test('sessionMoved : the moved session\'s own record ; running → restarts after its turn, idle → at once', async () => {
-	const { chat, runs } = setup({ words: t => (t === 'A go' ? 80 : 5), delay: 3 })
+test("sessionMoved : the moved session's own record ; running → restarts after its turn, idle → at once", async () => {
+	const { chat, runs } = setup({ words: (t) => (t === 'A go' ? 80 : 5), delay: 3 })
 	const x = attach(chat)
 	await chat.handle(x, { type: 'send', text: 'A go' })
 	await until(() => deltas(x.got).includes('A-w1'), 'A streaming')
@@ -261,7 +330,7 @@ test('sessionMoved : the moved session\'s own record ; running → restarts afte
 	await until(() => runs.length === 3, 'A restarted')
 	assert.equal(runs[2].options.resume, A)
 	assert.deepEqual(runs[2].options.additionalDirectories, ['/work/projects/nitrites'])
-	await until(() => runs[2].results === 1, 'A\'s turn')
+	await until(() => runs[2].results === 1, "A's turn")
 })
 
 test('forget : every running session among ids refused ; an idle shown one gives way to a new empty session for its tabs only', async () => {
@@ -273,20 +342,30 @@ test('forget : every running session among ids refused ; an idle shown one gives
 		await chat.handle(t, { type: 'send', text: `${tag} go` })
 		tabs[tag] = t
 	}
-	await until(() => runs.length === 3 && runs.every(r => r.id), 'three running')
+	await until(() => runs.length === 3 && runs.every((r) => r.id), 'three running')
 	await chat.handle(tabs.C, { type: 'stop' })
 	await until(() => !chat.running(C), 'C idle')
 	const from = { A: tabs.A.mark(), C: tabs.C.mark() }
 	assert.deepEqual(chat.forget([A, B, C, D]), [A, B], 'both running ones refused')
 	assert.equal(runOf(runs, C).closed, true)
-	assert.deepEqual(tabs.C.got.slice(from.C).filter(m => m.type === 'reset' || m.type === 'state').map(m => m.type === 'state' ? m.sessionId : m.type), ['reset', null])
-	assert.equal(tabs.A.got.slice(from.A).some(m => m.type === 'reset'), false, 'A\'s tab untouched')
+	assert.deepEqual(
+		tabs.C.got
+			.slice(from.C)
+			.filter((m) => m.type === 'reset' || m.type === 'state')
+			.map((m) => (m.type === 'state' ? m.sessionId : m.type)),
+		['reset', null],
+	)
+	assert.equal(
+		tabs.A.got.slice(from.A).some((m) => m.type === 'reset'),
+		false,
+		"A's tab untouched",
+	)
 	assert.equal(runOf(runs, A).closed, false)
 	for (const t of [tabs.A, tabs.B]) await chat.handle(t, { type: 'stop' })
 })
 
 test('tokenChanged : idle sessions closed at once ; running ones finish their turn, then restart with the new token', async () => {
-	const { chat, runs, tokenBox } = setup({ words: t => (t === 'B go' ? 80 : 5), delay: 3 })
+	const { chat, runs, tokenBox } = setup({ words: (t) => (t === 'B go' ? 80 : 5), delay: 3 })
 	const x = attach(chat)
 	await chat.handle(x, { type: 'send', text: 'A go' })
 	await until(() => runOf(runs, A)?.results === 1, 'A idle')
@@ -305,7 +384,7 @@ test('tokenChanged : idle sessions closed at once ; running ones finish their tu
 	await until(() => runs.length === 3, 'B restarted')
 	assert.equal(runs[2].options.resume, B)
 	assert.equal(runs[2].options.env.CLAUDE_CODE_OAUTH_TOKEN, 'new-token')
-	await until(() => runs[2].results === 1, 'B\'s turn')
+	await until(() => runs[2].results === 1, "B's turn")
 })
 
 test('handoff : the new session opens for the tabs that showed the old one ; a tab on another session is untouched', async () => {
@@ -334,24 +413,37 @@ test('handoff : the new session opens for the tabs that showed the old one ; a t
 		q.getContextUsage = async () => ({ totalTokens: 1, maxTokens: 100 })
 		return q
 	}
-	const chat = createChat({ query, getSessionMessages: async () => [], getToken: () => 't', version: 't', log: () => {} })
+	const chat = createChat({
+		query,
+		getSessionMessages: async () => [],
+		getToken: () => 't',
+		version: 't',
+		log: () => {},
+	})
 	const x = attach(chat)
 	const x2 = attach(chat)
 	await chat.handle(x, { type: 'send', text: 'avant' })
-	await until(() => x.of('result').length === 1, 'A\'s turn')
+	await until(() => x.of('result').length === 1, "A's turn")
 	const y = attach(chat)
 	await chat.handle(y, { type: 'new' })
 	await chat.handle(y, { type: 'send', text: 'ailleurs' })
-	await until(() => y.of('result').length === 1, 'B\'s turn')
+	await until(() => y.of('result').length === 1, "B's turn")
 	const yFrom = y.mark()
 	await chat.handle(x, { type: 'handoff' })
-	await until(() => x.of('result').length === 3, 'the handoff and the new session\'s first turn')
+	await until(() => x.of('result').length === 3, "the handoff and the new session's first turn")
 	for (const t of [x, x2]) {
 		assert.equal(t.of('reset').length, 1, 'both tabs on A move')
 		assert.equal(t.of('state').at(-1).sessionId, C)
-		assert.deepEqual(t.of('user').map(u => u.text), ['avant', PARAGRAPH])
+		assert.deepEqual(
+			t.of('user').map((u) => u.text),
+			['avant', PARAGRAPH],
+		)
 	}
-	assert.deepEqual(runs.find(r => r.id === C).prompts, [PARAGRAPH])
-	assert.equal(y.got.slice(yFrom).some(m => m.type === 'reset' || m.type === 'user' || m.type === 'delta'), false, 'Y untouched')
-	assert.equal(runs.find(r => r.id === A).closed, true, 'A, shown by nobody now, is closed')
+	assert.deepEqual(runs.find((r) => r.id === C).prompts, [PARAGRAPH])
+	assert.equal(
+		y.got.slice(yFrom).some((m) => m.type === 'reset' || m.type === 'user' || m.type === 'delta'),
+		false,
+		'Y untouched',
+	)
+	assert.equal(runs.find((r) => r.id === A).closed, true, 'A, shown by nobody now, is closed')
 })

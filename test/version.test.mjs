@@ -9,7 +9,8 @@ import { createServer } from '../server/server.mjs'
 import { COMMANDS, parseVersion, compareVersions, newestTag, updateFrom } from '../web/version.js'
 
 const PACKAGE_VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
-const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
+const listen = (server) =>
+	new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port))).finally(() => server.unref())
 
 test('semver : numeric per part, v prefix accepted, pre-releases ignored', () => {
 	assert.ok(compareVersions(parseVersion('0.10.0'), parseVersion('0.9.1')) > 0)
@@ -17,7 +18,10 @@ test('semver : numeric per part, v prefix accepted, pre-releases ignored', () =>
 	assert.equal(compareVersions(parseVersion('v0.2.0'), parseVersion('0.2.0')), 0)
 	assert.equal(parseVersion('0.3.0-rc.1'), null)
 	assert.equal(parseVersion('latest'), null)
-	assert.equal(newestTag([{ name: 'v0.9.1' }, { name: 'v0.10.0' }, { name: 'v0.11.0-beta' }, { name: 'sha-abc' }]), '0.10.0')
+	assert.equal(
+		newestTag([{ name: 'v0.9.1' }, { name: 'v0.10.0' }, { name: 'v0.11.0-beta' }, { name: 'sha-abc' }]),
+		'0.10.0',
+	)
 	assert.equal(newestTag([]), null)
 	assert.equal(updateFrom([{ name: 'v0.10.0' }, { name: 'v0.9.1' }], '0.9.1'), '0.10.0')
 	assert.equal(updateFrom([{ name: 'v0.9.1' }], '0.9.1'), null)
@@ -33,7 +37,8 @@ test('commands : the published install and update commands, word for word', () =
 		folder: 'explorer "$HOME\\anim-studio"',
 		stop: 'docker compose -f "$HOME\\anim-studio\\compose.yaml" down',
 		logs: 'docker compose -f "$HOME\\anim-studio\\compose.yaml" logs --tail 100',
-		console: '$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\\anim-studio\\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude',
+		console:
+			'$env:CLAUDE_CODE_OAUTH_TOKEN = Read-Host "Token"; docker compose -f "$HOME\\anim-studio\\compose.yaml" exec -e CLAUDE_CODE_OAUTH_TOKEN -w /work app claude',
 	}
 	const actual = {}
 	for (const { id, label, command } of COMMANDS) {
@@ -61,19 +66,31 @@ test('gateway : answers its baked version on the page origin only', async () => 
 test('page : CSP lets the browser reach api.github.com only ; header and panel wired', async () => {
 	const server = createServer({ tokens: {}, chat: {}, sessions: async () => [] })
 	const port = await listen(server)
-	const get = path => fetch(`http://localhost:${port}${path}`)
+	const get = (path) => fetch(`http://localhost:${port}${path}`)
 	const page = await get('/')
 	const csp = page.headers.get('content-security-policy')
 	assert.match(csp, /connect-src 'self' https:\/\/api\.github\.com;/)
 	assert.match(csp, /default-src 'self';/)
 	const html = await page.text()
-	for (const needle of ['src="/version.js" type="module"', 'href="/version.css"', 'id="version"', 'id="version-note"', 'id="update-available"', 'id="help-launch"', 'src="/help.js" type="module"']) {
+	for (const needle of [
+		'src="/version.js" type="module"',
+		'href="/version.css"',
+		'id="version"',
+		'id="version-note"',
+		'id="update-available"',
+		'id="help-launch"',
+		'src="/help.js" type="module"',
+	]) {
 		assert.ok(html.includes(needle), needle)
 	}
 	assert.equal((await get('/version.js')).status, 200)
 	assert.equal((await get('/version.css')).status, 200)
 	const info = await fetch(`http://localhost:${port}/api/info`, { headers: { 'sec-fetch-site': 'same-origin' } })
-	assert.deepEqual(await info.json(), { version: PACKAGE_VERSION, dir: null }, 'no folder from the install script : null')
+	assert.deepEqual(
+		await info.json(),
+		{ version: PACKAGE_VERSION, dir: null },
+		'no folder from the install script : null',
+	)
 	server.close()
 })
 

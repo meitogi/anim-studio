@@ -62,7 +62,15 @@ async function checkInference(fetchImpl, token, checkedAt) {
 	}
 	if (res.status === 401 || res.status === 403) return { state: 'refused', reason: `HTTP ${res.status}`, checkedAt }
 	if (!res.ok) return { state: 'unknown', reason: `HTTP ${res.status}`, checkedAt }
-	return { state: 'valid', expiresAt: null, account: null, plan: null, validateFields: [], inferenceOnly: true, checkedAt }
+	return {
+		state: 'valid',
+		expiresAt: null,
+		account: null,
+		plan: null,
+		validateFields: [],
+		inferenceOnly: true,
+		checkedAt,
+	}
 }
 
 /**

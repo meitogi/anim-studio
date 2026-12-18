@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 
-const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8')
 const DEFAULT_RAW = read('./fixtures/seccomp-default-v27.5.1.json')
 // sha256 of moby/moby v27.5.1 profiles/seccomp/default.json, as downloaded.
 const DEFAULT_SHA256 = '9c1025c88ccaa517b648da571961838744ea2137f176bfe6a48b21294cae9c76'
@@ -32,7 +32,7 @@ test('seccomp : the fixture is the pinned Docker default profile', () => {
 	assert.equal(createHash('sha256').update(DEFAULT_RAW).digest('hex'), DEFAULT_SHA256)
 })
 
-test('seccomp : the profile is Docker\'s default plus only the listed additions', () => {
+test("seccomp : the profile is Docker's default plus only the listed additions", () => {
 	const profile = JSON.parse(read('../seccomp.json'))
 	const base = JSON.parse(DEFAULT_RAW)
 	const syscalls = profile.syscalls
@@ -42,8 +42,18 @@ test('seccomp : the profile is Docker\'s default plus only the listed additions'
 })
 
 test('seccomp : what stays refused is not in any added rule', () => {
-	const added = ADDITIONS.flatMap(rule => rule.names)
-	for (const name of ['keyctl', 'add_key', 'request_key', 'bpf', 'setns', 'clone3', 'open_tree', 'move_mount', 'fsopen']) {
+	const added = ADDITIONS.flatMap((rule) => rule.names)
+	for (const name of [
+		'keyctl',
+		'add_key',
+		'request_key',
+		'bpf',
+		'setns',
+		'clone3',
+		'open_tree',
+		'move_mount',
+		'fsopen',
+	]) {
 		assert.ok(!added.includes(name), name)
 	}
 	const mask = ADDITIONS[0].args[0].value
@@ -56,7 +66,7 @@ test('seccomp : what stays refused is not in any added rule', () => {
 test('seccomp : compose.yaml gives the app the profile, never unconfined', () => {
 	const compose = read('../compose.yaml')
 	const app = compose.slice(compose.indexOf('\n  app:'), compose.indexOf('\nnetworks:'))
-	const line = app.split('\n').find(l => l.trim().startsWith('security_opt:'))
+	const line = app.split('\n').find((l) => l.trim().startsWith('security_opt:'))
 	assert.match(line, /"seccomp=\.\/seccomp\.json"/)
 	assert.match(line, /"no-new-privileges:true"/)
 	assert.doesNotMatch(compose, /seccomp=unconfined/)

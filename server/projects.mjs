@@ -57,10 +57,14 @@ export function slugify(title) {
 	return slug || 'projet'
 }
 
-const cleanTitle = t => (typeof t === 'string' ? t.trim().replace(/\s+/g, ' ') : '')
+const cleanTitle = (t) => (typeof t === 'string' ? t.trim().replace(/\s+/g, ' ') : '')
 
 function json(res, status, body) {
-	res.writeHead(status, { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' })
+	res.writeHead(status, {
+		'content-type': 'application/json',
+		'cache-control': 'no-store',
+		'x-content-type-options': 'nosniff',
+	})
 	res.end(JSON.stringify(body))
 }
 
@@ -68,7 +72,7 @@ function readBody(req, limit = 16384) {
 	return new Promise((resolve, reject) => {
 		let body = ''
 		req.setEncoding('utf8')
-		req.on('data', chunk => {
+		req.on('data', (chunk) => {
 			body += chunk
 			if (body.length > limit) {
 				reject(new HttpError(413, 'Trop long.'))
@@ -108,11 +112,16 @@ export function resultsIn(text) {
  * session changes project (chat.mjs restarts the running one with its new
  * CLAUDE.md).
  */
-export function createProjects({ work = process.env.WORK_DIR || '/work', onSessionMoved = () => {}, deleteSessions = null, log = console.error } = {}) {
+export function createProjects({
+	work = process.env.WORK_DIR || '/work',
+	onSessionMoved = () => {},
+	deleteSessions = null,
+	log = console.error,
+} = {}) {
 	const root = join(work, 'projects')
 	// Read-modify-write of project.json files, one at a time.
 	let chain = Promise.resolve()
-	const serial = fn => {
+	const serial = (fn) => {
 		const run = chain.then(fn)
 		chain = run.catch(() => {})
 		return run
@@ -224,7 +233,7 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 					throw e
 				}
 				const data = normalize({ title: t }, nom)
-				await writeFile(join(root, nom, 'CLAUDE.md'), CLAUDE_TEMPLATE, { flag: 'wx' }).catch(e => {
+				await writeFile(join(root, nom, 'CLAUDE.md'), CLAUDE_TEMPLATE, { flag: 'wx' }).catch((e) => {
 					if (e.code !== 'EEXIST') throw e
 				})
 				await save(nom, data)
@@ -242,7 +251,7 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 	async function renameTitle(nom, title) {
 		const t = cleanTitle(title)
 		if (!t || t.length > 120) throw new HttpError(400, 'Donne un titre au projet (120 caractères au plus).')
-		const all = await update(all => {
+		const all = await update((all) => {
 			known(all, nom).title = t
 			return [nom]
 		})
@@ -284,7 +293,11 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 			if (!deleteSessions) throw new HttpError(400, 'Les sessions ne peuvent pas être supprimées ici.')
 			const ids = await serial(check)
 			const { refused } = ids.length ? await deleteSessions(ids) : { refused: [] }
-			if (refused.length) throw new HttpError(409, `${refused.length} session${refused.length > 1 ? 's' : ''} du projet n'${refused.length > 1 ? 'ont' : 'a'} pas été supprimée${refused.length > 1 ? 's' : ''} : ${refused[0].reason} Le projet est gardé.`)
+			if (refused.length)
+				throw new HttpError(
+					409,
+					`${refused.length} session${refused.length > 1 ? 's' : ''} du projet n'${refused.length > 1 ? 'ont' : 'a'} pas été supprimée${refused.length > 1 ? 's' : ''} : ${refused[0].reason} Le projet est gardé.`,
+				)
 		}
 		let moved = []
 		await serial(async () => {
@@ -299,10 +312,10 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 	function forget(ids) {
 		const gone = {}
 		for (const id of ids) gone[id] = true
-		return update(all => {
+		return update((all) => {
 			const touched = []
 			for (const nom in all) {
-				const kept = all[nom].sessions.filter(id => !gone[id])
+				const kept = all[nom].sessions.filter((id) => !gone[id])
 				if (kept.length === all[nom].sessions.length) continue
 				all[nom].sessions = kept
 				touched.push(nom)
@@ -314,7 +327,7 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 	/** Adds `item` to project `nom`'s `kind` ; a session leaves its former project. */
 	async function add(nom, kind, item) {
 		let moved = false
-		const all = await update(all => {
+		const all = await update((all) => {
 			const p = known(all, nom)
 			const touched = [nom]
 			if (kind === 'sessions') {
@@ -337,7 +350,7 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 
 	async function drop(nom, kind, item) {
 		let moved = false
-		const all = await update(all => {
+		const all = await update((all) => {
 			const p = known(all, nom)
 			const i = p[kind].indexOf(item)
 			if (i === -1) return []
@@ -353,7 +366,7 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 	async function record(nom, text) {
 		const found = resultsIn(text)
 		if (!found.animations.length && !found.pages.length && !found.plans.length) return
-		await update(all => {
+		await update((all) => {
 			const p = all[nom]
 			if (!p) return []
 			let changed = false
@@ -370,7 +383,7 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 
 	// ── HTTP ──────────────────────────────────────────────────────────────
 
-	const decode = s => {
+	const decode = (s) => {
 		try {
 			return decodeURIComponent(s)
 		} catch {
@@ -393,11 +406,20 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 		if (nom === null || !NOM_RE.test(nom)) throw new HttpError(400, 'Nom de projet invalide.')
 		if (parts.length === 1) {
 			if (method === 'PATCH') return json(res, 200, await renameTitle(nom, JSON.parse(await readBody(req)).title))
-			if (method === 'DELETE') return json(res, 200, await remove(nom, new URL(req.url, 'http://x').searchParams.get('sessions') === '1'))
+			if (method === 'DELETE')
+				return json(res, 200, await remove(nom, new URL(req.url, 'http://x').searchParams.get('sessions') === '1'))
 			return json(res, 405, { error: 'method' })
 		}
 		const [, kind, item] = parts
-		if (parts.length !== 3 || !Object.hasOwn(KINDS, kind) || item === null || !ITEM_RE.test(item) || item === '.' || item === '..') throw new HttpError(400, 'Chemin invalide.')
+		if (
+			parts.length !== 3 ||
+			!Object.hasOwn(KINDS, kind) ||
+			item === null ||
+			!ITEM_RE.test(item) ||
+			item === '.' ||
+			item === '..'
+		)
+			throw new HttpError(400, 'Chemin invalide.')
 		if (kind === 'sessions' && !SESSION_RE.test(item)) throw new HttpError(400, 'Identifiant de session invalide.')
 		if (method === 'PUT') return json(res, 200, await add(nom, kind, item))
 		if (method === 'DELETE') return json(res, 200, await drop(nom, kind, item))
@@ -407,9 +429,10 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 	/** The request handler : true when the request was a projects route. */
 	function handle(req, res, path) {
 		if (path !== '/api/projects' && !path.startsWith('/api/projects/')) return false
-		route(req, res, path).catch(e => {
+		route(req, res, path).catch((e) => {
 			if (res.headersSent) return res.destroy()
-			if (e instanceof HttpError) return json(res, e.status, { error: e.status === 409 ? 'not-empty' : 'refused', message: e.message })
+			if (e instanceof HttpError)
+				return json(res, e.status, { error: e.status === 409 ? 'not-empty' : 'refused', message: e.message })
 			if (e instanceof SyntaxError) return json(res, 400, { error: 'bad request' })
 			log(`projects: ${e.message}`)
 			json(res, 500, { error: 'failed' })
@@ -417,6 +440,17 @@ export function createProjects({ work = process.env.WORK_DIR || '/work', onSessi
 		return true
 	}
 
-	return { list, projectOf, create, rename: renameTitle, remove, forget, add, drop, record, handle, dir: nom => join(root, nom) }
+	return {
+		list,
+		projectOf,
+		create,
+		rename: renameTitle,
+		remove,
+		forget,
+		add,
+		drop,
+		record,
+		handle,
+		dir: (nom) => join(root, nom),
+	}
 }
-

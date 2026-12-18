@@ -380,6 +380,9 @@ creates them as root and the app (uid 1000) cannot write in them.
 The pieces, their versions and why they were chosen :
 [docs/STACK.md](docs/STACK.md). Release notes : [CHANGELOG.md](CHANGELOG.md).
 
+The code rules (comments, style, structure, tests, dependencies) and the gate
+that checks them : [docs/dev/rules/](docs/dev/rules/comments.md).
+
 ### The two folders
 
 - `work/` (`/work`) : the person's things only — `animations/`, `videos/`,

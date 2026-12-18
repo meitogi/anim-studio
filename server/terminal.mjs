@@ -49,9 +49,17 @@ const size = (v, fallback, max) => {
 }
 
 /** Shown in the pane instead of `claude --resume` of a session the chat runs. */
-export const BUSY_RESUME = 'Claude travaille dans cette session dans le chat : attends la fin de sa réponse (ou arrête-la), puis rouvre le terminal sur cette session.'
+export const BUSY_RESUME =
+	'Claude travaille dans cette session dans le chat : attends la fin de sa réponse (ou arrête-la), puis rouvre le terminal sur cette session.'
 
-export function createTerminal({ getToken, version, cwd = '/work', spawn = ptySpawn, running = () => false, log = console.error }) {
+export function createTerminal({
+	getToken,
+	version,
+	cwd = '/work',
+	spawn = ptySpawn,
+	running = () => false,
+	log = console.error,
+}) {
 	const wss = new WebSocketServer({ noServer: true, maxPayload: 64 * 1024 })
 	const vendorCache = {}
 
@@ -81,7 +89,7 @@ export function createTerminal({ getToken, version, cwd = '/work', spawn = ptySp
 			ws.send(JSON.stringify({ type: 'exit', code: -1 }))
 			return ws.close()
 		}
-		pty.onData(data => {
+		pty.onData((data) => {
 			if (ws.readyState === ws.OPEN) ws.send(Buffer.from(data))
 		})
 		pty.onExit(({ exitCode }) => {
@@ -117,7 +125,7 @@ export function createTerminal({ getToken, version, cwd = '/work', spawn = ptySp
 				socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
 				return true
 			}
-			wss.handleUpgrade(req, socket, head, ws => start(ws, url))
+			wss.handleUpgrade(req, socket, head, (ws) => start(ws, url))
 			return true
 		},
 		/** Static : xterm.js files. True when the path was one of them. */

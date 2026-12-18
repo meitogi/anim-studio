@@ -2,7 +2,18 @@
 // Runs in the `app` container, reachable only through the gateway.
 
 import http from 'node:http'
-import { readFileSync, readdirSync, statSync, existsSync, writeFileSync, mkdirSync, accessSync, constants, cpSync, rmSync } from 'node:fs'
+import {
+	readFileSync,
+	readdirSync,
+	statSync,
+	existsSync,
+	writeFileSync,
+	mkdirSync,
+	accessSync,
+	constants,
+	cpSync,
+	rmSync,
+} from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import { dirname, join, extname } from 'node:path'
@@ -30,9 +41,15 @@ const VERSION = JSON.parse(readFileSync(join(ROOT, 'package.json'), 'utf8')).ver
 const PAGE_PORT = 26300
 const PREVIEW_PORT = 26301
 
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' }
+const TYPES = {
+	'.html': 'text/html; charset=utf-8',
+	'.js': 'text/javascript; charset=utf-8',
+	'.css': 'text/css; charset=utf-8',
+	'.svg': 'image/svg+xml',
+}
 const PAGE_HEADERS = {
-	'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+	'content-security-policy':
+		"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
 	'x-content-type-options': 'nosniff',
 	'referrer-policy': 'no-referrer',
 	'cache-control': 'no-store',
@@ -43,7 +60,8 @@ const FILES = {}
 for (const name of readdirSync(WEB)) FILES[`/${name}`] = name
 FILES['/'] = 'index.html'
 // The page's own places (web/router.js) : each is the page, which restores it.
-const PLACES = /^\/(?:galerie|pages|terminal|videos(?:\/[^/]+)?|(?:animation|page|session)\/[^/]+|(?:fichiers|editeur)(?:\/.*)?|animation)\/?$/
+const PLACES =
+	/^\/(?:galerie|pages|terminal|videos(?:\/[^/]+)?|(?:animation|page|session)\/[^/]+|(?:fichiers|editeur)(?:\/.*)?|animation)\/?$/
 
 // ── /work bootstrap ─────────────────────────────────────────────────────
 
@@ -56,7 +74,7 @@ const RUNTIME = join(ROOT, 'runtime')
 // which examples.mjs delivers once.
 const NOT_COPIED = { toolkit: true, examples: true, animations: true }
 
-const sha256 = buf => createHash('sha256').update(buf).digest('hex')
+const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 
 /**
  * Copies `src` to `dest` unless the person changed `dest` since anim-studio
@@ -119,7 +137,7 @@ function packagesIn(dir) {
 export function clearOldPlumbing({ work, stamp, runtime = RUNTIME, toolkit = TOOLKIT, log }) {
 	const moved = []
 	const kept = []
-	const drop = rel => {
+	const drop = (rel) => {
 		rmSync(join(work, rel), { recursive: true, force: true })
 		delete stamp[rel]
 		moved.push(rel)
@@ -147,17 +165,21 @@ export function clearOldPlumbing({ work, stamp, runtime = RUNTIME, toolkit = TOO
 		} catch (e) {
 			foreign = [`(${e.code || e.message})`]
 		}
-		if (foreign.length) kept.push(`node_modules (${foreign.slice(0, 5).join(', ')}${foreign.length > 5 ? '…' : ''} not from the toolkit)`)
+		if (foreign.length)
+			kept.push(`node_modules (${foreign.slice(0, 5).join(', ')}${foreign.length > 5 ? '…' : ''} not from the toolkit)`)
 		else {
 			// Thousands of files on a Windows bind mount : in the background, the server starts meanwhile.
 			moved.push('node_modules')
 			rm(modules, { recursive: true, force: true }).then(
 				() => log(`bootstrap : the old toolkit copy ${modules} is removed`),
-				e => log(`bootstrap : ${modules} not fully removed (${e.message})`),
+				(e) => log(`bootstrap : ${modules} not fully removed (${e.message})`),
 			)
 		}
 	}
-	if (moved.length) log(`bootstrap : removed from ${work} what earlier versions put there (${moved.join(', ')}) — the image now holds them`)
+	if (moved.length)
+		log(
+			`bootstrap : removed from ${work} what earlier versions put there (${moved.join(', ')}) — the image now holds them`,
+		)
 	if (kept.length) log(`bootstrap : left in ${work}, changed since anim-studio wrote it : ${kept.join(', ')}`)
 	return moved
 }
@@ -171,11 +193,20 @@ export function clearOldPlumbing({ work, stamp, runtime = RUNTIME, toolkit = TOO
  * (its sandbox stubs) ; Node and Vite then refuse every bare import under
  * /work, so a valid one has to be there.
  */
-export function bootstrapWork({ work = WORK, template = join(ROOT, 'template'), claude = process.env.CLAUDE_CONFIG_DIR, runtime = RUNTIME, toolkit = TOOLKIT, log = console.log } = {}) {
+export function bootstrapWork({
+	work = WORK,
+	template = join(ROOT, 'template'),
+	claude = process.env.CLAUDE_CONFIG_DIR,
+	runtime = RUNTIME,
+	toolkit = TOOLKIT,
+	log = console.log,
+} = {}) {
 	try {
 		accessSync(work, constants.W_OK)
 	} catch {
-		console.error(`${work} is not writable by uid ${process.getuid()} : create ./work next to compose.yaml before \`docker compose up\`.`)
+		console.error(
+			`${work} is not writable by uid ${process.getuid()} : create ./work next to compose.yaml before \`docker compose up\`.`,
+		)
 		return { files: [], moved: [] }
 	}
 	const stampPath = join(work, '.anim-studio', 'stamp.json')
@@ -214,12 +245,18 @@ couleurs, tes polices, ta façon de citer les sources.
  * claude/projects is absent ; creates memory/ and the person's CLAUDE.md
  * when absent.
  */
-export function prepareClaudeHome({ dir = process.env.CLAUDE_CONFIG_DIR, legacy = process.env.CLAUDE_LEGACY_DIR || '/home/node/.claude-legacy', log = console.log } = {}) {
+export function prepareClaudeHome({
+	dir = process.env.CLAUDE_CONFIG_DIR,
+	legacy = process.env.CLAUDE_LEGACY_DIR || '/home/node/.claude-legacy',
+	log = console.log,
+} = {}) {
 	if (!dir) return
 	try {
 		accessSync(dir, constants.W_OK)
 	} catch {
-		console.error(`${dir} is not writable by uid ${process.getuid()} : create ./claude next to compose.yaml before \`docker compose up\`.`)
+		console.error(
+			`${dir} is not writable by uid ${process.getuid()} : create ./claude next to compose.yaml before \`docker compose up\`.`,
+		)
 		return
 	}
 	let old = []
@@ -242,7 +279,7 @@ function readBody(req, limit) {
 	return new Promise((resolve, reject) => {
 		let body = ''
 		req.setEncoding('utf8')
-		req.on('data', chunk => {
+		req.on('data', (chunk) => {
 			body += chunk
 			if (body.length > limit) {
 				reject(new Error('too large'))
@@ -265,7 +302,12 @@ function json(res, status, body) {
 function webPage(pkg) {
 	const repo = pkg.repository
 	let url = typeof pkg.homepage === 'string' ? pkg.homepage : typeof repo === 'string' ? repo : repo?.url || ''
-	url = url.replace(/^git\+/, '').replace(/^(?:git|ssh):\/\/(?:git@)?/, 'https://').replace(/\.git$/, '').replace(/^git@([^:/]+):/, 'https://$1/').replace(/^github:/, 'https://github.com/')
+	url = url
+		.replace(/^git\+/, '')
+		.replace(/^(?:git|ssh):\/\/(?:git@)?/, 'https://')
+		.replace(/\.git$/, '')
+		.replace(/^git@([^:/]+):/, 'https://$1/')
+		.replace(/^github:/, 'https://github.com/')
 	if (/^[\w.-]+\/[\w.-]+$/.test(url)) url = `https://github.com/${url}`
 	return /^https?:\/\//.test(url) ? url : ''
 }
@@ -282,7 +324,10 @@ function libraryRank(name) {
 }
 
 /** Each toolkit dependency with the version, licence and web page of the package installed, in Aide's order. */
-export function listLibraries({ manifest = join(ROOT, 'template', 'toolkit', 'package.json'), modules = TOOLKIT } = {}) {
+export function listLibraries({
+	manifest = join(ROOT, 'template', 'toolkit', 'package.json'),
+	modules = TOOLKIT,
+} = {}) {
 	const deps = JSON.parse(readFileSync(manifest, 'utf8')).dependencies || {}
 	const list = []
 	for (const name in deps) {
@@ -293,10 +338,23 @@ export function listLibraries({ manifest = join(ROOT, 'template', 'toolkit', 'pa
 		const license = typeof pkg.license === 'string' ? pkg.license : pkg.license?.type || ''
 		list.push({ name, version: pkg.version || '', license, homepage: webPage(pkg) })
 	}
-	return list.sort((a, b) => libraryRank(a.name) - libraryRank(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+	return list.sort(
+		(a, b) => libraryRank(a.name) - libraryRank(b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0),
+	)
 }
 
-export function createServer({ tokens, chat, sessions, deletion = null, work = WORK, dir = process.env.ANIM_STUDIO_DIR || null, libraries = listLibraries, files = createFiles({ work }), projects = createProjects({ work }), terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK, running: id => chat.running(id) }) }) {
+export function createServer({
+	tokens,
+	chat,
+	sessions,
+	deletion = null,
+	work = WORK,
+	dir = process.env.ANIM_STUDIO_DIR || null,
+	libraries = listLibraries,
+	files = createFiles({ work }),
+	projects = createProjects({ work }),
+	terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK, running: (id) => chat.running(id) }),
+}) {
 	let libs = null
 	const server = http.createServer(async (req, res) => {
 		const path = (req.url || '/').split('?')[0]
@@ -319,7 +377,8 @@ export function createServer({ tokens, chat, sessions, deletion = null, work = W
 				if (path === '/api/info' && req.method === 'GET') return json(res, 200, { version: VERSION, dir })
 				if (path === '/api/token' && req.method === 'GET') return json(res, 200, tokens.status())
 				if (path === '/api/token' && req.method === 'POST') {
-					if (!(req.headers['content-type'] || '').startsWith('application/json')) return json(res, 415, { error: 'json only' })
+					if (!(req.headers['content-type'] || '').startsWith('application/json'))
+						return json(res, 415, { error: 'json only' })
 					const { token } = JSON.parse(await readBody(req, 8192))
 					if (typeof token !== 'string' || !/^[\x21-\x7e]{20,4000}$/.test(token.trim())) {
 						return json(res, 400, { error: 'invalid token format' })
@@ -344,7 +403,11 @@ export function createServer({ tokens, chat, sessions, deletion = null, work = W
 		if (terminal.serve(req, res, path)) return
 		const file = FILES[path] || (PLACES.test(path) ? 'index.html' : undefined)
 		if (!file || req.method !== 'GET') return json(res, 404, { error: 'not found' })
-		res.writeHead(200, { ...PAGE_HEADERS, 'content-security-policy': pageCsp(PAGE_HEADERS['content-security-policy'], req.headers.host), 'content-type': TYPES[extname(file)] || 'application/octet-stream' })
+		res.writeHead(200, {
+			...PAGE_HEADERS,
+			'content-security-policy': pageCsp(PAGE_HEADERS['content-security-policy'], req.headers.host),
+			'content-type': TYPES[extname(file)] || 'application/octet-stream',
+		})
 		res.end(readFileSync(join(WEB, file)))
 	})
 
@@ -355,16 +418,16 @@ export function createServer({ tokens, chat, sessions, deletion = null, work = W
 			socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n')
 			return
 		}
-		wss.handleUpgrade(req, socket, head, ws => {
+		wss.handleUpgrade(req, socket, head, (ws) => {
 			chat.attach(ws)
-			ws.on('message', data => {
+			ws.on('message', (data) => {
 				let msg
 				try {
 					msg = JSON.parse(String(data))
 				} catch {
 					return
 				}
-				chat.handle(ws, msg).catch(e => console.error(`chat: ${e.message}`))
+				chat.handle(ws, msg).catch((e) => console.error(`chat: ${e.message}`))
 			})
 			ws.on('close', () => chat.detach(ws))
 		})
@@ -409,7 +472,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	bootstrapWork()
 	const tokens = createTokenStore()
 	// A session moved to another project : the chat reloads its CLAUDE.md.
-	const projects = createProjects({ work: WORK, onSessionMoved: (id, nom) => chat.sessionMoved(id, nom), deleteSessions: ids => deletion.remove(ids) })
+	const projects = createProjects({
+		work: WORK,
+		onSessionMoved: (id, nom) => chat.sessionMoved(id, nom),
+		deleteSessions: (ids) => deletion.remove(ids),
+	})
 	const chat = createChat({
 		query,
 		getSessionMessages,
@@ -427,7 +494,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		return railSessions({ list, claudeDir: process.env.CLAUDE_CONFIG_DIR, delivered })
 	}
 	const deletion = createSessions({ chat, projects })
-	createServer({ tokens, chat, sessions, deletion, projects }).listen(PAGE_PORT, () => console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`))
-	startPreview({ work: WORK, port: PREVIEW_PORT }).catch(e => console.error(`preview: ${e.message}`))
+	createServer({ tokens, chat, sessions, deletion, projects }).listen(PAGE_PORT, () =>
+		console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`),
+	)
+	startPreview({ work: WORK, port: PREVIEW_PORT }).catch((e) => console.error(`preview: ${e.message}`))
 	process.on('SIGTERM', () => process.exit(0))
 }

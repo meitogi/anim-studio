@@ -13,17 +13,26 @@ let root, work, port, server
 
 function get(path, headers = { 'sec-fetch-site': 'same-origin' }) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, path, headers: { host: `localhost:${port}`, ...headers } }, res => {
-			let text = ''
-			res.on('data', d => (text += d))
-			res.on('end', () => resolve({ status: res.statusCode, text, body: res.headers['content-type']?.includes('json') ? JSON.parse(text) : null }))
-		})
+		const req = http.request(
+			{ host: '127.0.0.1', port, path, headers: { host: `localhost:${port}`, ...headers } },
+			(res) => {
+				let text = ''
+				res.on('data', (d) => (text += d))
+				res.on('end', () =>
+					resolve({
+						status: res.statusCode,
+						text,
+						body: res.headers['content-type']?.includes('json') ? JSON.parse(text) : null,
+					}),
+				)
+			},
+		)
 		req.on('error', reject)
 		req.end()
 	})
 }
 const search = (q, limit) => get(`/api/files/search?q=${encodeURIComponent(q)}${limit ? `&limit=${limit}` : ''}`)
-const paths = r => r.body.entries.map(e => e.path)
+const paths = (r) => r.body.entries.map((e) => e.path)
 
 /** Writes `rel` under work with mtime `t` (seconds). */
 function file(rel, t, text = 'x') {
@@ -68,7 +77,7 @@ before(async () => {
 		files: createFiles({ work, log: () => {} }),
 		terminal: { upgrade: () => false, serve: () => false },
 	})
-	await new Promise(r => server.listen(0, '127.0.0.1', r))
+	await new Promise((r) => server.listen(0, '127.0.0.1', r))
 	port = server.address().port
 })
 after(() => {
@@ -77,7 +86,10 @@ after(() => {
 })
 
 test('files search : refuses a foreign Origin, and a GET without the same-origin mark', async () => {
-	assert.equal((await get('/api/files/search?q=nitr', { 'sec-fetch-site': 'same-origin', origin: 'http://evil.example' })).status, 403)
+	assert.equal(
+		(await get('/api/files/search?q=nitr', { 'sec-fetch-site': 'same-origin', origin: 'http://evil.example' })).status,
+		403,
+	)
 	assert.equal((await get('/api/files/search?q=nitr', {})).status, 403)
 	assert.equal((await search('nitr')).status, 200)
 })
@@ -89,7 +101,11 @@ test('files search : « nitr » : names holding it first, then paths holding it,
 	// Names holding « nitr », most recent first (accents folded : « Nitrée »).
 	assert.deepEqual(got.slice(0, 3), ['pages/réglages-nitro', 'animations/nitrites-s01-titre', 'Énergie Nitrée.md'])
 	// Then the paths that hold it only in a parent folder, most recent first.
-	assert.deepEqual(got.slice(3), ['pages/réglages-nitro/index.html', 'animations/nitrites-s01-titre/index.html', 'animations/nitrites-s01-titre/meta.json'])
+	assert.deepEqual(got.slice(3), [
+		'pages/réglages-nitro/index.html',
+		'animations/nitrites-s01-titre/index.html',
+		'animations/nitrites-s01-titre/meta.json',
+	])
 	const anim = r.body.entries[1]
 	assert.equal(anim.kind, 'dir')
 	assert.equal(anim.size, null)
@@ -114,7 +130,10 @@ test('files search : dot entries, node_modules and symlinks out of /work are nev
 
 test('files search : « dir/ » lists that folder, most recent first ; « » lists /work', async () => {
 	assert.deepEqual(paths(await search('animations/')), ['animations/nitrites-s01-titre', 'animations/ecran-titre'])
-	assert.deepEqual(paths(await search('animations/nitrites-s01-titre/')), ['animations/nitrites-s01-titre/index.html', 'animations/nitrites-s01-titre/meta.json'])
+	assert.deepEqual(paths(await search('animations/nitrites-s01-titre/')), [
+		'animations/nitrites-s01-titre/index.html',
+		'animations/nitrites-s01-titre/meta.json',
+	])
 	const top = paths(await search(''))
 	assert.ok(top.includes('animations') && top.includes('pages') && top.includes('Énergie Nitrée.md'))
 	assert.ok(!top.includes('node_modules') && !top.includes('.claude') && !top.includes('evil'))
@@ -149,7 +168,10 @@ test('files search : a folder ranks before a newer file sharing its name (an ani
 	file('exports/nitrites-s01-titre.webm', 2_000_000_000)
 	try {
 		const got = paths(await search('nitrites-s01'))
-		assert.ok(got.indexOf('animations/nitrites-s01-titre') < got.indexOf('exports/nitrites-s01-titre.webm'), got.join(' | '))
+		assert.ok(
+			got.indexOf('animations/nitrites-s01-titre') < got.indexOf('exports/nitrites-s01-titre.webm'),
+			got.join(' | '),
+		)
 	} finally {
 		rmSync(join(work, 'exports'), { recursive: true, force: true })
 	}

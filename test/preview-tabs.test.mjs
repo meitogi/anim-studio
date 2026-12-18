@@ -13,7 +13,10 @@ import { describeParams } from '../runtime/anim-runtime.js'
 
 const web = new URL('../web/', import.meta.url)
 const html = readFileSync(new URL('index.html', web), 'utf8')
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const PREVIEW = 'http://127.0.0.1:26301'
 const PARAMS = describeParams({ titre: { type: 'text', label: 'Titre', value: 'Nitrites' } })
 const windows = []
@@ -28,29 +31,51 @@ function page() {
 	w.blender = () => null
 	w.eval(`{\n${source('preview.js')}\nwindow.post = post; window.state = state\n}`)
 	w.eval(`{\n${source('params.js')}\n}`)
-	const $ = id => w.document.getElementById(id)
+	const $ = (id) => w.document.getElementById(id)
 	// What each animation's frame is sent : [animation, message].
 	const posts = []
 	const fire = (type, tab) => w.document.dispatchEvent(new w.CustomEvent(type, { detail: { tab } }))
 	const tab = (id, key, state = {}) => ({ id, kind: 'animation', key, title: key, state })
 	/** Shows `t` the way tabs.js does : the tab on screen leaves first. */
 	let shown = null
-	const show = t => {
+	const show = (t) => {
 		if (shown) fire('anim:tab-leave', shown)
 		shown = t
 		fire('anim:tab', t)
 		const f = $('preview-frame')
 		if (!f.stubbed) {
 			f.stubbed = true
-			f.contentWindow.postMessage = msg => {
+			f.contentWindow.postMessage = (msg) => {
 				posts.push([t.key, msg])
-				if (msg.type === 'anim:seek') setTimeout(() => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: f.contentWindow, data: { type: 'anim:frame', id: msg.id, bitmap: { close() {} } } })), 1)
+				if (msg.type === 'anim:seek')
+					setTimeout(
+						() =>
+							w.dispatchEvent(
+								new w.MessageEvent('message', {
+									origin: PREVIEW,
+									source: f.contentWindow,
+									data: { type: 'anim:frame', id: msg.id, bitmap: { close() {} } },
+								}),
+							),
+						1,
+					)
 			}
 		}
 		return f
 	}
-	const from = (f, data) => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: f.contentWindow, data }))
-	const ready = (f, values = { titre: 'Sel' }) => from(f, { type: 'anim:ready', duration: 4, fps: 25, width: 1080, height: 1920, background: 'transparent', params: PARAMS, values })
+	const from = (f, data) =>
+		w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: f.contentWindow, data }))
+	const ready = (f, values = { titre: 'Sel' }) =>
+		from(f, {
+			type: 'anim:ready',
+			duration: 4,
+			fps: 25,
+			width: 1080,
+			height: 1920,
+			background: 'transparent',
+			params: PARAMS,
+			values,
+		})
 	return { w, $, posts, fire, tab, show, from, ready }
 }
 
@@ -70,7 +95,10 @@ test('switching animation tabs : each its frame, kept and paused ; back as it wa
 	titre.dispatchEvent(new p.w.Event('input', { bubbles: true }))
 	p.from(fa, { type: 'anim:time', t: 1.25 })
 	$('preview-play').click()
-	assert.deepEqual(p.posts.map(([n, m]) => `${n}:${m.type}`), ['exemple:anim:params', 'exemple:anim:pause'])
+	assert.deepEqual(
+		p.posts.map(([n, m]) => `${n}:${m.type}`),
+		['exemple:anim:params', 'exemple:anim:pause'],
+	)
 
 	// Another animation : a frame of its own, the bar as new.
 	const b = p.tab('t2', 'long')
@@ -82,7 +110,20 @@ test('switching animation tabs : each its frame, kept and paused ; back as it wa
 	assert.equal(fb.src, `${PREVIEW}/animations/long/`)
 	assert.equal($('preview-stage').dataset.bg, 'checker')
 	assert.equal($('preview-play').dataset.paused, 'false')
-	assert.deepEqual({ ...a.state, values: { ...a.state.values }, saved: { ...a.state.saved } }, { t: 1.25, paused: true, background: 'black', reference: '', aspect: '1/1', asVideo: false, values: { titre: 'Gras' }, saved: { titre: 'Sel' } }, 'what tabs.js keeps for a reload')
+	assert.deepEqual(
+		{ ...a.state, values: { ...a.state.values }, saved: { ...a.state.saved } },
+		{
+			t: 1.25,
+			paused: true,
+			background: 'black',
+			reference: '',
+			aspect: '1/1',
+			asVideo: false,
+			values: { titre: 'Gras' },
+			saved: { titre: 'Sel' },
+		},
+		'what tabs.js keeps for a reload',
+	)
 	p.ready(fb)
 	assert.equal(p.w.state().name, 'long')
 	p.posts.length = 0
@@ -101,7 +142,11 @@ test('switching animation tabs : each its frame, kept and paused ; back as it wa
 	assert.equal($('param-titre').value, 'Gras', 'its unsaved Réglages')
 	assert.match($('params-state').textContent, /^Non enregistré/)
 	assert.equal(p.w.state().name, 'exemple')
-	assert.deepEqual(p.posts.map(([n, m]) => `${n}:${m.type}`), ['long:anim:pause'], 'the one left is paused ; the one shown gets nothing (it already runs those values, it was paused)')
+	assert.deepEqual(
+		p.posts.map(([n, m]) => `${n}:${m.type}`),
+		['long:anim:pause'],
+		'the one left is paused ; the one shown gets nothing (it already runs those values, it was paused)',
+	)
 
 	// Its × : its frame goes.
 	p.fire('anim:tab-close', b)
@@ -117,14 +162,30 @@ test('switching animation tabs : each its frame, kept and paused ; back as it wa
 
 test('a tab with a saved state (a reload, a reopen) : once ready, its time, play state, look and unsaved Réglages', async () => {
 	const p = page()
-	const t = p.tab('t5', 'exemple', { t: 2, paused: true, background: 'green', reference: '', aspect: '16/9', asVideo: false, values: { titre: 'Gras' }, saved: { titre: 'Sel' } })
+	const t = p.tab('t5', 'exemple', {
+		t: 2,
+		paused: true,
+		background: 'green',
+		reference: '',
+		aspect: '16/9',
+		asVideo: false,
+		values: { titre: 'Gras' },
+		saved: { titre: 'Sel' },
+	})
 	const f = p.show(t)
 	assert.equal(p.$('preview-stage').dataset.bg, 'green')
 	p.ready(f)
-	await new Promise(r => setTimeout(r, 10))
+	await new Promise((r) => setTimeout(r, 10))
 	const sent = p.posts.map(([, m]) => m)
-	assert.deepEqual({ ...sent[0], values: { ...sent[0].values } }, { type: 'anim:params', values: { titre: 'Gras' } }, 'the unsaved values sent to the fresh frame')
-	assert.ok(sent.some(m => m.type === 'anim:seek' && m.t === 2), 'paused at its time')
+	assert.deepEqual(
+		{ ...sent[0], values: { ...sent[0].values } },
+		{ type: 'anim:params', values: { titre: 'Gras' } },
+		'the unsaved values sent to the fresh frame',
+	)
+	assert.ok(
+		sent.some((m) => m.type === 'anim:seek' && m.t === 2),
+		'paused at its time',
+	)
 	assert.equal(p.$('preview-play').dataset.paused, 'true')
 	assert.equal(p.$('param-titre').value, 'Gras')
 	assert.match(p.$('params-state').textContent, /^Non enregistré/)
@@ -139,7 +200,7 @@ test('timeline : under the stage, one notch per image ; a drag pauses on that im
 	const f = p.show(p.tab('t1', 'exemple'))
 	p.ready(f)
 	assert.equal(scrub.disabled, false)
-	assert.equal(scrub.max, '4', 'the animation\'s duration')
+	assert.equal(scrub.max, '4', "the animation's duration")
 	assert.equal(Number(scrub.step), 1 / 25, 'one image at its frame rate')
 	p.from(f, { type: 'anim:time', t: 1 })
 	assert.equal(scrub.value, '1', 'playing moves it')
@@ -151,7 +212,7 @@ test('timeline : under the stage, one notch per image ; a drag pauses on that im
 	scrub.dispatchEvent(new p.w.Event('input', { bubbles: true }))
 	scrub.value = '3'
 	scrub.dispatchEvent(new p.w.Event('input', { bubbles: true }))
-	await new Promise(r => setTimeout(r, 30))
+	await new Promise((r) => setTimeout(r, 30))
 	const sought = p.posts.filter(([, m]) => m.type === 'anim:seek').map(([, m]) => m.t)
 	assert.deepEqual(sought, [2.4, 3], 'the first time, then the last one asked meanwhile')
 	assert.equal($('preview-play').dataset.paused, 'true', 'paused on that image')
@@ -172,7 +233,7 @@ test('« Rejouer » then « Comme la vidéo » at once : the stepping starts fro
 	assert.equal($('preview-time').textContent, '0.00 s / 4.00 s', 'the time says it at once')
 	// « Comme la vidéo » before the animation's next anim:time.
 	$('preview-asvideo').click()
-	await new Promise(r => setTimeout(r, 200))
+	await new Promise((r) => setTimeout(r, 200))
 	const sought = p.posts.filter(([, m]) => m.type === 'anim:seek').map(([, m]) => m.t)
 	assert.ok(sought.length >= 3, `stepping on : ${JSON.stringify(sought)}`)
 	assert.equal(sought[0], 0, 'from the start')

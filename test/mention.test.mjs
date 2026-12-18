@@ -20,16 +20,37 @@ after(() => {
 
 const TYPE = 'application/x-anim-studio-path'
 const ANIMS = [{ name: 'nitrites-titre', mtime: 1, duration: 2, fps: 30 }]
-const LISTING = { dir: '', entries: [{ name: 'animations', kind: 'dir', mtime: 1, deletable: false }, { name: 'notes.txt', kind: 'file', size: 10, mtime: 1, deletable: true }] }
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const LISTING = {
+	dir: '',
+	entries: [
+		{ name: 'animations', kind: 'dir', mtime: 1, deletable: false },
+		{ name: 'notes.txt', kind: 'file', size: 10, mtime: 1, deletable: true },
+	],
+}
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 
 function page() {
-	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
+		url: 'http://127.0.0.1:26300/',
+		runScripts: 'outside-only',
+	})
 	const w = dom.window
 	windows.push(w)
 	const sent = []
-	w.fetch = async path => {
-		const body = path === '/api/animations' ? ANIMS : path.startsWith('/api/files?dir=') ? LISTING : path === '/api/references' ? [] : path === '/api/sessions' ? [] : null
+	w.fetch = async (path) => {
+		const body =
+			path === '/api/animations'
+				? ANIMS
+				: path.startsWith('/api/files?dir=')
+					? LISTING
+					: path === '/api/references'
+						? []
+						: path === '/api/sessions'
+							? []
+							: null
 		return body ? { ok: true, json: async () => body } : new Promise(() => {})
 	}
 	w.WebSocket = class {
@@ -46,7 +67,13 @@ function page() {
 	w.resultCard = () => w.document.createElement('div')
 	w.confirmBox = async () => false
 	w.deletePath = async () => ''
-	w.preview = { animationUrl: n => `http://127.0.0.1:26301/animations/${n}/`, setAnimations() {}, setReferences() {}, open() {}, PREVIEW: 'http://127.0.0.1:26301' }
+	w.preview = {
+		animationUrl: (n) => `http://127.0.0.1:26301/animations/${n}/`,
+		setAnimations() {},
+		setReferences() {},
+		open() {},
+		PREVIEW: 'http://127.0.0.1:26301',
+	}
 	let shown = null
 	w.state = () => ({ name: shown })
 	w.post = () => {}
@@ -64,14 +91,33 @@ function page() {
 	const drag = (type, data = {}) => {
 		const e = new w.Event(type, { bubbles: true, cancelable: true })
 		const store = { ...data }
-		Object.defineProperty(e, 'dataTransfer', { value: { types: Object.keys(store), files: [], items: [], setData: (k, v) => (store[k] = v), getData: k => store[k] ?? '', effectAllowed: '', dropEffect: '' } })
+		Object.defineProperty(e, 'dataTransfer', {
+			value: {
+				types: Object.keys(store),
+				files: [],
+				items: [],
+				setData: (k, v) => (store[k] = v),
+				getData: (k) => store[k] ?? '',
+				effectAllowed: '',
+				dropEffect: '',
+			},
+		})
 		return { e, store }
 	}
-	const typed = text => {
+	const typed = (text) => {
 		prompt.value = text
 		prompt.setSelectionRange(text.length, text.length)
 	}
-	return { w, doc, prompt, drag, typed, sent, show: n => (shown = n), settle: () => new Promise(r => setTimeout(r, 0)) }
+	return {
+		w,
+		doc,
+		prompt,
+		drag,
+		typed,
+		sent,
+		show: (n) => (shown = n),
+		settle: () => new Promise((r) => setTimeout(r, 0)),
+	}
 }
 
 test('mention : a gallery card dragged onto the chat types @animations/<name>/ in the composer, uploads nothing', async () => {
@@ -107,13 +153,16 @@ test('mention : « Ajouter au prompt » on a card and « @ » on a Fichiers row 
 	const p = page()
 	await p.settle()
 	p.typed('')
-	const add = [...p.doc.querySelectorAll('#gallery-list .anim-card .actions button')].find(b => b.textContent === 'Ajouter au prompt')
+	const add = [...p.doc.querySelectorAll('#gallery-list .anim-card .actions button')].find(
+		(b) => b.textContent === 'Ajouter au prompt',
+	)
 	add.click()
 	assert.equal(p.prompt.value, '@animations/nitrites-titre/ ')
 	assert.equal(p.doc.activeElement, p.prompt)
 
 	await p.w.openDir('')
-	const row = name => [...p.doc.querySelectorAll('#files-list .entry')].find(e => e.querySelector('.label').textContent === name)
+	const row = (name) =>
+		[...p.doc.querySelectorAll('#files-list .entry')].find((e) => e.querySelector('.label').textContent === name)
 	const dir = p.drag('dragstart')
 	row('animations').dispatchEvent(dir.e)
 	assert.deepEqual(dir.store, { [TYPE]: 'animations/' })
@@ -129,7 +178,7 @@ test('mention : « Ajouter au prompt » on a card and « @ » on a Fichiers row 
 	assert.deepEqual(p.sent, [])
 })
 
-test('compose : « Demander à Claude d\'ajouter des réglages » puts the request after what is typed, on its own line, not sent', async () => {
+test("compose : « Demander à Claude d'ajouter des réglages » puts the request after what is typed, on its own line, not sent", async () => {
 	const p = page()
 	p.show('nitrites-titre')
 	p.doc.dispatchEvent(new p.w.Event('preview-open'))
@@ -140,12 +189,17 @@ test('compose : « Demander à Claude d\'ajouter des réglages » puts the reque
 	assert.equal(p.doc.getElementById('params-state').textContent, 'Aucun pour cette animation.')
 	p.typed('Fais-la plus lente.  ')
 	ask.click()
-	const request = 'Ajoute des réglages (le plus possible : textes, couleurs, durées, vitesse, options) à l\'animation @animations/nitrites-titre/index.html, avec register({ params, build }).'
+	const request =
+		"Ajoute des réglages (le plus possible : textes, couleurs, durées, vitesse, options) à l'animation @animations/nitrites-titre/index.html, avec register({ params, build })."
 	assert.equal(p.prompt.value, `Fais-la plus lente.\n${request}`)
 	assert.equal(p.doc.activeElement, p.prompt)
 	assert.equal(p.prompt.selectionStart, p.prompt.value.length, 'caret at the end')
 	p.typed('')
 	ask.click()
 	assert.equal(p.prompt.value, request, 'an empty composer gets the request alone')
-	assert.deepEqual(p.sent.filter(m => JSON.parse(m).type === 'send'), [], 'nothing sent')
+	assert.deepEqual(
+		p.sent.filter((m) => JSON.parse(m).type === 'send'),
+		[],
+		'nothing sent',
+	)
 })

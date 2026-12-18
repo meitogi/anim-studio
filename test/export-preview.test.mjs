@@ -14,14 +14,17 @@ import { subTimes } from '../web/blur.js'
 
 const web = new URL('../web/', import.meta.url)
 const html = readFileSync(new URL('index.html', web), 'utf8')
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const windows = []
 after(() => {
 	for (const w of windows) w.close()
 })
 
 const PREVIEW = 'http://127.0.0.1:26301'
-const sleep = ms => new Promise(r => setTimeout(r, ms))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 function page() {
 	const d = new JSDOM(html, { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only', pretendToBeVisual: true })
@@ -37,22 +40,40 @@ function page() {
 		},
 	})
 	const drawn = []
-	w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, drawImage: c => drawn.push(c) })
+	w.HTMLCanvasElement.prototype.getContext = () => ({ clearRect() {}, drawImage: (c) => drawn.push(c) })
 	w.eval(source('preview.js'))
-	const $ = id => w.document.getElementById(id)
+	const $ = (id) => w.document.getElementById(id)
 	const posts = []
 	// The animation's frame (a new window each time a page loads in it) : answers each seek with a frame.
 	let target = null
-	const open = name => {
+	const open = (name) => {
 		w.eval(`open(${JSON.stringify(name)})`)
 		target = $('preview-frame').contentWindow
-		target.postMessage = msg => {
+		target.postMessage = (msg) => {
 			posts.push(msg)
-			if (msg.type === 'anim:seek') setTimeout(() => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: target, data: { type: 'anim:frame', t: msg.t, id: msg.id, bitmap: { close() {} } } })), 1)
+			if (msg.type === 'anim:seek')
+				setTimeout(
+					() =>
+						w.dispatchEvent(
+							new w.MessageEvent('message', {
+								origin: PREVIEW,
+								source: target,
+								data: { type: 'anim:frame', t: msg.t, id: msg.id, bitmap: { close() {} } },
+							}),
+						),
+					1,
+				)
 		}
 	}
-	const ready = info => w.dispatchEvent(new w.MessageEvent('message', { origin: PREVIEW, source: target, data: { type: 'anim:ready', ...info, background: 'transparent', params: {}, values: {} } }))
-	const seeks = () => posts.filter(m => m.type === 'anim:seek').map(m => m.t)
+	const ready = (info) =>
+		w.dispatchEvent(
+			new w.MessageEvent('message', {
+				origin: PREVIEW,
+				source: target,
+				data: { type: 'anim:ready', ...info, background: 'transparent', params: {}, values: {} },
+			}),
+		)
+	const seeks = () => posts.filter((m) => m.type === 'anim:seek').map((m) => m.t)
 	const until = async (what, ok, ms = 3000) => {
 		const end = Date.now() + ms
 		while (!ok()) {
@@ -76,7 +97,7 @@ test('« Comme la vidéo » off : the stage plays live, nothing is seeked', asyn
 	assert.deepEqual(p.seeks(), [])
 })
 
-test('« Comme la vidéo » on : every frame of the video at the export\'s frame rate, then stops on the last ; off plays on from there', async () => {
+test("« Comme la vidéo » on : every frame of the video at the export's frame rate, then stops on the last ; off plays on from there", async () => {
 	const p = page()
 	p.open('exemple')
 	p.$('export-fps').value = '25'
@@ -87,7 +108,11 @@ test('« Comme la vidéo » on : every frame of the video at the export\'s frame
 	await sleep(150)
 	assert.deepEqual(p.seeks(), [0, 0.04], 'frame i at i / fps, none past the end')
 	assert.equal(p.$('preview-time').textContent, '0.04 s / 0.08 s')
-	assert.equal(p.$('preview-stage').hasAttribute('data-blurred'), false, 'no blur : the animation itself shows the frame')
+	assert.equal(
+		p.$('preview-stage').hasAttribute('data-blurred'),
+		false,
+		'no blur : the animation itself shows the frame',
+	)
 
 	p.$('preview-asvideo').click()
 	assert.deepEqual({ ...p.posts.at(-1) }, { type: 'anim:play', t: 0.04 }, 'off : live again from the frame shown')
@@ -101,7 +126,7 @@ test('« Comme la vidéo » on : every frame of the video at the export\'s frame
 	await sleep(100)
 	const want = [0, 1 / 30]
 	assert.deepEqual(p.seeks(), want)
-	assert.ok(!p.posts.some(m => m.type === 'anim:play'), 'Rejouer does not start the live stage')
+	assert.ok(!p.posts.some((m) => m.type === 'anim:play'), 'Rejouer does not start the live stage')
 })
 
 test('« Comme la vidéo » with blur : each frame is the blend of its sub-frames, drawn over the animation', async () => {
@@ -113,9 +138,12 @@ test('« Comme la vidéo » with blur : each frame is the blend of its sub-frame
 	p.ready(INFO)
 	await p.until('2 frames × 4 sub-frames', () => p.blends.length >= 2 && p.seeks().length >= 8)
 	await sleep(100)
-	assert.deepEqual(p.blends.map(b => b.times), [subTimes(0, 25, 4), subTimes(0.04, 25, 4)])
+	assert.deepEqual(
+		p.blends.map((b) => b.times),
+		[subTimes(0, 25, 4), subTimes(0.04, 25, 4)],
+	)
 	assert.deepEqual(p.seeks(), [...subTimes(0, 25, 4), ...subTimes(0.04, 25, 4)])
-	assert.equal(p.blends[0].width, 64, 'blended at the animation\'s size')
+	assert.equal(p.blends[0].width, 64, "blended at the animation's size")
 	assert.equal(p.$('preview-stage').hasAttribute('data-blurred'), true)
 	const overlay = p.w.document.querySelector('#preview-stage canvas.stage-blur')
 	assert.ok(overlay, 'a canvas over the animation')

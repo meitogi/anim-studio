@@ -22,20 +22,32 @@ ANIMS[6].title = 'Nitrites — S01 Titre'
 const PAGES = [{ name: 'notes', title: 'Carnet de notes', mtime: 1 }]
 const TREE = {
 	work: {
-		'': [{ name: 'animations', kind: 'dir', mtime: 1 }, { name: 'notes.txt', kind: 'file', size: 12, mtime: 1 }],
+		'': [
+			{ name: 'animations', kind: 'dir', mtime: 1 },
+			{ name: 'notes.txt', kind: 'file', size: 12, mtime: 1 },
+		],
 		animations: [{ name: 'a-1', kind: 'dir', mtime: 1 }],
 		'animations/a-1': [{ name: 'index.html', kind: 'file', size: 40, mtime: 1 }],
 	},
-	claude: { '': [{ name: 'CLAUDE.md', kind: 'file', size: 30, mtime: 1 }, { name: 'memory', kind: 'dir', mtime: 1 }], memory: [] },
+	claude: {
+		'': [
+			{ name: 'CLAUDE.md', kind: 'file', size: 30, mtime: 1 },
+			{ name: 'memory', kind: 'dir', mtime: 1 },
+		],
+		memory: [],
+	},
 }
 const windows = []
 after(() => {
 	for (const w of windows) w.close()
 })
 
-const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+const source = (file) =>
+	readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')
 const module = (file, names) => `(() => {${source(file)}\nreturn { ${names} } })()`
-const tick = () => new Promise(r => setTimeout(r, 0))
+const tick = () => new Promise((r) => setTimeout(r, 0))
 /** router.js has restored the loaded URL's place (moves before that are folded into it). */
 const loaded = async () => {
 	await tick()
@@ -45,20 +57,23 @@ const loaded = async () => {
 async function until(label, test) {
 	for (let i = 0; i < 200; i++) {
 		if (test()) return
-		await new Promise(r => setTimeout(r, 10))
+		await new Promise((r) => setTimeout(r, 10))
 	}
 	assert.fail(`timed out : ${label}`)
 }
 
 /** The studio loaded at `path` ; `state` : the history entry's state before router.js runs (a reload). */
 function studio(path = '/', { state, narrow = false } = {}) {
-	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: `http://127.0.0.1:26300${path}`, runScripts: 'outside-only' })
+	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
+		url: `http://127.0.0.1:26300${path}`,
+		runScripts: 'outside-only',
+	})
 	const w = dom.window
 	windows.push(w)
 	const fetched = []
-	w.fetch = async url => {
+	w.fetch = async (url) => {
 		fetched.push(url)
-		const reply = body => ({ ok: true, status: 200, json: async () => body })
+		const reply = (body) => ({ ok: true, status: 200, json: async () => body })
 		const [route, query] = url.split('?')
 		const q = new URLSearchParams(query)
 		if (route === '/api/animations') return reply(ANIMS)
@@ -82,16 +97,16 @@ function studio(path = '/', { state, narrow = false } = {}) {
 			shown = name
 			w.document.dispatchEvent(new w.Event('preview-open'))
 		},
-		animationUrl: n => `${PREVIEW}/animations/${n}/`,
+		animationUrl: (n) => `${PREVIEW}/animations/${n}/`,
 		setReferences() {},
 	}
 	// preview.js shows an animation tab's animation.
-	w.document.addEventListener('anim:tab', e => {
+	w.document.addEventListener('anim:tab', (e) => {
 		if (e.detail.tab.kind === 'animation') w.preview.open(e.detail.tab.key)
 	})
 	w.matchMedia = () => ({ matches: narrow })
 	w.formatLabel = () => ''
-	w.titleOf = name => name
+	w.titleOf = (name) => name
 	const sent = []
 	w.WebSocket = class {
 		static OPEN = 1
@@ -105,21 +120,33 @@ function studio(path = '/', { state, narrow = false } = {}) {
 	Object.assign(w, { setSessions() {}, setCurrent() {}, setStatus() {}, refreshProjects() {}, tagMenu() {} })
 	w.confirmBox = async () => false
 	w.deletePath = async () => ''
-	w.thumbKey = a => `${a.name}@${a.mtime}`
+	w.thumbKey = (a) => `${a.name}@${a.mtime}`
 	w.thumbnail = () => new Promise(() => {})
 	w.eval(source('copy.js'))
 	w.eval(`{\n${source('app.js')}\nObject.assign(window, { receive, resumeSession })\n}`)
 	loadTabs(w)
-	Object.assign(w, w.eval(module('files.js', 'TRASH, dragsPath, mention, sendFile, editInPanel, editorPlace, filesPlace, showPlace')))
+	Object.assign(
+		w,
+		w.eval(module('files.js', 'TRASH, dragsPath, mention, sendFile, editInPanel, editorPlace, filesPlace, showPlace')),
+	)
 	w.pages = w.eval(module('pages.js', 'currentPage, openPage, refresh, titleOf'))
 	w.currentPage = w.pages.currentPage
-	Object.assign(w, w.eval(module('layout.js', 'openPanel, closePanel, openAnimation, openPage, openVideos, videosTopic, isWide, setWide, showKind, showPanel, openKind')))
+	Object.assign(
+		w,
+		w.eval(
+			module(
+				'layout.js',
+				'openPanel, closePanel, openAnimation, openPage, openVideos, videosTopic, isWide, setWide, showKind, showPanel, openKind',
+			),
+		),
+	)
 	Object.assign(w, w.eval(module('gallery.js', 'selectCard, titleOf')))
 	if (state) w.history.replaceState(state, '')
 	const router = w.eval(module('router.js', 'parse, format'))
-	const $ = id => w.document.getElementById(id)
+	const $ = (id) => w.document.getElementById(id)
 	const at = () => w.location.pathname + w.location.search
-	const view = () => ($('side-panel').hidden ? null : w.document.querySelector('.tabs [aria-selected="true"]').dataset.tab)
+	const view = () =>
+		$('side-panel').hidden ? null : w.document.querySelector('.tabs [aria-selected="true"]').dataset.tab
 	return { w, $, router, sent, fetched, at, view }
 }
 
@@ -127,7 +154,16 @@ const menu = (w, view) => w.document.querySelector(`.menu [data-open="${view}"]`
 
 test('routes : every place has its readable path, and reads back the same', () => {
 	const { router, w } = studio()
-	const place = (over = {}) => ({ view: null, name: null, root: 'work', path: '', kind: 'dir', session: null, wide: false, ...over })
+	const place = (over = {}) => ({
+		view: null,
+		name: null,
+		root: 'work',
+		path: '',
+		kind: 'dir',
+		session: null,
+		wide: false,
+		...over,
+	})
 	const cases = [
 		[place(), '/'],
 		[place({ session: S1 }), `/session/${S1}`],
@@ -142,7 +178,10 @@ test('routes : every place has its readable path, and reads back the same', () =
 		[place({ view: 'files', path: 'animations/a-1/index.html', kind: 'file' }), '/fichiers/animations/a-1/index.html'],
 		[place({ view: 'files', path: 'memory', root: 'claude' }), '/fichiers/memory/?racine=claude'],
 		[place({ view: 'editor', path: 'CLAUDE.md', kind: 'file', root: 'claude' }), '/editeur/CLAUDE.md?racine=claude'],
-		[place({ view: 'editor', path: 'projects/nitrites/CLAUDE.md', kind: 'file' }), '/editeur/projects/nitrites/CLAUDE.md'],
+		[
+			place({ view: 'editor', path: 'projects/nitrites/CLAUDE.md', kind: 'file' }),
+			'/editeur/projects/nitrites/CLAUDE.md',
+		],
 		[place({ view: 'videos' }), '/videos'],
 		[place({ view: 'videos', name: 'nitrites' }), '/videos/nitrites'],
 		[place({ view: 'terminal' }), '/terminal'],
@@ -151,7 +190,7 @@ test('routes : every place has its readable path, and reads back the same', () =
 		assert.equal(router.format(p), url)
 		assert.deepEqual({ ...router.parse(new w.URL(url, 'http://127.0.0.1:26300')) }, p, url)
 	}
-	const parse = url => router.parse(new w.URL(url, 'http://127.0.0.1:26300'))
+	const parse = (url) => router.parse(new w.URL(url, 'http://127.0.0.1:26300'))
 	assert.equal(parse('/session/pas-un-uuid').session, null, 'a session id is a UUID')
 	assert.equal(parse('/galerie?session=x').session, null)
 	assert.equal(parse('/nimporte-quoi').view, null, 'an unknown path is the chat')
@@ -192,12 +231,16 @@ test('each panel move is one history entry ; Back / Forward restore it', async (
 	$('panel-close').click()
 	await tick()
 	assert.equal(at(), '/')
-	assert.equal(w.history.length, start + 8, 'one entry per move : galerie, animation, grand, beside, page, fichiers, dossier, fermé')
+	assert.equal(
+		w.history.length,
+		start + 8,
+		'one entry per move : galerie, animation, grand, beside, page, fichiers, dossier, fermé',
+	)
 	assert.equal(w.document.querySelector('.step-back').disabled, false)
 	assert.equal($('panel-newtab').href, w.location.href, '« Ouvrir dans un nouvel onglet » : this place')
 	assert.equal($('panel-newtab').target, '_blank')
 
-	const back = async expected => {
+	const back = async (expected) => {
 		w.history.back()
 		await until(`back to ${expected}`, () => at() === expected)
 		await tick()
@@ -205,7 +248,10 @@ test('each panel move is one history entry ; Back / Forward restore it', async (
 	await back('/fichiers/animations/')
 	assert.equal(view(), 'files')
 	await back('/fichiers/')
-	await until('Fichiers back at the root', () => w.document.querySelector('#files-list .entry .label')?.textContent === 'animations')
+	await until(
+		'Fichiers back at the root',
+		() => w.document.querySelector('#files-list .entry .label')?.textContent === 'animations',
+	)
 	await back('/page/notes')
 	assert.equal(view(), 'page:notes')
 	await back('/animation/a-5')
@@ -265,7 +311,11 @@ test('a reload : the place and the history entry (scroll, card) come back', asyn
 	await until('scroll restored', () => section.scrollTop === 640)
 	assert.equal(view(), 'gallery')
 	await until('card marked', () => w.document.querySelector('.anim-card.selected')?.dataset.name === 'a-90')
-	assert.equal(w.document.querySelector('.anim-card[data-name="a-90"]').classList.contains('beyond'), false, '« Afficher plus » until it shows')
+	assert.equal(
+		w.document.querySelector('.anim-card[data-name="a-90"]').classList.contains('beyond'),
+		false,
+		'« Afficher plus » until it shows',
+	)
 	assert.equal(w.document.querySelector('.step-back').disabled, false, 'the entries before the reload are still there')
 	assert.equal(at(), '/galerie')
 })
@@ -279,17 +329,32 @@ test('loading each route opens its place, and pushes nothing', async () => {
 		assert.equal(s.w.history.length, length, `${path} : no entry pushed`)
 		return s
 	}
-	let s = await load('/animation/a-3?grand', ({ view, w, $ }) => view() === 'preview' && w.preview.state().name === 'a-3' && $('app').dataset.panel === 'wide')
+	let s = await load(
+		'/animation/a-3?grand',
+		({ view, w, $ }) => view() === 'preview' && w.preview.state().name === 'a-3' && $('app').dataset.panel === 'wide',
+	)
 	assert.equal(s.at(), '/animation/a-3?grand')
 	assert.equal(s.w.localStorage.getItem('anim-studio.panelMode'), null, 'a URL does not change the remembered mode')
 	s = await load('/page/notes', ({ view }) => view() === 'page:notes')
 	assert.equal(s.w.document.querySelector('iframe.page-frame[data-page="notes"]').src, `${PREVIEW}/pages/notes/`)
-	s = await load('/fichiers/animations/a-1/index.html', ({ view, w }) => view() === 'files' && w.document.querySelector('#files-preview .editor, #files-preview .preview-title'))
+	s = await load(
+		'/fichiers/animations/a-1/index.html',
+		({ view, w }) =>
+			view() === 'files' && w.document.querySelector('#files-preview .editor, #files-preview .preview-title'),
+	)
 	assert.equal(s.w.document.querySelector('#files-list .entry .label').textContent, 'index.html', 'its folder listed')
 	assert.equal(s.at(), '/fichiers/animations/a-1/index.html')
-	s = await load('/fichiers/memory/?racine=claude', ({ w }) => w.document.getElementById('root-claude').open && w.document.querySelector('#claude-crumbs')?.textContent.includes('memory'))
+	s = await load(
+		'/fichiers/memory/?racine=claude',
+		({ w }) =>
+			w.document.getElementById('root-claude').open &&
+			w.document.querySelector('#claude-crumbs')?.textContent.includes('memory'),
+	)
 	assert.equal(s.at(), '/fichiers/memory/?racine=claude')
-	s = await load('/editeur/CLAUDE.md?racine=claude', ({ view, w }) => view() === 'editor' && w.document.querySelector('[data-panel="editor"] .editor'))
+	s = await load(
+		'/editeur/CLAUDE.md?racine=claude',
+		({ view, w }) => view() === 'editor' && w.document.querySelector('[data-panel="editor"] .editor'),
+	)
 	assert.equal(s.w.document.querySelector('.tabs [data-tab="editor"]').textContent, 'CLAUDE.md')
 	assert.equal(s.at(), '/editeur/CLAUDE.md?racine=claude')
 	s = await load('/videos/nitrites', ({ view, w }) => view() === 'videos' && w.videosTopic() === 'nitrites')
@@ -323,7 +388,11 @@ test('a session in the URL is resumed for display : no message is sent ; opening
 	await tick()
 	s.w.receive({ type: 'state', busy: false, sessionId: S2, pending: [] })
 	assert.equal(s.at(), `/session/${S2}`)
-	assert.equal(s.sent.some(m => m.type === 'send'), false, 'no turn sent')
+	assert.equal(
+		s.sent.some((m) => m.type === 'send'),
+		false,
+		'no turn sent',
+	)
 
 	// Claude is answering in the server's last session : the URL's is opened all the same, nothing stops.
 	s = studio(`/session/${S1}`)
@@ -354,7 +423,8 @@ test('Alt+← / Alt+→ : one panel step ; not inside a text field', async () =>
 	await tick()
 	assert.equal(at(), '/pages')
 	assert.equal(w.history.state.n, 1)
-	const key = (target, k) => target.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, altKey: true, bubbles: true, cancelable: true }))
+	const key = (target, k) =>
+		target.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, altKey: true, bubbles: true, cancelable: true }))
 	assert.equal(key($('prompt'), 'ArrowLeft'), true, 'the composer keeps Alt+← (word jump)')
 	await tick()
 	assert.equal(at(), '/pages')
@@ -390,8 +460,8 @@ test('steps : Back reopens a closed tab at its place ; a closed terminal is skip
 	await until('gallery listed', () => w.document.querySelectorAll('#gallery-list .anim-card').length === 120)
 	const back = w.document.querySelector('.head-steps .step-back')
 	const forward = w.document.querySelector('.head-steps .step-forward')
-	const kinds = () => [...w.document.querySelectorAll('.tabs .tab-item')].map(i => i.dataset.kind)
-	const closeOf = kind => w.document.querySelector(`.tab-item[data-kind="${kind}"] .tab-close`).click()
+	const kinds = () => [...w.document.querySelectorAll('.tabs .tab-item')].map((i) => i.dataset.kind)
+	const closeOf = (kind) => w.document.querySelector(`.tab-item[data-kind="${kind}"] .tab-close`).click()
 	assert.equal(back.disabled, true)
 	assert.equal(back.dataset.tip, 'Retour : rien avant')
 	menu(w, 'gallery')
@@ -415,7 +485,10 @@ test('steps : Back reopens a closed tab at its place ; a closed terminal is skip
 	const pop = w.document.getElementById('steps-pop')
 	assert.equal(pop.hidden, false)
 	assert.equal(w.document.getElementById('steps-head').textContent, 'Étapes précédentes')
-	assert.deepEqual([...pop.querySelectorAll('.tab-label')].map(l => l.textContent), ['a-5 — fermé, le rouvrir', 'Galerie', 'Chat'])
+	assert.deepEqual(
+		[...pop.querySelectorAll('.tab-label')].map((l) => l.textContent),
+		['a-5 — fermé, le rouvrir', 'Galerie', 'Chat'],
+	)
 	pop.querySelector('[data-n]').click()
 	assert.equal(pop.hidden, true)
 	await until('back to a-5', () => at() === '/animation/a-5')
@@ -448,7 +521,7 @@ test('steps : Back reopens a closed tab at its place ; a closed terminal is skip
 
 test('an animation tab reads as its <title> (the folder in its tooltip), the folder name when it has none ; a tab opened before the list came gets it', async () => {
 	const { w } = studio()
-	const tab = key => w.document.querySelector(`.tab-item[data-kind="animation"][data-key="${key}"]`)
+	const tab = (key) => w.document.querySelector(`.tab-item[data-kind="animation"][data-key="${key}"]`)
 	// Before the list : the folder name, then the title once it comes.
 	w.openAnimation('a-7')
 	assert.equal(tab('a-7').querySelector('.tab-label').textContent, 'a-7')

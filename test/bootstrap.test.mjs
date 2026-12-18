@@ -1,6 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, unlinkSync, readdirSync, statSync } from 'node:fs'
+import {
+	mkdtempSync,
+	mkdirSync,
+	writeFileSync,
+	readFileSync,
+	existsSync,
+	rmSync,
+	unlinkSync,
+	readdirSync,
+	statSync,
+} from 'node:fs'
 import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
@@ -33,8 +43,17 @@ function fixture() {
 	write(toolkit, '@fontsource/inter/package.json', '{}')
 	write(toolkit, '.package-lock.json', '{}')
 	const logs = []
-	const run = () => bootstrapWork({ work, template, runtime, toolkit, log: line => logs.push(line) })
-	return { root, template, runtime, toolkit, work, run, logs, done: () => rmSync(root, { recursive: true, force: true }) }
+	const run = () => bootstrapWork({ work, template, runtime, toolkit, log: (line) => logs.push(line) })
+	return {
+		root,
+		template,
+		runtime,
+		toolkit,
+		work,
+		run,
+		logs,
+		done: () => rmSync(root, { recursive: true, force: true }),
+	}
 }
 
 test('fresh /work : the guide in .claude/, the skills, the sample ; no plumbing at the top ; the second boot writes nothing', () => {
@@ -45,7 +64,11 @@ test('fresh /work : the guide in .claude/, the skills, the sample ; no plumbing 
 		assert.deepEqual(first.moved, [])
 		assert.equal(read(f.work, '.claude/CLAUDE.md'), 'guide v1')
 		assert.equal(read(f.work, 'animations/exemple/index.html'), '<canvas>', 'the sample comes through the gallery step')
-		assert.deepEqual(readdirSync(f.work).sort(), ['.anim-studio', '.claude', 'animations', 'package.json'], 'nothing else at the top of /work')
+		assert.deepEqual(
+			readdirSync(f.work).sort(),
+			['.anim-studio', '.claude', 'animations', 'package.json'],
+			'nothing else at the top of /work',
+		)
 		assert.deepEqual(f.run(), { files: [], moved: [] })
 	} finally {
 		f.done()
@@ -83,7 +106,11 @@ test("Claude Code's 0-byte stubs count as absent ; a guide there before anim-stu
 		write(f.work, 'yarn.lock', '')
 		const r = f.run()
 		assert.deepEqual(r.files.sort(), ['.claude/CLAUDE.md', '.claude/skills/motion-design/SKILL.md', 'package.json'])
-		assert.equal(read(f.work, 'package.json'), '{"private":true}', 'the empty package.json Claude Code leaves is replaced : Node refuses an empty one')
+		assert.equal(
+			read(f.work, 'package.json'),
+			'{"private":true}',
+			'the empty package.json Claude Code leaves is replaced : Node refuses an empty one',
+		)
 		assert.equal(read(f.work, 'yarn.lock'), '', 'the other stubs are left as they are')
 		write(f.work, '.claude/CLAUDE.md', 'written by hand')
 		f.run()
@@ -98,8 +125,19 @@ function oldWork(f) {
 	write(f.work, 'CLAUDE.md', 'old guide')
 	write(f.work, 'package.json', '{"name":"anim-studio-work"}')
 	write(f.work, 'package-lock.json', '{"lockfileVersion":3}')
-	const hash = text => createHash('sha256').update(text).digest('hex')
-	write(f.work, '.anim-studio/stamp.json', JSON.stringify({ files: { 'CLAUDE.md': hash('old guide'), 'package.json': hash('{"name":"anim-studio-work"}'), 'package-lock.json': hash('{"lockfileVersion":3}'), '.claude/skills/motion-design/SKILL.md': hash('skill v1') } }))
+	const hash = (text) => createHash('sha256').update(text).digest('hex')
+	write(
+		f.work,
+		'.anim-studio/stamp.json',
+		JSON.stringify({
+			files: {
+				'CLAUDE.md': hash('old guide'),
+				'package.json': hash('{"name":"anim-studio-work"}'),
+				'package-lock.json': hash('{"lockfileVersion":3}'),
+				'.claude/skills/motion-design/SKILL.md': hash('skill v1'),
+			},
+		}),
+	)
 	write(f.work, 'anim-runtime.js', read(f.runtime, 'anim-runtime.js'))
 	write(f.work, 'pages-runtime.js', read(f.runtime, 'pages-runtime.js'))
 	write(f.work, 'node_modules/.anim-studio-toolkit', 'abc\n')
@@ -115,17 +153,29 @@ test('an existing /work : what earlier images put at its top goes when it is exa
 	try {
 		oldWork(f)
 		const r = f.run()
-		assert.deepEqual(r.moved.sort(), ['CLAUDE.md', 'anim-runtime.js', 'node_modules', 'package-lock.json', 'pages-runtime.js'])
-		assert.ok(r.files.includes('package.json'), 'the toolkit\'s package.json, untouched since written, becomes the small one')
+		assert.deepEqual(r.moved.sort(), [
+			'CLAUDE.md',
+			'anim-runtime.js',
+			'node_modules',
+			'package-lock.json',
+			'pages-runtime.js',
+		])
+		assert.ok(
+			r.files.includes('package.json'),
+			"the toolkit's package.json, untouched since written, becomes the small one",
+		)
 		assert.equal(read(f.work, 'package.json'), '{"private":true}')
-		await new Promise(resolve => setTimeout(resolve, 100)) // node_modules goes in the background
+		await new Promise((resolve) => setTimeout(resolve, 100)) // node_modules goes in the background
 		assert.deepEqual(readdirSync(f.work).sort(), ['.anim-studio', '.claude', 'animations', 'package.json'])
 		assert.equal(read(f.work, '.claude/CLAUDE.md'), 'guide v1', 'the guide is now in .claude/')
 		assert.equal(read(f.work, 'animations/mine/index.html'), '<canvas> mine')
 		const stamp = JSON.parse(read(f.work, '.anim-studio/stamp.json')).files
 		assert.equal(stamp['CLAUDE.md'], undefined, 'the stamp forgets what moved')
 		assert.ok(stamp['.claude/CLAUDE.md'])
-		assert.match(f.logs.join('\n'), /removed from .* \(CLAUDE\.md, package-lock\.json, anim-runtime\.js, pages-runtime\.js, node_modules\)/)
+		assert.match(
+			f.logs.join('\n'),
+			/removed from .* \(CLAUDE\.md, package-lock\.json, anim-runtime\.js, pages-runtime\.js, node_modules\)/,
+		)
 		assert.deepEqual(f.run().moved, [], 'once')
 	} finally {
 		f.done()
@@ -141,14 +191,23 @@ test('an existing /work : a changed guide, a changed runtime, a package the pers
 		write(f.work, 'node_modules/their-lib/index.js', 'mine')
 		const r = f.run()
 		assert.deepEqual(r.moved.sort(), ['package-lock.json', 'pages-runtime.js'])
-		for (const rel of ['CLAUDE.md', 'anim-runtime.js', 'node_modules/their-lib/index.js', 'node_modules/gsap/package.json']) assert.ok(existsSync(join(f.work, rel)), `${rel} stays`)
-		assert.match(f.logs.join('\n'), /left in .*CLAUDE\.md, anim-runtime\.js, node_modules \(their-lib not from the toolkit\)/)
+		for (const rel of [
+			'CLAUDE.md',
+			'anim-runtime.js',
+			'node_modules/their-lib/index.js',
+			'node_modules/gsap/package.json',
+		])
+			assert.ok(existsSync(join(f.work, rel)), `${rel} stays`)
+		assert.match(
+			f.logs.join('\n'),
+			/left in .*CLAUDE\.md, anim-runtime\.js, node_modules \(their-lib not from the toolkit\)/,
+		)
 	} finally {
 		f.done()
 	}
 })
 
-test('Claude\'s home : the old volume copied once when projects/ is absent ; memory/ and the person\'s CLAUDE.md created, never overwritten', () => {
+test("Claude's home : the old volume copied once when projects/ is absent ; memory/ and the person's CLAUDE.md created, never overwritten", () => {
 	const root = mkdtempSync(join(tmpdir(), 'claude-home-'))
 	const dir = join(root, 'claude')
 	const legacy = join(root, 'legacy')
@@ -157,7 +216,7 @@ test('Claude\'s home : the old volume copied once when projects/ is absent ; mem
 		mkdirSync(dir)
 		write(legacy, 'projects/-work/s1.jsonl', '{"a":1}')
 		write(legacy, '.claude.json', '{"theme":"light"}')
-		prepareClaudeHome({ dir, legacy, log: l => logs.push(l) })
+		prepareClaudeHome({ dir, legacy, log: (l) => logs.push(l) })
 		assert.equal(read(dir, 'projects/-work/s1.jsonl'), '{"a":1}')
 		assert.equal(read(dir, '.claude.json'), '{"theme":"light"}')
 		assert.equal(read(dir, 'CLAUDE.md'), PERSONAL_CLAUDE_MD)
@@ -166,7 +225,7 @@ test('Claude\'s home : the old volume copied once when projects/ is absent ; mem
 
 		write(dir, 'CLAUDE.md', 'mes consignes')
 		write(legacy, 'projects/-work/s2.jsonl', 'later')
-		prepareClaudeHome({ dir, legacy, log: l => logs.push(l) })
+		prepareClaudeHome({ dir, legacy, log: (l) => logs.push(l) })
 		assert.equal(read(dir, 'CLAUDE.md'), 'mes consignes')
 		assert.equal(existsSync(join(dir, 'projects/-work/s2.jsonl')), false, 'copied once')
 

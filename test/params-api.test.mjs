@@ -6,7 +6,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, readdirSync, symlinkSync, lstatSync, unlinkSync } from 'node:fs'
+import {
+	mkdtempSync,
+	mkdirSync,
+	writeFileSync,
+	readFileSync,
+	readdirSync,
+	symlinkSync,
+	lstatSync,
+	unlinkSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -17,13 +26,13 @@ const { createServer } = await import('../server/server.mjs')
 const { startPreview } = await import('../server/gallery.mjs')
 const { MAX_PARAMS } = await import('../server/params.mjs')
 
-const listen = server => new Promise(r => server.listen(0, '127.0.0.1', () => r(server.address().port)))
+const listen = (server) => new Promise((r) => server.listen(0, '127.0.0.1', () => r(server.address().port)))
 
 function request(port, { method = 'PUT', path, headers = {}, body }) {
 	return new Promise((resolve, reject) => {
-		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, res => {
+		const req = http.request({ host: '127.0.0.1', port, method, path, headers }, (res) => {
 			let text = ''
-			res.on('data', d => (text += d))
+			res.on('data', (d) => (text += d))
 			res.on('end', () => resolve({ status: res.statusCode, text }))
 		})
 		req.on('error', reject)
@@ -32,8 +41,8 @@ function request(port, { method = 'PUT', path, headers = {}, body }) {
 }
 
 const own = { host: '127.0.0.1:26300', origin: 'http://127.0.0.1:26300', 'content-type': 'application/json' }
-const anim = name => join(work, 'animations', name)
-const tree = dir => readdirSync(dir).sort()
+const anim = (name) => join(work, 'animations', name)
+const tree = (dir) => readdirSync(dir).sort()
 
 mkdirSync(anim('titre'), { recursive: true })
 writeFileSync(join(anim('titre'), 'index.html'), '<canvas>')
@@ -59,7 +68,10 @@ test('params API : saves the values as sent, in params.json only, and replaces t
 		const target = join(anim('titre'), 'params.json')
 		unlinkSync(target)
 		symlinkSync(join(work, 'CLAUDE.md'), target)
-		assert.equal((await request(port, { path: '/api/animations/titre/params', headers: own, body: '{"a":1}' })).status, 200)
+		assert.equal(
+			(await request(port, { path: '/api/animations/titre/params', headers: own, body: '{"a":1}' })).status,
+			200,
+		)
 		assert.equal(readFileSync(join(work, 'CLAUDE.md'), 'utf8'), 'guide')
 		assert.equal(lstatSync(target).isSymbolicLink(), false)
 	} finally {
@@ -74,9 +86,29 @@ test('params API : refuses a foreign or missing Origin, other methods, bad names
 	try {
 		const ok = '{"a":1}'
 		const refused = [
-			['foreign origin', { path: '/api/animations/titre/params', headers: { ...own, origin: 'http://127.0.0.1:26301' }, body: ok }, 403],
-			['no origin', { path: '/api/animations/titre/params', headers: { host: own.host, 'content-type': 'application/json' }, body: ok }, 403],
-			['rebinding host', { path: '/api/animations/titre/params', headers: { ...own, host: 'evil.example:26300', origin: 'http://evil.example:26300' }, body: ok }, 403],
+			[
+				'foreign origin',
+				{ path: '/api/animations/titre/params', headers: { ...own, origin: 'http://127.0.0.1:26301' }, body: ok },
+				403,
+			],
+			[
+				'no origin',
+				{
+					path: '/api/animations/titre/params',
+					headers: { host: own.host, 'content-type': 'application/json' },
+					body: ok,
+				},
+				403,
+			],
+			[
+				'rebinding host',
+				{
+					path: '/api/animations/titre/params',
+					headers: { ...own, host: 'evil.example:26300', origin: 'http://evil.example:26300' },
+					body: ok,
+				},
+				403,
+			],
 			['GET', { method: 'GET', path: '/api/animations/titre/params', headers: own }, 405],
 			['POST', { method: 'POST', path: '/api/animations/titre/params', headers: own, body: ok }, 405],
 			['..', { path: '/api/animations/../params', headers: own, body: ok }, 400],
@@ -87,12 +119,20 @@ test('params API : refuses a foreign or missing Origin, other methods, bad names
 			['nested path', { path: '/api/animations/titre/x/params', headers: own, body: ok }, 404],
 			['missing animation', { path: '/api/animations/absente/params', headers: own, body: ok }, 404],
 			['animation that is a link', { path: '/api/animations/lien/params', headers: own, body: ok }, 404],
-			['text body', { path: '/api/animations/titre/params', headers: { ...own, 'content-type': 'text/plain' }, body: ok }, 415],
+			[
+				'text body',
+				{ path: '/api/animations/titre/params', headers: { ...own, 'content-type': 'text/plain' }, body: ok },
+				415,
+			],
 			['broken JSON', { path: '/api/animations/titre/params', headers: own, body: '{"a":' }, 400],
 			['array', { path: '/api/animations/titre/params', headers: own, body: '[1]' }, 400],
 			['nested object', { path: '/api/animations/titre/params', headers: own, body: '{"a":{"b":1}}' }, 400],
 			['null value', { path: '/api/animations/titre/params', headers: own, body: '{"a":null}' }, 400],
-			['too large', { path: '/api/animations/titre/params', headers: own, body: JSON.stringify({ a: 'x'.repeat(MAX_PARAMS) }) }, 413],
+			[
+				'too large',
+				{ path: '/api/animations/titre/params', headers: own, body: JSON.stringify({ a: 'x'.repeat(MAX_PARAMS) }) },
+				413,
+			],
 		]
 		for (const [label, req, status] of refused) {
 			const r = await request(port, req)
@@ -109,10 +149,14 @@ test('preview origin : serves params.json to the animation as it is', async () =
 	writeFileSync(join(anim('titre'), 'params.json'), '{\n\t"titre": "Sel"\n}\n')
 	const server = await startPreview({ work, port: 0, host: '127.0.0.1' })
 	try {
-		const r = await request(server.address().port, { method: 'GET', path: '/animations/titre/params.json', headers: { host: '127.0.0.1:26301' } })
+		const r = await request(server.address().port, {
+			method: 'GET',
+			path: '/animations/titre/params.json',
+			headers: { host: '127.0.0.1:26301' },
+		})
 		assert.equal(r.status, 200)
 		assert.deepEqual(JSON.parse(r.text), { titre: 'Sel' })
 	} finally {
-		await new Promise(r => server.close(r))
+		await new Promise((r) => server.close(r))
 	}
 })

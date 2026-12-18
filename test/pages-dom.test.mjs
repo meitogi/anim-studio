@@ -17,19 +17,33 @@ after(() => {
 })
 
 /** A module's source as a function body returning `names` (imports dropped). */
-const module = (file, names) => `(() => {${readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')}\nreturn { ${names} } })()`
+const module = (file, names) =>
+	`(() => {${readFileSync(new URL(file, web), 'utf8')
+		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+		.replace(/^export /gm, '')}\nreturn { ${names} } })()`
 
 function studio() {
-	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), { url: 'http://127.0.0.1:26300/', runScripts: 'outside-only' })
+	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
+		url: 'http://127.0.0.1:26300/',
+		runScripts: 'outside-only',
+	})
 	const w = dom.window
 	windows.push(w)
-	w.fetch = path => (path === '/api/pages' ? Promise.resolve({ ok: true, json: async () => [{ name: 'notes', title: 'Carnet', mtime: 1_765_000_000_000 }] }) : new Promise(() => {}))
+	w.fetch = (path) =>
+		path === '/api/pages'
+			? Promise.resolve({ ok: true, json: async () => [{ name: 'notes', title: 'Carnet', mtime: 1_765_000_000_000 }] })
+			: new Promise(() => {})
 	// preview.js's members that layout.js uses, nothing more.
-	w.preview = { PREVIEW, state: () => ({ name: null }), open: () => {}, animationUrl: name => `${PREVIEW}/animations/${name}/` }
+	w.preview = {
+		PREVIEW,
+		state: () => ({ name: null }),
+		open: () => {},
+		animationUrl: (name) => `${PREVIEW}/animations/${name}/`,
+	}
 	w.PREVIEW = PREVIEW
 	w.matchMedia = () => ({ matches: false })
 	w.formatLabel = () => ''
-	w.titleOf = name => name
+	w.titleOf = (name) => name
 	// app.js switches the panel's tabs ; its socket stays closed here.
 	w.WebSocket = class {
 		static OPEN = 1
@@ -39,7 +53,10 @@ function studio() {
 	w.parseMessage = parseMessage
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
-	const source = file => readFileSync(new URL(file, web), 'utf8').replace(/^import .*$/gm, '').replace(/^export /gm, '')
+	const source = (file) =>
+		readFileSync(new URL(file, web), 'utf8')
+			.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
+			.replace(/^export /gm, '')
 	for (const file of ['copy.js', 'app.js']) w.eval(source(file))
 	// `frame` is a live binding in the browser : the getter keeps it live here.
 	loadTabs(w)
@@ -56,7 +73,7 @@ test('« Page prête » card : no live thumbnail, opens the page in its own tab 
 	assert.equal(card.querySelector('.thumb').textContent, 'PAGE')
 	assert.equal(card.querySelector('.info').textContent, 'pages/notes/')
 	const button = card.querySelector('button[data-page="notes"]')
-	await new Promise(r => setTimeout(r, 0))
+	await new Promise((r) => setTimeout(r, 0))
 	assert.equal(button.textContent, 'Ouvrir à côté ›')
 	button.click()
 	const frame = w.document.querySelector('iframe.page-frame[data-page="notes"]')
@@ -67,7 +84,7 @@ test('« Page prête » card : no live thumbnail, opens the page in its own tab 
 	assert.equal(frame.getAttribute('sandbox'), 'allow-scripts allow-same-origin allow-forms allow-downloads')
 	assert.equal(button.textContent, 'Ouvert à côté')
 	w.document.querySelector('.tab-item[data-kind="page"] .tab-close').click()
-	await new Promise(r => setTimeout(r, 0))
+	await new Promise((r) => setTimeout(r, 0))
 	assert.equal(frame.isConnected, false)
 	assert.equal(button.textContent, 'Ouvrir à côté ›')
 })

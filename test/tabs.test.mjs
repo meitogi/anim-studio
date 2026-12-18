@@ -7,8 +7,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createTabs, longTitle, viewOf, ago } from '../web/tabs.js'
 
-const ids = t => t.list().map(x => x.id)
-const titles = t => t.list().map(x => x.title)
+const ids = (t) => t.list().map((x) => x.id)
+const titles = (t) => t.list().map((x) => x.title)
 
 test('open : a new tab each time for Galerie, Fichiers, Vidéos, Pages, Terminal ; an animation, a page, a file focus the tab they have', () => {
 	const t = createTabs()
@@ -24,18 +24,22 @@ test('open : a new tab each time for Galerie, Fichiers, Vidéos, Pages, Terminal
 	t.open('files', { title: 'uploads', state: { place: { root: 'work', path: 'uploads', kind: 'dir' } } })
 	t.open('gallery')
 	assert.deepEqual(titles(t), ['Galerie', 'molecule-3d', 'Terminal', 'Terminal 2', 'work', 'uploads', 'Galerie'])
-	assert.equal(t.list().filter(x => x.kind === 'gallery').length, 2, 'Galerie twice')
+	assert.equal(t.list().filter((x) => x.kind === 'gallery').length, 2, 'Galerie twice')
 
 	// The same animation : its tab, focused, not a second one.
 	const again = t.open('animation', { key: 'molecule-3d' })
 	assert.equal(again, a)
 	assert.equal(t.active(), a)
-	assert.equal(t.list().filter(x => x.kind === 'animation').length, 1)
+	assert.equal(t.list().filter((x) => x.kind === 'animation').length, 1)
 	const p = t.open('page', { key: 'quiz', title: 'Quiz nitrites' })
 	assert.equal(t.open('page', { key: 'quiz' }), p)
 	const e = t.open('editor', { key: 'work:projects/x/CLAUDE.md', title: 'CLAUDE.md' })
 	assert.equal(t.open('editor', { key: 'work:projects/x/CLAUDE.md' }), e)
-	assert.equal(t.open('editor', { key: 'claude:CLAUDE.md', title: 'CLAUDE.md' }) === e, false, 'another file : another tab')
+	assert.equal(
+		t.open('editor', { key: 'claude:CLAUDE.md', title: 'CLAUDE.md' }) === e,
+		false,
+		'another file : another tab',
+	)
 
 	assert.equal(viewOf(a), 'preview')
 	assert.equal(viewOf(p), 'page:quiz')
@@ -60,7 +64,7 @@ test('Terminal numbering : the first name no open terminal has', () => {
 
 test('close : the active tab gives way to its right neighbour, else its left ; another closes without moving ; the last leaves none', () => {
 	const t = createTabs()
-	const [a, b, c, d] = ['gallery', 'files', 'videos', 'pages'].map(k => t.open(k))
+	const [a, b, c, d] = ['gallery', 'files', 'videos', 'pages'].map((k) => t.open(k))
 	t.activate(b.id)
 	t.close(b.id)
 	assert.equal(t.active(), c, 'right neighbour')
@@ -94,7 +98,7 @@ test('reload : the open tabs and the active one come back ; a terminal comes bac
 	assert.deepEqual(r.list()[3].state.place, { root: 'work', path: 'videos', kind: 'dir' })
 	// New ids never reuse a saved one.
 	const n = r.open('gallery')
-	assert.equal(ids(r).filter(id => id === n.id).length, 1)
+	assert.equal(ids(r).filter((id) => id === n.id).length, 1)
 	assert.ok(!ids(t).includes(n.id))
 	// Junk in storage : ignored.
 	assert.deepEqual(createTabs({ tabs: [null, { id: 3 }, { id: 't1', kind: 'nope' }], active: 'x' }).list(), [])
@@ -132,8 +136,16 @@ test('steps : tab opened, switched, closed, a Fichiers folder, en grand, the pan
 	assert.equal(p.move(), true, 'the panel closed')
 	assert.equal(t.cur(), 7)
 	assert.deepEqual(
-		t.steps(-1).map(s => s.title),
-		['Galerie', 'Fichiers · uploads', 'Fichiers · uploads', 'Fichiers · uploads', 'Fichiers · work', 'molecule-3d', 'Galerie'],
+		t.steps(-1).map((s) => s.title),
+		[
+			'Galerie',
+			'Fichiers · uploads',
+			'Fichiers · uploads',
+			'Fichiers · uploads',
+			'Fichiers · work',
+			'molecule-3d',
+			'Galerie',
+		],
 		'nearest first',
 	)
 	assert.equal(t.steps(-1, 3).length, 3, 'at most the number asked (10 on the page)')
@@ -156,7 +168,14 @@ test('Back to a closed tab reopens it at its former position, with its last stat
 	assert.equal(p.move(), false)
 	assert.deepEqual(titles(t), ['Galerie', 'Terminal'])
 	const back = t.steps(-1)
-	assert.deepEqual(back.map(s => [s.title, s.closed]), [['molecule-3d', true], ['Galerie', false]], 'the list says it is closed')
+	assert.deepEqual(
+		back.map((s) => [s.title, s.closed]),
+		[
+			['molecule-3d', true],
+			['Galerie', false],
+		],
+		'the list says it is closed',
+	)
 	const n = t.target(-1)
 	assert.equal(n, 1)
 	const { step, dead } = t.go(n)
@@ -182,11 +201,18 @@ test('a closed terminal : its step is skipped both ways, and not listed', () => 
 	p.move()
 	t.close(term.id)
 	assert.equal(t.target(-1), 0, 'Back jumps over the closed terminal to Galerie')
-	assert.deepEqual(t.steps(-1).map(s => s.title), ['Galerie'])
-	assert.equal(t.go(1).dead, true, 'reached anyway (the browser\'s own Back) : nothing to show')
+	assert.deepEqual(
+		t.steps(-1).map((s) => s.title),
+		['Galerie'],
+	)
+	assert.equal(t.go(1).dead, true, "reached anyway (the browser's own Back) : nothing to show")
 	assert.equal(t.cur(), 1)
 	assert.equal(t.isClosed(term.id), true)
-	assert.equal(t.list().some(x => x.id === term.id), false, 'not reopened')
+	assert.equal(
+		t.list().some((x) => x.id === term.id),
+		false,
+		'not reopened',
+	)
 	assert.equal(t.target(1), 2, 'from there, Forward to Fichiers')
 	assert.equal(t.target(-1), 0)
 	t.go(0)
