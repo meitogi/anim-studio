@@ -27,6 +27,19 @@ qu'un code ».
   tourne maintenant dans **son propre processus**, sous bubblewrap comme les commandes de
   Claude : il ne peut nommer aucun autre processus du conteneur, il ne reçoit pas de token,
   rien ne lui est jamais envoyé, et de `/work` il n'écrit que `pages/`. Mesuré (voir Technique).
+- **Un fichier de réglages écrit depuis le studio** — **non**, depuis la 0.2.0. Le processus
+  `claude` tient le token dans son environnement et lit ses réglages dans `/work/.claude/`,
+  `/work/.mcp.json` et le dossier de Claude : une commande de `hooks`, une `statusLine`, un
+  `apiKeyHelper`, un bloc `env` ou un serveur MCP écrit là, c'est ce que `claude` lance ensuite,
+  hors du bac à sable. L'image interdit déjà ces fichiers au Write de Claude (les réglages
+  gérés, dans le `Dockerfile`), mais l'éditeur de fichiers du studio acceptait un `.json`
+  n'importe où dans `/work`, et son API répond à tout ce qui est sur la boucle locale du
+  conteneur avec l'`Origin` qu'il écrit lui-même — le processus de l'aperçu compris. L'API
+  Fichiers refuse maintenant **toute écriture** (enregistrement, envoi, suppression) sur les
+  fichiers qui décident de ce que `claude` lance, à une page comme à toi ; les lire dans
+  Fichiers reste ouvert, et les fichiers de l'onglet Skills, les `CLAUDE.md` et la mémoire de
+  Claude n'en font pas partie. Ces fichiers restent modifiables là où ils vivent : les dossiers
+  `work/` et `claude/` de ton PC.
 - **Les pages de Claude** (`:26301`, onglet Pages) — **non**. Une autre origine, donc un autre
   IndexedDB. Le pont des pages n'offre rien qui touche au coffre, et le serveur refuse
   `/api/token` à une page (testé). Une page pourrait dessiner une fausse fenêtre de
@@ -105,3 +118,11 @@ bwrap et lui) et ne trouve le token nulle part (`0`). Il garde le réseau du con
 appeler l'`/api` et le chat du studio, dont aucune route ne renvoie le token.
 Le tableau, les commandes et ce qui n'est pas couvert :
 [SECURITY.md § The preview's process](SECURITY.md#the-previews-process--what-it-reaches-measured).
+
+Qui peut écrire les réglages que `claude` lit — et donc ce qu'il lance — est repris en tableau
+dans [SECURITY.md § What `claude` runs](SECURITY.md#what-claude-runs-and-who-may-write-it).
+À dire franchement : la mesure dynamique prévue (une commande témoin lancée depuis un fichier
+de réglages, qui rapporte ce qu'elle voit du token) **a été arrêtée par un classifieur de
+sécurité et n'a pas tourné**. Les refus décrits ci-dessus sont écrits comme si cette commande
+voyait le token : ils viennent de la lecture du code et des réglages gérés de l'image, pas d'un
+essai.

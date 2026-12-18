@@ -26,6 +26,40 @@ export const PROTECTED = [
 	'/home/node/.claude/**',
 ]
 
+/**
+ * Of those, the ones that decide what `claude` itself runs : its settings, its
+ * agents, its MCP servers, its commands and its plugins, in /work and in
+ * Claude's home. `claude` loads them (`settingSources: ['user', 'project',
+ * 'local']`, `CLAUDE_CONFIG_DIR`) in a process holding the token, outside the
+ * sandbox — so **nobody** writes them through the studio, page or person
+ * (server/files.mjs). Left out of this list, and still the person's to edit :
+ * what only Claude reads as text (`CLAUDE.md`, its memory) and the skills,
+ * which the Skills tab owns and whose own hooks the image ignores
+ * (`allowManagedHooksOnly`). Every path here is denied to Claude's own Edit by
+ * the image too (a test checks it against the Dockerfile).
+ */
+export const RUNS_CODE = [
+	'/work/.claude/settings*.json',
+	'/work/.claude/agents/**',
+	'/work/.mcp.json',
+	'/home/node/.claude/settings.json',
+	'/home/node/.claude/settings.local.json',
+	'/home/node/.claude/remote-settings.json',
+	'/home/node/.claude/.claude.json',
+	'/home/node/.claude/.config.json',
+	'/home/node/.claude/.credentials.json',
+	'/home/node/.claude/agents/**',
+	'/home/node/.claude/commands/**',
+	'/home/node/.claude/hooks/**',
+	'/home/node/.claude/skills/**',
+	'/home/node/.claude/rules/**',
+	'/home/node/.claude/output-styles/**',
+	'/home/node/.claude/plugins/**',
+	'/home/node/.claude/cowork_plugins/**',
+	'/home/node/.claude/workflows/**',
+	'/home/node/.claude/dev-mods/**',
+]
+
 export const PAGE_HEADER = 'x-anim-page'
 
 /**
@@ -48,16 +82,15 @@ const globSegment = (pattern) =>
 			.map((s) => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
 			.join('[^/]*')}$`,
 	)
-const RULES = PROTECTED.map((p) => segments(p).map((s) => (s === '**' ? s : globSegment(s))))
+const rulesOf = (list) => list.map((p) => segments(p).map((s) => (s === '**' ? s : globSegment(s))))
+const RULES = rulesOf(PROTECTED)
+const RUNS_CODE_RULES = rulesOf(RUNS_CODE)
 
-/**
- * True when the absolute `path` is protected, or holds a protected path
- * (deleting /work/.claude would take its settings with it).
- */
-export function isProtected(path) {
+/** True when the absolute `path` matches one of `rules`, or holds a path that does. */
+function matches(rules, path) {
 	const parts = segments(path)
 	const n = parts.length
-	for (const rule of RULES) {
+	for (const rule of rules) {
 		let i = 0
 		for (; i < rule.length && i < n; i++) {
 			if (rule[i] === '**') return true
@@ -69,8 +102,21 @@ export function isProtected(path) {
 	return false
 }
 
-/** `rel` (relative to /work) resolved through the links that exist, then given back as a /work path. */
-async function realTarget(work, rel) {
+/**
+ * True when the absolute `path` is protected, or holds a protected path
+ * (deleting /work/.claude would take its settings with it).
+ */
+export function isProtected(path) {
+	return matches(RULES, path)
+}
+
+/** True when the absolute `path` is one of the files that decide what `claude` runs, or holds one. */
+export function runsCode(path) {
+	return matches(RUNS_CODE_RULES, path)
+}
+
+/** `rel` (relative to `work`) resolved through the links that exist, then given back under `label` (`/work` by default). */
+async function realTarget(work, rel, label = '/work') {
 	const base = await realpath(work).catch(() => resolve(work))
 	const lexical = resolve(base, rel)
 	let existing = lexical
@@ -87,7 +133,7 @@ async function realTarget(work, rel) {
 		}
 	}
 	const real = join(existing, ...rest)
-	const asWork = (p) => (p === base ? '/work' : p.startsWith(`${base}/`) ? `/work/${p.slice(base.length + 1)}` : p)
+	const asWork = (p) => (p === base ? label : p.startsWith(`${base}/`) ? `${label}/${p.slice(base.length + 1)}` : p)
 	return [asWork(lexical), asWork(real)]
 }
 
@@ -118,6 +164,24 @@ function writeTarget(req, path) {
 	m = /^\/api\/exports\/([^/]+)$/.exec(path)
 	if (m && req.method === 'POST') return decode(m[1]) === null ? null : `exports/${decode(m[1])}`
 	return null
+}
+
+/**
+ * The file deciding what `claude` runs that a write request would change, ''
+ * when it changes none, or null when its path cannot be read. `base` is the
+ * tree the request writes in and `label` that tree's path in the container
+ * (`/work`, or Claude's home for `?root=claude`) : the rules are written on
+ * container paths, so a test's temporary tree is judged by the same rules. The
+ * tree's own root is left to the routes, which refuse it with their own words.
+ */
+export async function runsCodeTarget(req, path, base, label = '/work') {
+	const rel = writeTarget(req, path)
+	if (rel === null) return ''
+	if (rel.includes('\0')) return null
+	for (const p of await realTarget(base, rel.replace(/^\/+/, ''), label)) {
+		if (p !== label && runsCode(p)) return p
+	}
+	return ''
 }
 
 /**

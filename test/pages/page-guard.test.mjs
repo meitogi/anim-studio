@@ -7,7 +7,7 @@ import http from 'node:http'
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, existsSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { PROTECTED, isProtected, pageRefusal } from '../../server/page-guard.mjs'
+import { PROTECTED, RUNS_CODE, isProtected, pageRefusal, runsCode } from '../../server/page-guard.mjs'
 import { createFiles } from '../../server/files.mjs'
 import { createServer } from '../../server/server.mjs'
 
@@ -84,6 +84,16 @@ test("page-guard : every path the Dockerfile's managed settings deny is protecte
 	])
 		assert.ok(paths.includes(p), p)
 	assert.ok(PROTECTED.length <= paths.length)
+	// The narrower list the studio refuses to everyone : each of its paths is denied to Claude too.
+	for (const p of RUNS_CODE) assert.ok(paths.includes(p), `${p} is not denied by the image`)
+	for (const p of RUNS_CODE) assert.equal(isProtected(p.replace('/**', '/x.md').replace('*', '')), true, p)
+	// What stays the person's : read as text by Claude, never run.
+	for (const p of ['/work/.claude/CLAUDE.md', '/home/node/.claude/CLAUDE.md', '/home/node/.claude/memory/a.md'])
+		assert.equal(runsCode(p), false, p)
+	for (const p of ['/work/.claude/skills/x/SKILL.md', '/work/animations/intro/params.json'])
+		assert.equal(runsCode(p), false, p)
+	for (const p of ['/work/.claude/settings.json', '/work/.mcp.json', '/home/node/.claude/settings.local.json'])
+		assert.equal(runsCode(p), true, p)
 })
 
 test("page-guard : a page reads Claude's home, never writes it", async () => {
@@ -128,14 +138,20 @@ test('page-guard : the matcher — the files, their folders, case and Windows sp
 	}
 })
 
-test('page-guard : a protected write from a page is refused ; the same from the person goes through', async () => {
+test('page-guard : a write of the settings is refused to a page, and to the person too', async () => {
 	const r = await fromPage('POST', '/api/files/upload?dir=.claude&name=settings.json&overwrite=1', '{"hooks":1}')
 	assert.equal(r.status, 403)
 	assert.match(JSON.parse(r.text).message, /règle ce que Claude a le droit de faire/)
 	assert.equal(readFileSync(join(work, '.claude', 'settings.json'), 'utf8'), '{}', 'unchanged')
+	// Since 0.2.0 the settings are nobody's to write through the studio (server/files.mjs, RUNS_CODE) :
+	// what `claude` runs cannot come from a request anything on the container's loopback can forge.
 	const own = await fromPerson('POST', '/api/files/upload?dir=.claude&name=settings.json&overwrite=1', '{"mine":1}')
-	assert.equal(own.status, 201, "the person's own Fichiers are not limited by the guard")
-	assert.equal(readFileSync(join(work, '.claude', 'settings.json'), 'utf8'), '{"mine":1}')
+	assert.equal(own.status, 403, 'the person writes them in the folder on their PC, not through the studio')
+	assert.equal(JSON.parse(own.text).error, 'protected')
+	assert.equal(readFileSync(join(work, '.claude', 'settings.json'), 'utf8'), '{}', 'unchanged')
+	// The person's own files next to them are untouched by the rule.
+	const guide = await fromPerson('POST', '/api/files/upload?dir=.claude&name=CLAUDE.md&overwrite=1', '# à moi\n')
+	assert.equal(guide.status, 201)
 })
 
 test('page-guard : path spellings — ./, %2e, double slash, case, trailing dot, a link, a folder — refused', async () => {

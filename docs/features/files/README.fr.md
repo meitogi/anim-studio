@@ -22,6 +22,12 @@ Le schéma n'est pas une suite : chaque flèche est une action à part.
   `.csv`, `.js`, `.css`, `.html`, `.yaml`, `.yml` jusqu'à 1 Mio s'ouvrent dans l'éditeur. « Enregistrer »
   (ou Ctrl+S) n'enregistre que si personne n'a changé le fichier entre-temps : sinon
   « Recharger » ou « Écraser ». Sous certains fichiers, une ligne dit quand Claude les lit.
+  Quatre sortes de fichiers sont en lecture seule ici, quel que soit le demandeur : les réglages
+  de Claude (`/work/.claude/settings*.json`), ses agents, ses serveurs MCP (`.mcp.json`) et les
+  mêmes fichiers dans son dossier. Ce sont eux qui décident de ce que `claude` lance, avec le
+  token à portée : aucune requête du studio ne les écrit — ils se modifient dans les dossiers
+  `work/` et `claude/` du PC. Les `CLAUDE.md`, la mémoire de Claude et les fichiers de l'onglet
+  Skills n'en font pas partie.
 - **Envoyer** — « Envoyer des fichiers », ou des fichiers déposés sur l'onglet, vont dans le
   dossier ouvert de `work/` ; un nom déjà présent demande avant de remplacer. « Joindre » du chat
   envoie dans `work/uploads/` et ne remplace jamais. Le dossier de Claude ne reçoit aucun
@@ -79,6 +85,9 @@ fichier temporaire renommé, et ne garde aucun état. Formes : [DATA.md](DATA.md
 - `test/files/files-roots.test.mjs` — le dossier de Claude : lecture, modification, seul
   `memory/` supprimable, pas d'envoi.
 - `test/files/files-text.test.mjs` — la lecture et l'enregistrement de l'éditeur, les conflits, `force`.
+- `test/files/protected-writes.test.mjs` — chaque route d'écriture refusée sur les fichiers qui
+  décident de ce que `claude` lance, lien ou pas, page ou personne, les octets du disque vérifiés ;
+  le guide, les skills et la mémoire toujours écrits.
 - `test/files/files-search.test.mjs` — le classement de la recherche, les limites, la troncature.
 - `test/chat/mentions.test.mjs`, `test/projects/projects-dom.test.mjs` — les fichiers cachés de
   l'onglet, la marque non enregistré de l'éditeur, Ctrl+S, les conflits, la fermeture.

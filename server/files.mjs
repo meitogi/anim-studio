@@ -10,6 +10,14 @@
 // for a symlink between the check and the read reads nothing outside.
 //
 // Origin checks are done by the caller (server.mjs) for every /api request.
+//
+// What no caller writes here, whoever it is : the files that decide what
+// `claude` runs (page-guard.mjs's PROTECTED — the settings, the agents, the
+// MCP servers of /work and of Claude's home). The image's managed settings
+// already deny them to Claude's own Edit ; this route must not hand them back
+// through the studio, since a `claude` started from them runs outside its
+// sandbox, where the token is readable. The Skills tab's files
+// (/work/.claude/skills/) are not in that list and keep being written.
 
 import { createWriteStream } from 'node:fs'
 import { realpath, readdir, stat, lstat, rename, unlink, mkdir, open, readlink, rm, writeFile } from 'node:fs/promises'
@@ -19,8 +27,11 @@ import { Transform } from 'node:stream'
 import { once } from 'node:events'
 import { crc32 } from 'node:zlib'
 import { randomBytes } from 'node:crypto'
+import { runsCodeTarget } from './page-guard.mjs'
 
 export const MAX_UPLOAD = 4 * 1024 ** 3
+/** Said after the path, when a write would change a file that decides what `claude` runs. */
+export const REFUSAL = "il ne s'écrit pas depuis le studio."
 /** The one folder an upload may create : where chat drops land. */
 const UPLOADS = 'uploads'
 
@@ -754,6 +765,8 @@ export function createFiles({
 	log = console.error,
 } = {}) {
 	const ROOTS = { work, claude }
+	// Each tree's path in the container : PROTECTED is written on those, not on a test's temporary folder.
+	const LABELS = { work: '/work', claude: '/home/node/.claude' }
 	return (req, res, path) => {
 		const route = ROUTES[`${req.method} ${path}`]
 		if (!route) return false
@@ -764,7 +777,14 @@ export function createFiles({
 			return true
 		}
 		const onWork = route === ROUTES['GET /api/files/search']
-		route(onWork ? work : ROOTS[root], req, res, url, onWork ? 'work' : root).catch((e) => {
+		const base = onWork ? work : ROOTS[root]
+		const run = async () => {
+			const hit = await runsCodeTarget(req, path, base, LABELS[root])
+			if (hit === null) throw new HttpError(400, 'bad-path')
+			if (hit) throw new HttpError(403, 'protected', `${hit} règle ce que Claude a le droit de faire : ${REFUSAL}`)
+			return route(base, req, res, url, onWork ? 'work' : root)
+		}
+		run().catch((e) => {
 			if (res.headersSent) return res.destroy()
 			if (e instanceof HttpError)
 				return json(res, e.status, {

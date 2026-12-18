@@ -19,7 +19,11 @@ The picture is not one sequence : each arrow is an action of its own.
 - **See, edit** — a click shows an image, a video or a text ; `.md`, `.txt`, `.json`, `.csv`,
   `.js`, `.css`, `.html`, `.yaml`, `.yml` up to 1 MiB open in the editor. « Enregistrer » (or Ctrl+S)
   saves only if nobody changed the file since : else « Recharger » or « Écraser ». Under some
-  files a line says when Claude reads them.
+  files a line says when Claude reads them. Four kinds of file are read-only here, whoever asks :
+  Claude's settings (`/work/.claude/settings*.json`), its agents, its MCP servers (`.mcp.json`)
+  and the same files in its home. They decide what `claude` runs, with the token in reach, so no
+  request of the studio writes them — they are edited in the `work/` and `claude/` folders on the
+  PC. `CLAUDE.md`, Claude's memory and the Skills tab's files are not among them.
 - **Send** — « Envoyer des fichiers », or files dropped on the tab, go into the open folder of
   `work/` ; a name already there asks before replacing. The chat's « Joindre » sends to
   `work/uploads/` and never replaces. Claude's home takes no file ; 4 GiB a file at most.
@@ -74,6 +78,9 @@ temporary file renamed, and keeps no state. Shapes : [DATA.md](DATA.md).
   uploads (streamed, 409, `unique`, over 4 GiB), zip, delete rules.
 - `test/files/files-roots.test.mjs` — Claude's home : read, edit, `memory/` only deletable, no upload.
 - `test/files/files-text.test.mjs` — the editor's read and save, conflicts, `force`.
+- `test/files/protected-writes.test.mjs` — every write route refused on the files that decide what
+  `claude` runs, link or not, page or person, with the bytes on disk asserted ; the guide, the
+  skills and the memory still written.
 - `test/files/files-search.test.mjs` — the search ranking, limits, truncation.
 - `test/chat/mentions.test.mjs`, `test/projects/projects-dom.test.mjs` — the tab's hidden files,
   the editor's unsaved mark, Ctrl+S, conflicts, closing.
