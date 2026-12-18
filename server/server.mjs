@@ -13,10 +13,12 @@ import {
 	constants,
 	cpSync,
 	rmSync,
+	realpathSync,
+	lstatSync,
 } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
-import { dirname, join, extname } from 'node:path'
+import { basename, dirname, join, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { query, listSessions, getSessionMessages } from '@anthropic-ai/claude-agent-sdk'
@@ -33,6 +35,7 @@ import { deliverExamples } from './examples.mjs'
 import { handleParams } from './params.mjs'
 import { handlePagesList } from './pages.mjs'
 import { PAGE_HEADER, pageRefusal } from './page-guard.mjs'
+import { createSkills, NEW_DIR } from './skills.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -61,7 +64,7 @@ for (const name of readdirSync(WEB)) FILES[`/${name}`] = name
 FILES['/'] = 'index.html'
 // The page's own places (web/router.js) : each is the page, which restores it.
 const PLACES =
-	/^\/(?:galerie|pages|terminal|videos(?:\/[^/]+)?|(?:animation|page|session)\/[^/]+|(?:fichiers|editeur)(?:\/.*)?|animation)\/?$/
+	/^\/(?:galerie|pages|skills|terminal|videos(?:\/[^/]+)?|(?:animation|page|session)\/[^/]+|(?:fichiers|editeur)(?:\/.*)?|animation)\/?$/
 
 // ── /work bootstrap ─────────────────────────────────────────────────────
 
@@ -77,13 +80,10 @@ const NOT_COPIED = { toolkit: true, examples: true, animations: true }
 const sha256 = (buf) => createHash('sha256').update(buf).digest('hex')
 
 /**
- * Copies `src` to `dest` unless the person changed `dest` since anim-studio
- * last wrote it : `stamp[rel]` holds the hash of what was written. A file
- * whose hash is not that one is theirs and stays ; one they deleted stays
- * deleted. An empty file counts as absent : Claude Code's sandbox leaves
- * 0-byte stubs (package.json & co).
+ * Copies `src` to `dest` unless the person changed `dest` since anim-studio wrote it (`stamp[rel]`, its hash) ;
+ * theirs stays, and `aside` keeps the template's newer version beside it. A file they deleted stays deleted.
  */
-function copyTracked(src, dest, rel, stamp) {
+function copyTracked(src, dest, rel, stamp, aside) {
 	const want = readFileSync(src)
 	const wantHash = sha256(want)
 	let have = null
@@ -92,18 +92,73 @@ function copyTracked(src, dest, rel, stamp) {
 	} catch {
 		if (stamp[rel]) return false
 	}
+	// An empty file counts as absent : Claude Code's sandbox leaves 0-byte stubs (package.json & co).
 	if (have?.length) {
 		const haveHash = sha256(have)
 		if (haveHash === wantHash) {
 			stamp[rel] = wantHash
+			aside.drop(rel)
 			return false
 		}
-		if (stamp[rel] !== haveHash) return false
+		if (stamp[rel] !== haveHash) {
+			if (wantHash !== stamp[rel]) aside.offer(rel, want, wantHash)
+			else aside.drop(rel)
+			return false
+		}
 	}
 	mkdirSync(dirname(dest), { recursive: true })
 	writeFileSync(dest, want)
 	stamp[rel] = wantHash
+	aside.drop(rel)
 	return true
+}
+
+/**
+ * The real path of /work's `rel` for anim-studio's own files (new/) : its
+ * folder (made when `make`) really inside /work, the file not a link ; null
+ * when it cannot be.
+ */
+function ownTarget(work, rel, make) {
+	try {
+		const top = realpathSync(work)
+		const lexical = join(top, rel)
+		if (make) {
+			// The nearest folder that exists is checked before any is made under it.
+			let up = dirname(lexical)
+			while (!existsSync(up)) up = dirname(up)
+			if (!(realpathSync(up) + sep).startsWith(top + sep)) return null
+			mkdirSync(dirname(lexical), { recursive: true })
+		}
+		const dir = realpathSync(dirname(lexical))
+		if (!dir.startsWith(top + sep)) return null
+		const target = join(dir, basename(lexical))
+		return lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink() ? null : target
+	} catch {
+		return null
+	}
+}
+
+/**
+ * The template versions kept beside the files the person changed :
+ * /work/.anim-studio/new/<rel>, unless `ignored[rel]` is that version's hash
+ * (« Ignorer » in the Skills tab). `offered` : the ones written this boot.
+ */
+function asideVersions(work, ignored) {
+	const offered = []
+	return {
+		offered,
+		offer(rel, want, hash) {
+			if (ignored[rel] === hash) return
+			const target = ownTarget(work, `${NEW_DIR}/${rel}`, true)
+			if (!target || hashOf(target) === hash) return
+			writeFileSync(target, want)
+			offered.push(rel)
+		},
+		drop(rel) {
+			const target = ownTarget(work, `${NEW_DIR}/${rel}`, false)
+			if (target) rmSync(target, { force: true })
+		},
+	}
 }
 
 /** The hash of `path`'s content, null when it cannot be read. */
@@ -185,13 +240,8 @@ export function clearOldPlumbing({ work, stamp, runtime = RUNTIME, toolkit = TOO
 }
 
 /**
- * Fills /work from the image : template/ (.claude/CLAUDE.md, the skills, a
- * small package.json) file by file, then takes out what earlier images put
- * at its top (clearOldPlumbing) and delivers the sample animation and the
- * showcase once each (examples.mjs).
- * package.json : Claude Code creates an empty one at each session start
- * (its sandbox stubs) ; Node and Vite then refuse every bare import under
- * /work, so a valid one has to be there.
+ * Fills /work from the image's template/ (.claude/CLAUDE.md, the skills, a small package.json) file by file,
+ * takes out what earlier images put at its top, and delivers the sample animation and the showcase once each.
  */
 export function bootstrapWork({
 	work = WORK,
@@ -210,21 +260,30 @@ export function bootstrapWork({
 		return { files: [], moved: [] }
 	}
 	const stampPath = join(work, '.anim-studio', 'stamp.json')
-	let stamp = {}
+	let data = {}
 	try {
-		stamp = JSON.parse(readFileSync(stampPath, 'utf8')).files || {}
+		data = JSON.parse(readFileSync(stampPath, 'utf8'))
 	} catch {}
+	const stamp = data.files || {}
+	const aside = asideVersions(work, data.ignored || {})
 	const files = []
+	// package.json : Claude Code's sandbox leaves an empty one at each session start ; Node and Vite then
+	// refuse every bare import under /work, so a valid one has to be there.
 	for (const rel of readdirSync(template, { recursive: true })) {
 		if (NOT_COPIED[rel.split('/')[0]] || !statSync(join(template, rel)).isFile()) continue
-		if (copyTracked(join(template, rel), join(work, rel), rel, stamp)) files.push(rel)
+		if (copyTracked(join(template, rel), join(work, rel), rel, stamp, aside)) files.push(rel)
 	}
 	const moved = clearOldPlumbing({ work, stamp, runtime, toolkit, log })
 	if (files.length || moved.length) {
 		mkdirSync(dirname(stampPath), { recursive: true })
-		writeFileSync(stampPath, JSON.stringify({ files: stamp }, null, '\t'))
+		writeFileSync(stampPath, JSON.stringify({ ...data, files: stamp }, null, '\t'))
 	}
 	if (files.length) log(`bootstrap : ${files.length} file(s) written in ${work} (${files.join(', ')})`)
+	const { offered } = aside
+	if (offered.length)
+		log(
+			`bootstrap : a new version of ${offered.length} file(s) you changed waits in ${NEW_DIR}/ (${offered.join(', ')})`,
+		)
 	deliverExamples({ work, template, claude, log })
 	return { files, moved }
 }
@@ -343,6 +402,9 @@ export function listLibraries({
 	)
 }
 
+/**
+ * The studio's HTTP server : the page, its /api routes (a page's calls through page-guard.mjs) and the chat socket.
+ */
 export function createServer({
 	tokens,
 	chat,
@@ -352,6 +414,7 @@ export function createServer({
 	dir = process.env.ANIM_STUDIO_DIR || null,
 	libraries = listLibraries,
 	files = createFiles({ work }),
+	skills = createSkills({ work, template: join(ROOT, 'template') }),
 	projects = createProjects({ work }),
 	terminal = createTerminal({ getToken: tokens.get, version: VERSION, cwd: WORK, running: (id) => chat.running(id) }),
 }) {
@@ -392,6 +455,7 @@ export function createServer({
 				if (path === '/api/plans' && req.method === 'GET') return json(res, 200, listPlans(WORK))
 				if (path === '/api/libraries' && req.method === 'GET') return json(res, 200, (libs ??= libraries()))
 				if (files(req, res, path)) return
+				if (skills(req, res, path)) return
 				if (projects.handle(req, res, path)) return
 			} catch (e) {
 				return json(res, 400, { error: 'bad request' })

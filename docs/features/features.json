@@ -106,10 +106,10 @@
 			"docs": ["docs/EXAMPLES.md"]
 		},
 		"skills": {
-			"screen": "work/.claude (Fichiers, hidden files)",
-			"line": "Claude's guide and skills, seeded into work/.claude and refreshed while nobody edited them.",
-			"files": ["template/.claude/"],
-			"docs": ["README.md#the-two-folders"]
+			"screen": "Skills",
+			"line": "Claude's skills in their own tab : list, editor, and a studio update's newer version to compare, take or ignore.",
+			"files": ["server/skills.mjs", "template/.claude/", "web/diff.js", "web/skills.css", "web/skills.js"],
+			"docs": ["docs/features/skills/README.md", "README.md#the-two-folders"]
 		},
 		"network": {
 			"screen": "Sites autorisés",
