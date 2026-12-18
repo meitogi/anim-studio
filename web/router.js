@@ -6,7 +6,7 @@
 //   /fichiers/<chemin…>  Fichiers at a folder (ending in /) or at a file
 //   /editeur/<chemin…>   the editor on a file  (both : ?racine=claude for Claude's folder)
 //   /videos              Vidéos                /videos/<sujet>     Vidéos, at that plan
-//   /terminal            Terminal
+//   /terminal            Terminal              /skills             Skills
 // plus ?session=<id> while a session is open and ?grand when the panel is « en
 // grand ». A step is what the panel shows (tabs.js keeps them) : a tab
 // opened, shown or closed, a folder or a file in a Fichiers tab, en grand or
@@ -47,6 +47,7 @@ const PATHS = {
 	editor: 'editeur',
 	videos: 'videos',
 	terminal: 'terminal',
+	skills: 'skills',
 }
 const VIEWS = {}
 for (const view in PATHS) VIEWS[PATHS[view]] = view

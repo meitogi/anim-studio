@@ -202,7 +202,8 @@ les supprime ; efface-les toi-même pour repartir de zéro).
   `projects\`, `uploads\` (les fichiers déposés dans le chat), `reference\`
   (des vidéos à passer derrière une animation dans l'Aperçu, à créer
   toi-même).
-  `work\.claude\` contient le guide du studio pour Claude et ses skills.
+  `work\.claude\` contient le guide du studio pour Claude et ses skills,
+  que l'onglet Skills lit et modifie.
 - **`claude\`** est le dossier personnel de Claude (`/home/node/.claude`) :
   l'historique du chat (qui permet de reprendre une session), la mémoire de
   Claude (`memory\`), ton propre `CLAUDE.md` (des consignes que Claude lit à

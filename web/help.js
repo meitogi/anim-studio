@@ -1,14 +1,20 @@
-// Aide : a dialog with three tabs — « Lancer / mettre à jour » (filled by
+// Aide : a dialog with four tabs — « Lancer / mettre à jour » (filled by
 // version.js), « Bibliothèques » (the animation toolkit, as installed :
 // /api/libraries reads its package.json and each package's own, so no
 // version is ever written here) and « Liens utiles ». NOTES is the one
 // hand-kept part : what a library is for here, and its documentation.
-// Every link opens in a new tab.
+// « Contexte, limites, cache » (usage-help.js) : one section per composer chip.
+// Every link opens in a new tab. `anim:help` with « tab#section » opens a tab
+// scrolled to its section (help-<section>).
 
 import { dialogTabs, openModal } from './settings.js'
 import { shortcuts } from './shortcuts.js'
+import { renderUsageHelp } from './usage-help.js'
 
-/** name → [what it is for here, documentation] ; a name ending in « / » covers a family (@fontsource/…). */
+/**
+ * name → [what it is for here, documentation] ; a name ending in « / »
+ * covers a family (@fontsource/…).
+ */
 export const NOTES = {
 	three: ['La 3D : scènes, caméras, lumières, modèles glTF.', 'https://threejs.org/docs/'],
 	'pixi.js': [
@@ -76,7 +82,10 @@ function noteFor(name) {
 	return null
 }
 
-/** /api/libraries rows with the hand-kept line and docs : { name, version, license, homepage, use, docs }. */
+/**
+ * /api/libraries rows with the hand-kept line and docs :
+ * { name, version, license, homepage, use, docs }.
+ */
 export function libraryRows(list) {
 	return list.map((l) => {
 		const note = noteFor(l.name)
@@ -86,8 +95,10 @@ export function libraryRows(list) {
 
 // ── page ─────────────────────────────────────────────────────────────────
 
+/** The element of id `id`. */
 const $ = (id) => document.getElementById(id)
 
+/** A `tag` element with class `cls` and text `text`. */
 function el(tag, cls, text) {
 	const e = document.createElement(tag)
 	if (cls) e.className = cls
@@ -95,6 +106,7 @@ function el(tag, cls, text) {
 	return e
 }
 
+/** A link that opens in a new tab. */
 function link(text, href) {
 	const a = el('a', '', text)
 	a.href = href
@@ -105,6 +117,7 @@ function link(text, href) {
 
 let loaded = false
 
+/** Fills Bibliothèques from /api/libraries ; a failure retries next visit. */
 async function loadLibraries() {
 	if (loaded) return
 	loaded = true
@@ -139,6 +152,7 @@ async function loadLibraries() {
 	}
 }
 
+/** Fills Liens utiles. */
 function renderLinks() {
 	const list = $('help-links-list')
 	for (const [name, href, what] of LINKS) {
@@ -148,14 +162,19 @@ function renderLinks() {
 	}
 }
 
+/** Wires the Aide : its tabs, `anim:help`, its buttons and shortcut. */
 function start() {
 	const dialog = $('help')
 	const show = dialogTabs(dialog, (tab) => tab === 'libraries' && loadLibraries())
-	const open = (tab = 'launch') => {
+	/** Opens the Aide on `target` : « tab » or « tab#section ». */
+	const open = (target = 'launch') => {
+		const [tab, section] = String(target).split('#')
 		show(tab)
 		openModal(dialog)
+		if (section) $(`help-${section}`)?.scrollIntoView?.({ block: 'start' })
 	}
 	renderLinks()
+	renderUsageHelp($('help-usage'))
 	document.addEventListener('anim:help', (e) => open(e.detail))
 	for (const b of document.querySelectorAll('[data-open-help]'))
 		b.addEventListener('click', () => open(b.dataset.openHelp || 'launch'))

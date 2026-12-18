@@ -281,6 +281,11 @@ test("band : shown for a session in a project, naming both CLAUDE.md ; its link 
 		'projects/nitrites/CLAUDE.md',
 	)
 	assert.equal(files_.hintFor('projects/nitrites/CLAUDE.md'), 'Pris en compte à la prochaine session du projet.')
+	// Measured by test/skills/measure-reload.mjs : a running session sees a saved skill ~4 s later.
+	assert.equal(
+		files_.hintFor('.claude/skills/motion-design/SKILL.md'),
+		'Pris en compte au prochain message de chaque session, quelques secondes après l’enregistrement.',
+	)
 	w.receive({ type: 'state', busy: false, sessionId: S(4), project: null, pending: [] })
 	await settle()
 	assert.equal($('project-band').hidden, true)

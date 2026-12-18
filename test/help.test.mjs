@@ -15,6 +15,7 @@ import { createServer, listLibraries } from '../server/server.mjs'
 
 const web = new URL('../web/', import.meta.url)
 const html = readFileSync(new URL('index.html', web), 'utf8')
+/** A web/ file's source, its imports and exports stripped, to eval in the page. */
 const source = (file) =>
 	readFileSync(new URL(file, web), 'utf8')
 		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
@@ -205,7 +206,10 @@ test('liens utiles : the asked ones, https', () => {
 	for (const h of hrefs) assert.match(h, /^https:\/\//)
 })
 
-/** The page with shortcuts.js, settings.js, help.js ; /api/libraries answers `libraries`. */
+/**
+ * The page with shortcuts.js, settings.js, help.js ; /api/libraries answers
+ * `libraries`.
+ */
 async function page(libraries, { platform = 'Win32', url = 'http://127.0.0.1:24300/', info = null } = {}) {
 	const dom = new JSDOM(html, { url, runScripts: 'outside-only' })
 	const w = dom.window
@@ -224,10 +228,16 @@ async function page(libraries, { platform = 'Win32', url = 'http://127.0.0.1:243
 		w.eval(`(() => {${source('shortcuts.js')}\nreturn { shortcuts, SHORTCUTS, SCOPES, keyOf, keyLabel } })()`),
 	)
 	Object.assign(w, w.eval(`(() => {${source('settings.js')}\nreturn { dialogTabs, openModal } })()`))
+	Object.assign(
+		w,
+		w.eval(`(() => {${source('gate-rule.js')}\n${source('usage-help.js')}\nreturn { renderUsageHelp } })()`),
+	)
 	w.eval(`(() => {${source('help.js')}})()`)
 	w.eval(`(() => {${source('version.js')}})()`)
+	/** The element of id `id`. */
 	const $ = (id) => w.document.getElementById(id)
 	const dialog = $('help')
+	/** The Aide's selected tab. */
 	const tab = () => dialog.querySelector('[role="tab"][aria-selected="true"]').dataset.tab
 	return { w, $, dialog, tab, asked }
 }
@@ -359,6 +369,7 @@ test('aide : a failed read says so and retries on the next visit ; anim:help ope
 
 test("aide : the commands name the studio's real folder when /api/info knows it, the default ones otherwise", async () => {
 	const { COMMANDS, UNIX_COMMANDS } = await import('../web/version.js')
+	/** The install line and the commands shown on `platform` for folder `dir`. */
 	const shown = async (platform, dir) => {
 		const p = await page([], { platform, info: { version: '0.1.2', dir } })
 		await new Promise((r) => setTimeout(r, 10))
