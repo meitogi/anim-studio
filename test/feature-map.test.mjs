@@ -47,8 +47,8 @@ const FILES = {
 	'web/talk.js': '',
 	'web/talk.css': '',
 	'template/shipped/one/index.html': '',
-	'test/chat.test.mjs':
-		"import '../server/talk.mjs'\nconst web = new URL('../web/', import.meta.url)\nread('talk.js')\n",
+	'test/dom.mjs': "const web = new URL('../web/', import.meta.url)\nread('talk.js')\n",
+	'test/chat/chat.test.mjs': "import '../../server/talk.mjs'\nimport { load } from '../dom.mjs'\n",
 	'test/examples.test.mjs': "const dir = new URL('../template/shipped/', import.meta.url)\n",
 	'README.md': '# Studio\n\n## The chat, in short\n',
 }
@@ -78,9 +78,10 @@ test('a complete map passes, and its page lists each feature with the tests that
 	assert.match(page, /\| \[chat\]\(#chat\) \| Chat \| Write to Claude\. \|/)
 	/** The page's part under the heading `slug`. */
 	const section = (slug) => page.split(`\n## ${slug}\n`)[1].split('\n## ')[0]
-	assert.match(section('chat'), /Tests that name them\*\* \(1\) : \[test\/chat\.test\.mjs\]/)
+	assert.match(section('chat'), /Tests that name them\*\* \(1\) : \[test\/chat\/chat\.test\.mjs\]/)
 	assert.match(section('chat'), /In the 0\.1 docs\*\* : \[README\.md#the-chat-in-short\]/)
 	assert.match(section('examples'), /Tests that name them\*\* \(1\) : \[test\/examples\.test\.mjs\]/)
+	// talk.js is named by the helper of a test in a feature folder, so it is not in the list ;
 	// relay.mjs is reached through talk.mjs's import ; alone.mjs by nothing ; a stylesheet is not code.
 	assert.deepEqual(section('Not tested').match(/\[[^\]]+\]/g), ['[scripts/feature-map.mjs]', '[server/alone.mjs]'])
 	assert.equal(run(root, '--check').stdout, 'leftovers and other problems : 0\n')

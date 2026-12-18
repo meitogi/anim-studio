@@ -52,13 +52,13 @@ function testFiles(dir = 'test') {
 }
 
 /**
- * A test's text, with the text of the helpers it imports from its own folder (`./tabs-dom.mjs`).
+ * A test's text, with the text of the helpers it imports from test/ (`./tabs-dom.mjs`, `../tabs-dom.mjs`).
  */
 function testText(path) {
 	let text = read(path)
-	for (const m of text.matchAll(/from '(\.\/[\w-]+\.mjs)'/g)) {
+	for (const m of text.matchAll(/from '(\.{1,2}\/[\w-]+\.mjs)'/g)) {
 		const helper = posix.join(posix.dirname(path), m[1])
-		if (existsSync(join(ROOT, helper))) text += read(helper)
+		if (helper.startsWith('test/') && existsSync(join(ROOT, helper))) text += read(helper)
 	}
 	return text
 }
