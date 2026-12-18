@@ -43,6 +43,8 @@
 <link rel="stylesheet" href="/gate.css">
 <script src="/drafts.js" type="module"></script>
 <script src="/gate.js" type="module"></script>
+<link rel="stylesheet" href="/unlock.css">
+<script src="/unlock.js" type="module"></script>
 <script src="/router.js" type="module"></script>
 </head>
 <body>
@@ -345,7 +347,8 @@
       </li>
     </ol>
     <p id="token-error" class="token-error" role="alert" hidden></p>
-    <p class="muted small">Il reste en mémoire seulement : à recoller après un redémarrage.</p>
+    <p id="token-memory" class="muted small">Il reste en mémoire seulement : à recoller après un redémarrage.</p>
+    <div id="keep" class="keep" hidden></div>
     <details class="token-more">
       <summary>Date de création du token (pour estimer son expiration)</summary>
       <label class="issued">Créé le <input id="token-issued" type="date"></label>
@@ -369,6 +372,16 @@
       <p class="muted small">Quand un export se termine, et quand Claude a fini pendant que tu es sur un autre onglet ou une autre fenêtre. Activées par défaut : le navigateur te les demande au premier export ou au premier message.</p>
     </div>
   </section>
+</dialog>
+
+<dialog id="unlock" class="token-dialog unlock-dialog" aria-labelledby="unlock-title">
+  <form id="unlock-form" autocomplete="off">
+    <h2 id="unlock-title">Déverrouiller le studio</h2>
+    <p class="muted small">Ton accès à Claude est gardé chiffré dans ce navigateur. 5 essais, puis il faudra le recoller.</p>
+    <div id="unlock-code"></div>
+    <p id="unlock-error" class="token-error" role="alert" hidden></p>
+    <div class="keep-row"><button id="unlock-forgot" type="button" class="link small">Code oublié ? Recolle ton accès.</button><span class="spacer"></span><button type="submit" class="primary">Déverrouiller</button></div>
+  </form>
 </dialog>
 
 <dialog id="help" class="token-dialog help-dialog" aria-labelledby="help-title">

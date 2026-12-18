@@ -1,0 +1,82 @@
+> English : [SECURITY.md](SECURITY.md)
+
+# Le token et son code — qui peut lire quoi
+
+## En bref
+
+Le token gardé est **dans ton navigateur, sur ton PC**, chiffré. Le cœur (Claude, ses
+commandes, le conteneur du serveur du studio) n'a aucun accès au stockage du navigateur.
+L'effacement après 5 essais arrête **une personne devant l'écran**. Il n'arrête **pas**
+quelqu'un qui a **copié les données de ton navigateur** : il peut essayer les 10⁶ codes sur sa
+propre machine — des heures sur un cœur de processeur, sans doute quelques minutes sur une carte
+graphique de jeu. Une phrase de passe de 4 mots tirés au hasard ne tombe pas comme ça. Si ce
+risque compte pour toi, prends la phrase de passe, ou ne garde rien (« Pas cette fois ») et
+recolle à chaque démarrage, comme en 0.1. L'écran le dit au survol de « Phrase de passe plutôt
+qu'un code ».
+
+## Comment ça s'emboîte — chaque lecteur, et ce qui l'arrête
+
+- **Les commandes de Claude** (Bash dans son bac à sable) — **non**. Le stockage du navigateur
+  est sur le disque de ton PC, dans ton profil ; le conteneur du cœur ne voit que `work/` et
+  `claude/`. Le token arrive au processus `claude` par son environnement, vidé pour ses
+  commandes — remesuré : `0`, `0`.
+- **Les pages de Claude** (`:26301`, onglet Pages) — **non**. Une autre origine, donc un autre
+  IndexedDB. Le pont des pages n'offre rien qui touche au coffre, et le serveur refuse
+  `/api/token` à une page (testé). Une page pourrait dessiner une fausse fenêtre de
+  déverrouillage dans son cadre : le code seul n'ouvre rien sans les données du navigateur.
+- **Un fichier de `/work` ouvert sur l'adresse du studio** — **non**. Servi avec la CSP
+  `sandbox` : origine opaque, pas d'IndexedDB. Un `.js` de `/work` part en `text/plain` avec
+  `nosniff` : la page ne peut pas le charger comme script. La CSP de la page n'autorise que ses
+  propres scripts.
+- **Un autre navigateur, un autre profil, une autre adresse** — **rien à lire**. IndexedDB
+  appartient à une origine : `http://127.0.0.1:24300` (par défaut), `http://localhost:24300` et
+  un autre port ont chacun leur coffre, vide. Ouvrir le studio à une autre adresse, c'est
+  recoller.
+- **Une personne devant l'écran** — **pas sans le code**. 5 essais, puis effacé. L'essai est
+  compté, en une seule étape, avant la vérification : fermer l'onglet, deux onglets ou un double
+  clic ne sauvent pas d'essai.
+- **Une copie des données de ton navigateur** (un logiciel malveillant, une extension autorisée
+  sur la page, une sauvegarde, quelqu'un devant ton PC déverrouillé avec les outils de
+  développement) — **oui, en essayant tous les codes hors ligne**. Il récupère l'enregistrement
+  scellé et son compteur, qu'il peut remettre à zéro. Un essai coûte un PBKDF2 de 600 000
+  itérations : 56 ms dans Chrome sur un Mac récent (mesuré), donc 10⁶ codes en 16 h environ sur
+  un cœur ; une carte graphique en fait des milliers à la fois (de l'ordre de minutes, non
+  mesuré). Une phrase de passe demande 4 mots et 16 lettres ; tirés au hasard dans une liste de
+  7 776 mots, c'est 3,6 × 10¹⁵ possibilités : hors de portée. Des mots choisis par toi sont plus
+  faibles. Le même lecteur peut aussi lire le token pendant que tu le colles — déjà en 0.1.
+- **Un programme qui écoute plus tard sur l'adresse du studio** (studio arrêté) — c'est la même
+  origine : il pourrait lire l'enregistrement scellé et montrer une fausse fenêtre pour attraper
+  le code. Même portée qu'une copie des données du navigateur.
+- **Qui peut remplacer le code de la page** (`web/`) — **oui, au prochain déverrouillage** : la
+  page qui déchiffre est le code du studio. Voir dessous.
+- **Le serveur du studio** — il a le token, comme en 0.1. Le coffre l'envoie à `/api/token`
+  comme un collage.
+
+**Effacer.** « Oublier », 5 codes faux, ou un token que Claude refuse (Anthropic répond 401 /
+403 ; une panne réseau n'efface pas) suppriment l'enregistrement d'IndexedDB. Le navigateur peut
+garder d'anciens octets dans ses fichiers jusqu'à ce qu'il les compacte : effacer empêche le
+studio de s'en servir, ça ne nettoie pas le disque.
+
+**Qui peut remplacer `web/` à partir de la 0.2.0** — tel que conçu dans
+[docs/features/core-split/README.md](../core-split/README.md), pas encore construit. Le bouton
+« Mettre à jour » n'écrit que `server/`, `web/`, `runtime/` et `template/`, après avoir vérifié la
+signature Ed25519 de la version, sans retour en arrière. Donc **qui détient la clé de
+signature**, par le bouton, et **qui lance la commande d'installation** sur ton PC (comme en
+0.1). Pas Claude, ni ses commandes, ni ses pages, ni une autre page web, ni quelqu'un sur le
+réseau. Le coffre n'ajoute personne ; ce qui change, c'est le délai : une version t'arrive au
+prochain clic, plus au prochain `install`. Selon l'endroit où vit la clé :
+
+- **Clé dans les secrets GitHub** : qui prend le compte GitHub ou ses Actions peut publier un
+  `web/` qui garde le code ou le token à ton prochain déverrouillage.
+- **Clé hors ligne, sur la machine de Kev** : seulement qui prend cette machine.
+
+En 0.1, la même personne pouvait déjà lire le token à ton prochain collage : la confiance repose
+au même endroit.
+
+**Pas livré** : Argon2id rendrait chaque essai hors ligne bien plus coûteux que PBKDF2, mais il
+n'est pas dans WebCrypto ; il faut une version WebAssembly vérifiée, une dépendance de plus.
+
+## Technique
+
+Les mesures refaites après le changement, avec leurs commandes :
+[SECURITY.md § Technical](SECURITY.md#technical--the-measures-re-run-after-the-change).
