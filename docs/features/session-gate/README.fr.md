@@ -1,8 +1,6 @@
 > English : [README.md](README.md)
 
-# Verrou de session
-
-## En bref
+# Verrou de session (`session-gate`)
 
 ![Trois raisons mènent à l'encart, deux clics en sortent](schema.png)
 
@@ -11,7 +9,7 @@ saisie laisse place à un court encart : rien ne s'écrit avant un clic. Une nou
 part avec un résumé et le prompt que tu avais commencé ; « Continuer ici quand même » rend la
 zone de saisie.
 
-## Comment ça s'emboîte
+## Comment ça s'imbrique
 
 Trois raisons, la première qui tient l'emporte :
 
@@ -37,5 +35,10 @@ un clic ouvre Aide › « Contexte, limites, cache » à la section de la pastil
 
 ## Technique
 
+<details>
+<summary>Fichiers, fonctions, formats, tests</summary>
+
 Les fichiers, les messages lus et les tests : voir la partie Technical de
 [README.md](README.md#technical). Données gardées : [DATA.md](DATA.md).
+
+</details>
