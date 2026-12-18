@@ -56,7 +56,7 @@ tant qu'un fichier n'est dans aucune.
 | un raccourci clavier, ou en ajouter un | `SHORTCUTS` dans `web/shortcuts.js` | [layout](features/README.md#layout) |
 | un format d'export, un nombre d'images par seconde, un niveau de flou | les `<select>` de `web/index.html`, puis `web/export.js` (l'encodage) et `web/blur.js` | [export](features/README.md#export) |
 | ce qu'un `PLAN.md` peut contenir | `server/plans.mjs`, [PLAN-FORMAT.md](PLAN-FORMAT.md) et `template/.claude/skills/planifier-video/SKILL.md`, ensemble | [plans](features/README.md#plans) |
-| une commande affichée dans l'Aide et dans les README | `COMMANDS` / `UNIX_COMMANDS` dans `web/version.js` ; les deux README doivent porter le même texte (`test/readme.test.mjs`) | [version](features/README.md#version) |
+| une commande affichée dans l'Aide et dans les README | `COMMANDS` / `UNIX_COMMANDS` dans `web/version.js` ; les deux README doivent porter le même texte (`test/version/readme.test.mjs`) | [version](features/README.md#version) |
 | les fichiers que Fichiers masque ou refuse de supprimer | `server/files.mjs` (`STUBS` ; `deleteRefusal`, `claudeDeleteRefusal`) | [files](features/README.md#files) |
 | ce qu'une page faite par Claude peut faire dans le studio | `server/page-guard.mjs` (les refus) et `web/page-bridge.js` (les appels offerts) | [pages](features/README.md#pages) |
 | une bibliothèque de la boîte à outils d'animation | `template/toolkit/package.json` (version fixée), sa note dans `NOTES` de `web/help.js`, le tableau de [STACK.md](STACK.md#animation-toolkit) | shared |

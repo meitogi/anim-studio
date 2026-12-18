@@ -5,7 +5,7 @@
 Every feature of [features.json](features.json) gets one folder, `docs/features/<slug>/`, read in
 three levels : **simple** (30 s), **how it fits** (a few minutes), **technical** (for the one who
 changes it). The Markdown is the content ; a nicer form may render it later, from the same files.
-Example : [export/](export/README.md). `test/feature-pages.test.mjs` checks the shape below.
+Example : [export/](export/README.md). `test/shared/feature-pages.test.mjs` checks the shape below.
 
 ## The folder
 
