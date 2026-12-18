@@ -57,7 +57,7 @@ The Claude Code token : pasted in the page, checked, held in the server's memory
 
 - **Files** : [server/token.mjs](../../server/token.mjs) · [web/vault.js](../../web/vault.js) · [web/unlock.js](../../web/unlock.js) · [web/unlock.css](../../web/unlock.css)
 - **Tests that name them** (3) : [test/server.test.mjs](../../test/server.test.mjs) · [test/token-pin/unlock-dom.test.mjs](../../test/token-pin/unlock-dom.test.mjs) · [test/token-pin/vault.test.mjs](../../test/token-pin/vault.test.mjs)
-- **In the 0.1 docs** : [README.md#first-run](../../README.md#first-run) · [README.md#security](../../README.md#security) · [README.md#if-you-think-your-token-leaked](../../README.md#if-you-think-your-token-leaked) · [docs/STACK.md#the-token](../../docs/STACK.md#the-token)
+- **In the 0.1 docs** : [docs/features/token-pin/README.md](../../docs/features/token-pin/README.md) · [docs/features/token-pin/SECURITY.md](../../docs/features/token-pin/SECURITY.md) · [README.md#first-run](../../README.md#first-run) · [README.md#security](../../README.md#security) · [README.md#if-you-think-your-token-leaked](../../README.md#if-you-think-your-token-leaked) · [docs/STACK.md#the-token](../../docs/STACK.md#the-token)
 
 ## gallery
 
