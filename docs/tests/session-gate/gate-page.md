@@ -2,7 +2,7 @@
 
 # `test/session-gate/gate-page.test.mjs`
 
-The gate in place of the prompt box when a session is cold, long or a shipped example ; its two ways out ; the chips.
+The gate in place of the prompt box when a session is cold, long or a shipped example ; its ways out (the studio's recap, Claude's summary with its cost, stay) ; the chips.
 Chapter : [README.md](README.md)
 
 ## `test/session-gate/gate-page.test.mjs`
@@ -15,7 +15,7 @@ Nothing can be typed, attached or dropped into a session whose cache expired unt
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — cache 59 min old (ttl 60) : box, Joindre and Envoyer open ; 72 min : reason `'cold'`, all three off, text « Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher. », buttons « Nouvelle session avec un résumé » (`primary gate-go`) and « Continuer ici quand même » ; `#composer` has `gated`, Joindre `aria-disabled="true"`, the gate sits just before `#prompt` ; a drop on `#messages` is prevented and never reaches the chat's listener ; at 85 % the red band shows and the reason stays `'cold'` ; « Continuer ici » opens the box with focus on `#prompt` ; a fresh 5-minute cache gives `'long'`, then 6 min old `'cold'`.
+- **Checks** — cache 59 min old (ttl 60) : box, Joindre and Envoyer open ; 72 min : reason `'cold'`, all three off, text « Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher. », buttons, text, class and hover title : « Reprendre avec le récap du studio » (`primary gate-go`, « Le studio écrit le récap lui-même, sans appel à Claude : … »), « Reprendre avec le résumé de Claude (≈ une relecture de la conversation) » (`gate-summary`, « Claude relit toute la conversation une fois pour écrire le résumé. »), « Continuer ici quand même » (`gate-stay`) ; `#composer` has `gated`, Joindre `aria-disabled="true"`, the gate sits just before `#prompt` ; a drop on `#messages` is prevented and never reaches the chat's listener ; at 85 % the red band shows and the reason stays `'cold'` ; « Continuer ici » opens the box with focus on `#prompt` ; a fresh 5-minute cache gives `'long'`, then 6 min old `'cold'`.
 - **Data** — `cache` and `context` messages, times relative to `Date.now()`.
 - **Limits** — `files.js` is not loaded, so the drop is checked against the chat's listener only ; Envoyer is read on `#send` only.
 </details>
@@ -42,15 +42,37 @@ A conversation that fills the context is stopped with words that say why, before
 - **Limits** — no cache message, so cold and long are not combined ; the 80 % band is not tried here.
 </details>
 
-### `« Nouvelle session avec un résumé » : the handoff, the draft follows into the new box unsent, Copier copies it`
+### `« Reprendre avec le résumé de Claude » : the handoff, the draft follows into the new box unsent, Copier copies it`
 
-The way out of a long session carries the person's unsent text into the new session, and never sends it by itself.
+The paid way out of a long session carries the person's unsent text into the new session, and never sends it by itself.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — at 65 % the draft shows cut as « « Ajoute un rebond sur le titre et un léger flou de mouvement… » » with the full text as `title` ; the button reads « Nouvelle session avec un résumé (ton brouillon suit) » ; « Copier » copies the full text and turns to « Copié » ; the click sends exactly `[{type:'handoff'}]`, the button « Claude écrit » is disabled ; after the summary turn and the new session the box holds the full text, caret at the end, focused, and no `send` went out ; once the new session is B, B's draft is the text and A's is `''`.
+- **Checks** — at 65 % the draft shows cut as « « Ajoute un rebond sur le titre et un léger flou de mouvement… » » with the full text as `title` ; the recap button reads « Reprendre avec le récap du studio (ton brouillon suit) » ; « Copier » copies the full text and turns to « Copié » ; a click on « Reprendre avec le résumé » sends exactly `[{type:'handoff'}]`, the button « Claude écrit » and the recap button are disabled ; after the summary turn and the new session the box holds the full text, caret at the end, focused, and no `send` went out ; once the new session is B, B's draft is the text and A's is `''`.
 - **Data** — a typed French draft ; `context` 130 000 / 200 000 ; `navigator.clipboard.writeText` replaced by a recorder.
 - **Limits** — the summary turn is played by hand-sent messages, not by Claude ; the clipboard is a stub.
+</details>
+
+### `« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the draft follows into the new session unsent`
+
+The free way out asks nothing of Claude from the page, and the person's unsent text still follows into the new session.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — at 65 % with a draft, the click sends exactly `[{type:'recap'}]` ; the three buttons of `.gate-actions` are then disabled, texts unchanged ; after the new session the box holds « Ajoute un fondu de fin », once the new session is B its draft is the text and A's `''` ; no `send` and no `handoff` went out.
+- **Data** — a typed draft, `context` 130 000 / 200 000, the recap's first line sent by hand as the new session's `user` message.
+- **Limits** — the server's side (the recap built, the new session opened) is `recap.test.mjs` ; here it is played by hand-sent messages.
+</details>
+
+### `the summary’s cost : « surtout lue depuis le cache » on a long session the server says is warm, one wording otherwise`
+
+The price shown beside Claude's summary says the cheaper truth only when the page knows the cache is still warm.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — at 65 % with no `cache` message : « Reprendre avec le résumé de Claude (≈ une relecture de la conversation) » ; a `cache` 2 min old with ttl 5 : « … (≈ une relecture de la conversation, surtout lue depuis le cache) », hover title with « le cache est encore chaud » ; the same with ttl `null` : back to the plain wording.
+- **Data** — one `context`, two `cache` messages.
+- **Limits** — a cold session always gets the plain wording (asserted in the `cold` test only through its button list).
 </details>
 
 ### `a failed summary : the gate comes back, the draft stays where it was`
@@ -59,7 +81,7 @@ When Claude cannot write the summary, the person can try again and the draft is 
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — after the click and an `error` (« Le résumé pour la nouvelle session n'a pas pu être écrit. »), « Nouvelle session » is enabled again ; a new session opens empty and A's draft is still « Change la couleur ».
+- **Checks** — after the click and an `error` (« Le résumé pour la nouvelle session n'a pas pu être écrit. »), « Reprendre avec le résumé » is enabled again ; a new session opens empty and A's draft is still « Change la couleur ».
 - **Data** — inline text, context at 65 %.
 - **Limits** — the gate's visibility after the error is not asserted, only the button ; the error's text on screen is not read.
 </details>

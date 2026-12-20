@@ -5,9 +5,9 @@
 ![Trois raisons mènent à l'encart, deux clics en sortent](schema.png)
 
 Quand continuer une session coûte plus cher ou donne de moins bonnes réponses, la zone de
-saisie laisse place à un court encart : rien ne s'écrit avant un clic. Une nouvelle session
-part avec un résumé et le prompt que tu avais commencé ; « Continuer ici quand même » rend la
-zone de saisie.
+saisie laisse place à un encart : rien ne s'écrit avant un clic. Une nouvelle session
+part avec un récap (celui du studio, gratuit, ou celui de Claude, une relecture) et ton prompt
+commencé ; « Continuer ici quand même » rend la zone.
 
 ## Comment ça s'imbrique
 
@@ -21,9 +21,20 @@ Trois raisons, la première qui tient l'emporte :
   relire, environ 2× plus cher.
 - **Longue** : le contexte est plein à 60 % ou plus. Le bandeau rouge des 80 % reste.
 
-Pour le cache froid et la session longue, la sortie est « Nouvelle session avec un résumé » :
-l'ancienne session écrit un paragraphe (ce qui est fait, ce qu'il reste), la nouvelle démarre
-avec. Tant que l'encart est là, « Joindre », le glisser-déposer et « Envoyer » sont éteints.
+Pour le cache froid et la session longue, deux façons de reprendre dans une nouvelle session,
+la gratuite d'abord :
+
+- **« Reprendre avec le récap du studio »** — gratuit, aucun appel à Claude : le studio écrit
+  le récap lui-même d'après la conversation enregistrée (les fichiers de /work que la session a
+  écrits ou modifiés, 15 au plus, les 3 derniers prompts, le titre de la session). La nouvelle
+  session démarre avec.
+- **« Reprendre avec le résumé de Claude »** — en orange, avec « ≈ une relecture de la
+  conversation » : l'ancienne session écrit un paragraphe (ce qui est fait, ce qu'il reste), la
+  nouvelle démarre avec. Sur un cache froid, Claude relit toute la conversation une fois pour
+  l'écrire, le prix de continuer ; sur une session longue dont la page sait le cache encore
+  chaud, il dit « surtout lue depuis le cache ».
+
+Tant que l'encart est là, « Joindre », le glisser-déposer et « Envoyer » sont éteints.
 
 **Brouillons.** Chaque session garde le prompt commencé et pas envoyé, dans ce navigateur : il
 revient quand tu rouvres la session ou recharges la page, et part une fois envoyé. L'encart le

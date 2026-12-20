@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto'
 import { basename, dirname, join, extname, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
-import { query, listSessions, getSessionMessages } from '@anthropic-ai/claude-agent-sdk'
+import { query, listSessions, getSessionMessages, getSessionInfo } from '@anthropic-ai/claude-agent-sdk'
 import { hostAllowed, originAllowed } from './origin.mjs'
 import { createTokenStore } from './token.mjs'
 import { createChat } from './chat.mjs'
@@ -564,6 +564,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const chat = createChat({
 		query,
 		getSessionMessages,
+		getSessionInfo,
 		getToken: tokens.get,
 		version: VERSION,
 		cwd: WORK,

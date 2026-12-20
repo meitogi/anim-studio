@@ -66,6 +66,8 @@ What the tests read besides their own text :
   the tabs.
 - `test/session-gate/page.mjs` — the real `index.html` with `app.js`, `activity.js`, `drafts.js`
   and `gate.js` in jsdom, the WebSocket faked and what the page sends recorded.
+- `test/session-gate/recap-transcript.mjs` — a session's stored messages (prompts, edits under
+  `/work` and elsewhere, a sub-agent's write) and the studio recap they give.
 - `test/preview/check-run.mjs` — runs `runtime/check.mjs` on an animation written in a temporary
   folder.
 - `test/packs/store.mjs` — a pack store on disk without npm, as `runtime/anim-pack.mjs` leaves it.

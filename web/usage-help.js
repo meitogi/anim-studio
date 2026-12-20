@@ -39,7 +39,7 @@ export const USAGE_HELP = [
 		'L’encart à la place de la saisie',
 		[
 			`Il apparaît quand continuer coûte plus ou répond moins bien : le cache a expiré, la conversation remplit ${GATE_CONTEXT_AT} % du contexte ou plus, ou c’est une session d’exemple livrée avec le studio.`,
-			'« Nouvelle session avec un résumé » : Claude écrit un paragraphe sur ce qui est fait et ce qu’il reste, et la nouvelle session démarre avec. « Continuer ici quand même » rend la zone de saisie.',
+			'« Reprendre avec le récap du studio » : gratuit, le studio écrit lui-même la liste des fichiers que la session a touchés et tes derniers messages, et la nouvelle session démarre avec. « Reprendre avec le résumé de Claude » : Claude relit toute la conversation une fois pour écrire un paragraphe sur ce qui est fait et ce qu’il reste, environ le prix d’un message dans une session froide. « Continuer ici quand même » rend la zone de saisie.',
 			'Dans un exemple, « Refaire cet exemple » ouvre une nouvelle session avec le premier message de l’exemple, prêt à être modifié et envoyé. L’exemple reste intact.',
 			'Ce que tu as écrit sans l’envoyer est gardé pour chaque session, dans ce navigateur. L’encart le montre avec un bouton Copier, et il te suit dans la nouvelle session, sans être envoyé.',
 		],

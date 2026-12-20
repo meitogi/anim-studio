@@ -1,6 +1,7 @@
 // The gate in the page (web/gate.js) : in place of the prompt box when the
-// shown session is cold, long or a shipped example ; its two ways out ; the
-// draft shown with « Copier » and carried ; the chips open the Aide.
+// shown session is cold, long or a shipped example ; its ways out (the
+// studio's recap, Claude's summary with its cost, stay) ; the draft shown
+// with « Copier » and carried ; the chips open the Aide.
 
 import { after, test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -36,11 +37,21 @@ test('cold : the gate replaces the box past the cache lifetime ; Joindre, drop a
 		'Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher.',
 	)
 	assert.deepEqual(
-		[...$('gate').querySelectorAll('button')].map((b) => [b.textContent, b.className]),
+		[...$('gate').querySelectorAll('button')].map((b) => [b.textContent, b.className, b.title]),
 		[
-			['Nouvelle session avec un résumé', 'primary gate-go'],
-			['Continuer ici quand même', 'gate-stay'],
+			[
+				'Reprendre avec le récap du studio',
+				'primary gate-go',
+				'Le studio écrit le récap lui-même, sans appel à Claude : les fichiers touchés, tes derniers messages.',
+			],
+			[
+				'Reprendre avec le résumé de Claude (≈ une relecture de la conversation)',
+				'gate-summary',
+				'Claude relit toute la conversation une fois pour écrire le résumé.',
+			],
+			['Continuer ici quand même', 'gate-stay', ''],
 		],
+		'the free recap first, the summary as a warning with its cost',
 	)
 	assert.ok($('composer').classList.contains('gated'))
 	assert.equal($('composer').querySelector('label.attach').getAttribute('aria-disabled'), 'true')
@@ -93,7 +104,7 @@ test('long : 59 % open, 60 % gated, its own words', () => {
 	assert.equal($('context-warning').hidden, true, 'below 80 % : no red band')
 })
 
-test('« Nouvelle session avec un résumé » : the handoff, the draft follows into the new box unsent, Copier copies it', async () => {
+test('« Reprendre avec le résumé de Claude » : the handoff, the draft follows into the new box unsent, Copier copies it', async () => {
 	const { $, receive, sent, copied, type, button, w } = page()
 	show(receive, A)
 	type('Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
@@ -105,16 +116,17 @@ test('« Nouvelle session avec un résumé » : the handoff, the draft follows i
 		'« Ajoute un rebond sur le titre et un léger flou de mouvement… »',
 	)
 	assert.equal(draft.title, 'Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
-	assert.equal(button('Nouvelle session').textContent, 'Nouvelle session avec un résumé (ton brouillon suit)')
+	assert.equal(button('Reprendre avec le récap').textContent, 'Reprendre avec le récap du studio (ton brouillon suit)')
 	button('Copier').click()
 	await new Promise((r) => setTimeout(r, 0))
 	assert.deepEqual(copied, ['Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent'])
 	assert.equal(button('Copié').textContent, 'Copié')
 
 	const before = sent.length
-	button('Nouvelle session').click()
+	button('Reprendre avec le résumé').click()
 	assert.deepEqual(sent.slice(before), [{ type: 'handoff' }], 'the summary asked to this session, nothing else sent')
 	assert.equal(button('Claude écrit').disabled, true)
+	assert.equal(button('Reprendre avec le récap').disabled, true, 'one way out at a time')
 
 	// The server : the old session writes the paragraph, then shows the new one and sends it there.
 	receive({ type: 'state', busy: true, sessionId: A, project: null, pending: [] })
@@ -135,14 +147,68 @@ test('« Nouvelle session avec un résumé » : the handoff, the draft follows i
 	assert.equal(w.draftOf(A), '', 'the draft moved : the old session keeps none')
 })
 
+test('« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the draft follows into the new session unsent', async () => {
+	const { $, receive, sent, type, button, w } = page()
+	show(receive, A)
+	type('Ajoute un fondu de fin')
+	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
+	const before = sent.length
+	button('Reprendre avec le récap').click()
+	assert.deepEqual(
+		sent.slice(before),
+		[{ type: 'recap' }],
+		'the studio builds the recap : nothing asked of Claude here',
+	)
+	assert.deepEqual(
+		[...$('gate').querySelectorAll('.gate-actions button')].map((b) => [b.textContent, b.disabled]),
+		[
+			['Reprendre avec le récap du studio (ton brouillon suit)', true],
+			['Reprendre avec le résumé de Claude (≈ une relecture de la conversation)', true],
+			['Continuer ici quand même', true],
+		],
+	)
+	// The server opens the new session with the recap as its first message.
+	fresh(receive)
+	assert.equal($('prompt').value, 'Ajoute un fondu de fin')
+	receive({ type: 'user', text: 'Récap écrit par le studio pour reprendre la session « Logo ».' })
+	receive({ type: 'state', busy: true, sessionId: B, project: null, pending: [] })
+	assert.equal(w.draftOf(B), 'Ajoute un fondu de fin')
+	assert.equal(w.draftOf(A), '')
+	assert.equal(sent.filter((m) => m.type === 'send' || m.type === 'handoff').length, 0)
+})
+
+test('the summary’s cost : « surtout lue depuis le cache » on a long session the server says is warm, one wording otherwise', () => {
+	const { receive, button } = page()
+	show(receive, A)
+	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
+	assert.equal(
+		button('Reprendre avec le résumé').textContent,
+		'Reprendre avec le résumé de Claude (≈ une relecture de la conversation)',
+		'no cache reading yet : the plain wording',
+	)
+	const now = Date.now()
+	receive({ type: 'cache', at: now - min(2), now, ttl: 5 })
+	assert.equal(
+		button('Reprendre avec le résumé').textContent,
+		'Reprendre avec le résumé de Claude (≈ une relecture de la conversation, surtout lue depuis le cache)',
+	)
+	assert.match(button('Reprendre avec le résumé').title, /le cache est encore chaud/)
+	receive({ type: 'cache', at: now - min(2), now, ttl: null })
+	assert.equal(
+		button('Reprendre avec le résumé').textContent,
+		'Reprendre avec le résumé de Claude (≈ une relecture de la conversation)',
+		'a lifetime the server does not know : the plain wording',
+	)
+})
+
 test('a failed summary : the gate comes back, the draft stays where it was', () => {
 	const { $, receive, type, button, w } = page()
 	show(receive, A)
 	type('Change la couleur')
 	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
-	button('Nouvelle session').click()
+	button('Reprendre avec le résumé').click()
 	receive({ type: 'error', message: "Le résumé pour la nouvelle session n'a pas pu être écrit." })
-	assert.equal(button('Nouvelle session').disabled, false)
+	assert.equal(button('Reprendre avec le résumé').disabled, false)
 	fresh(receive)
 	assert.equal($('prompt').value, '', 'no carry left over for a later new session')
 	assert.equal(w.draftOf(A), 'Change la couleur')
