@@ -1,5 +1,6 @@
-/* The session gate (gate.js) : in the composer, in place of the prompt box. */
-.gate { display: grid; gap: .45rem; padding: .35rem .4rem .2rem; font-size: var(--fs-chat); }
+/* The session gate (gate.js) : in the composer, in place of the prompt box ; no side padding of
+   its own, so its text and first button start on « Joindre »'s left edge (the composer's padding). */
+.gate { display: grid; gap: .45rem; padding: .35rem 0 .2rem; font-size: var(--fs-chat); }
 .gate p { margin: 0; }
 .gate-reason strong { font-weight: 600; }
 .gate-draft { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; color: var(--fg); }
