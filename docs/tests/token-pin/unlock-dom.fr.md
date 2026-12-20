@@ -30,6 +30,19 @@ que le code.
   IndexedDB ; des attentes fixes de 60 à 150 ms.
 </details>
 
+### `the digit just typed shows for a moment, then turns into a dot ; the others stay dots`
+
+Taper un code sans le voir fait des erreurs ; le montrer en entier se lit par-dessus l'épaule. Comme sur un téléphone, seul le dernier chiffre s'affiche, un court instant.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — `4` affiche `4` ; `48` affiche un point puis `8` ; après 900 ms, deux points ;
+  effacer un chiffre n'affiche rien ; un `482913` collé affiche cinq points et `3`.
+- **Données** — le faux token collé, le champ « Choisis un code ».
+- **Limites** — le délai de 800 ms est attendu par une vraie pause de 900 ms, pas une fausse
+  horloge ; les champs de déverrouillage et « Retape-le » partagent le même code, pas retestés.
+</details>
+
 ### `codes that differ, or too short, are refused and nothing is stored`
 
 Un code mal tapé doit être repéré avant que le token ne soit scellé derrière un code que personne ne
