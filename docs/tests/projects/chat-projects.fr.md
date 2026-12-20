@@ -27,8 +27,8 @@ Rouvrir une session des jours plus tard donne toujours à Claude les règles du 
 <details><summary>Vérifie, données, limites</summary>
 
 - **Vérifie** — reprendre SID tourne avec `resume` SID, le dossier nitrites, le projet `nitrites` ; reprendre une session non rangée ne reçoit ni dossier ni variable, projet `null` ; une nouvelle session hors projet de même ; une nouvelle session avec le projet `'../etc'` reçoit `null`.
-- **Données** — SID rangé dans `nitrites` par le test précédent ; un autre identifiant dans aucun `project.json`.
-- **Limites** — dépend du test précédent qui a rangé SID ; `'../etc'` est le seul mauvais nom essayé.
+- **Données** — SID rangé dans `nitrites` par le test lui-même (`projects.add`) ; un autre identifiant dans aucun `project.json`.
+- **Limites** — tourne seul comme dans le fichier (ranger SID est sa première étape) ; `'../etc'` est le seul mauvais nom essayé.
 </details>
 
 ### `chat : moving the open session to another project restarts claude with that project's CLAUDE.md`

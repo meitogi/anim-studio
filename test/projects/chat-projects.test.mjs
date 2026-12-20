@@ -136,6 +136,8 @@ test(
 )
 
 test("chat : resume finds the session's project and starts the same way ; a session in no project gets neither", async () => {
+	// The session is filed here, not left to the first test : this test runs alone too.
+	await projects.add('nitrites', 'sessions', SID)
 	const { c, runs } = chatIn(() => reply(SID, 'ok'))
 	await chat.handle(c, { type: 'resume', sessionId: SID })
 	assert.equal(runs[0].options.resume, SID)

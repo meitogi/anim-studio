@@ -249,7 +249,10 @@ const at = (days, h, m = 0) => {
 const win = (percent, resetsAt, status = 'allowed') => ({ percent, resetsAt, status })
 
 test('limits : nothing until a window is known, then only the windows known', () => {
-	const { $, receive } = page()
+	const { w, $, receive } = page()
+	// The page's clock stands just after midnight, so « today 23 h 59 » is always still ahead.
+	const now = at(0, 0, 1)
+	w.Date.now = () => now
 	assert.equal($('limit-5h').hidden, true)
 	assert.equal($('limit-week').hidden, true)
 	receive({ type: 'limits', source: 'headers' })
@@ -293,7 +296,7 @@ test('limits : nothing until a window is known, then only the windows known', ()
 	receive({ type: 'reset' })
 	assert.equal($('limit-5h').hidden, false)
 	// A window whose reset time has passed is unknown again.
-	receive({ type: 'limits', five_hour: win(34, Date.now() - 1000), seven_day: win(12, monday), source: 'usage' })
+	receive({ type: 'limits', five_hour: win(34, now - 1000), seven_day: win(12, monday), source: 'usage' })
 	assert.equal($('limit-5h').hidden, true)
 	assert.equal($('limit-week').hidden, false)
 })

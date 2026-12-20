@@ -154,8 +154,7 @@ The real derivation must stay fast enough to unlock the studio without a long wa
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — one `seal` with a default vault takes under 5 000 ms.
+- **Checks** — one `seal` with a default vault takes under 5 000 ms ; the record it stored holds `iterations` equal to `ITERATIONS` and at least 600 000.
 - **Data** — the memory store, the default count.
-- **Limits** — a ceiling that depends on the machine ; a default vault using fewer iterations would
-  pass too : the count really used is not read back.
+- **Limits** — a ceiling that depends on the machine ; the count is read back from the stored record, not from the derivation itself.
 </details>

@@ -27,9 +27,9 @@ Un dessin qui casse en cours de route donnerait un Aperçu figé ; la vérificat
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — code de sortie 1 ; la sortie contient « trait cassé ».
+- **Vérifie** — code de sortie 1 ; toute la sortie est `ÉCHEC : à 0.7 s : trait cassé`, le premier temps où le dessin lève l'erreur.
 - **Données** — la recette avec `if (s.text > 0.5) throw new Error('trait cassé')` avant son `clearRect`.
-- **Limites** — le nom dit « avec ce temps », mais aucun temps n'est comparé : seulement le texte de l'erreur.
+- **Limites** — le temps est celui de la recette (0.7 s) : une recette d'une autre durée le déplace.
 </details>
 
 ### `check : a missing register() is said`

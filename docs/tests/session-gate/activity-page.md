@@ -72,7 +72,7 @@ The limit chips never show a fake 0 % : each appears only once its window is kno
 
 - **Checks** — both hidden at first and after a `limits` message with no window ; 5 h at 34 % : « 34 % », an icon, aria-label « 5 h : 34 %. Les limites de ton abonnement Claude… », tooltip « 5 heures glissantes : 34 % utilisés, se réinitialise demain à 15 h 20. » and « Ces valeurs se mettent à jour après chaque réponse de Claude. » ; from `usage` : the week chip « 12 % », « 7 jours : 12 % utilisés, se réinitialise <weekday> à 9 h. », the Opus line, no « après chaque réponse » ; after `reset` the 5 h chip stays ; a past reset time hides it.
 - **Data** — the file's `at(days, h, m)` (local time) and `win(percent, resetsAt)` helpers ; the weekday from `toLocaleDateString('fr-FR')`.
-- **Limits** — one window is set for today 23:59 : a run in the last minute of the day sees it already past and fails.
+- **Limits** — the page's clock is pinned just after midnight (`w.Date.now`), so a window set for today 23:59 is always still ahead, whatever the real time ; only this page's clock is pinned, the test's own `at()` reads the real date.
 </details>
 
 ### `limits : orange from 80 %, red when the window is rejected`

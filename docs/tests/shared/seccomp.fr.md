@@ -37,8 +37,8 @@ Dit quelles portes restent fermées — les clés, BPF, rejoindre un autre espac
 <details><summary>Vérifie, données, limites</summary>
 
 - **Vérifie** — aucun de `keyctl`, `add_key`, `request_key`, `bpf`, `setns`, `clone3`, `open_tree`, `move_mount`, `fsopen` n'est dans les règles ajoutées ; le masque de `clone` laisse libres les espaces USER, PID et de montage, et retient NET.
-- **Données** — les deux règles écrites dans le test.
-- **Limites** — il lit la copie des règles du test lui-même (le test précédent la lie au fichier) ; neuf noms seulement.
+- **Données** — les règles que `seccomp.json` ajoute au profil par défaut épinglé.
+- **Limites** — neuf noms seulement ; une règle ajoutée qui autoriserait un nom hors de la liste passerait.
 </details>
 
 ### `seccomp : compose.yaml gives the app the profile, never unconfined`

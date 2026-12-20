@@ -131,9 +131,13 @@ test('forget erases the record', async () => {
 })
 
 test('the shipped count, measured here : one derivation of 600 000 iterations', async () => {
-	const real = createVault({ store: memoryStore() })
+	const store = memoryStore()
+	const real = createVault({ store })
 	const t = performance.now()
 	await real.seal(TOKEN, '482913', 'pin')
 	const ms = performance.now() - t
 	assert.ok(ms < 5000, `${Math.round(ms)} ms`)
+	// The count a default vault really used, read back from what it stored.
+	assert.equal(store.peek().iterations, ITERATIONS)
+	assert.ok(store.peek().iterations >= 600_000)
 })

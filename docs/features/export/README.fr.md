@@ -79,12 +79,14 @@ navigateur demande d'abord). Seul le fichier vidéo est gardé. Les formes : [DA
 ### Tests
 
 - Le cahier de tests, chaque test expliqué (pourquoi, ce qu'il vérifie, ses limites) : [tests/export/](../../tests/export/README.fr.md)
-- `test/queue.test.mjs` — la barre et la file dans jsdom, sur le vrai `index.html` : ordre,
+- `test/export/queue.test.mjs` — la barre et la file dans jsdom, sur le vrai `index.html` : ordre,
   annulation, lignes de résultat, téléchargement, compteur, notifications.
-- `test/blur.test.mjs` — les instants des sous-images et la moyenne en lumière linéaire.
-- `test/export-preview.test.mjs` — « Comme la vidéo » d'Aperçu, placé comme un export.
-- Pas testé : WebCodecs et mediabunny eux-mêmes (jsdom n'a ni l'un ni l'autre) — `encodeJob()` (le
-  cadre caché et l'encodeur) est remplacé par une promesse que le test règle.
+- `test/export/blur.test.mjs` — les instants des sous-images et la moyenne en lumière linéaire.
+- `test/export/export-preview.test.mjs` — « Comme la vidéo » d'Aperçu, placé comme un export.
+- Pas testé : WebCodecs et mediabunny eux-mêmes (jsdom n'a ni l'un ni l'autre) — `encode()` est
+  remplacé par un enregistreur, et dans la plupart des tests `encodeJob()` (le cadre caché et
+  l'encodeur) par une promesse que le test règle ; un test exécute le vrai `encodeJob()` et lit ce
+  qu'il passe à `encode()`.
 
 ### Invariants
 

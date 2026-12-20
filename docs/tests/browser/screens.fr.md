@@ -86,7 +86,7 @@ Garde les boîtes de dialogue sans débordement à 1280×720 et 1440×900, chaqu
 - **Pilote** — `/` clair et sombre : Paramètres, Aide, la boîte de confirmation, le panneau Exports, Galerie, le terminal, Aperçu ; les zones défilantes de chaque dialogue à deux tailles ; puis le × de Fichiers, Vidéos, Terminal et Pages ; le vol d'un export capturé à 0, 200 et 440 ms, les tâches annulées.
 - **Vérifie** — aucune zone défilante ne déborde (sauf le corps de l'onglet Bibliothèques, en vertical, et celui de Raccourcis à 720 px de haut) ; la liste d'onglets reste visible ; un dialogue garde une largeur sur tous ses onglets ; chaque onglet de vue a son × et celui du terminal dit `Fermer (arrête ce terminal)` ; fermer revient à Galerie ; la pastille volante disparaît.
 - **Données** — le studio qui tourne, sans token ; lance trois exports d'`exemple` dans le format choisi à l'écran (MP4 sauf changement) et annule ceux en cours.
-- **Limites** — la première étape ne fait que des images et n'affirme rien ; les exceptions sont fixées par nom d'onglet ; avec `phase=before` les étapes de fermeture et de vol ne tournent pas.
+- **Limites** — la première étape ne fait que des images (chaque dialogue, onglet et vue est attendu, aucune image n'est comparée) ; l'étape du vol échoue maintenant si l'export n'a mis aucune tâche en file ou une tâche aussitôt en échec (pas rejouée depuis : le navigateur de l'agent n'ouvre pas l'origine du studio) ; les exceptions sont fixées par nom d'onglet ; avec `phase=before` les étapes de fermeture et de vol ne tournent pas.
 </details>
 
 ## `test/browser/walk-fixes.mjs`

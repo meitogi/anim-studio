@@ -284,11 +284,13 @@ export default async (ctx) => {
 		await js('window.__flight.play(); return true')
 		// Landed : the chip is gone (queue.js pulses the counter in the same handler — jsdom test).
 		await wait('the chip landed', "!document.querySelector('.export-flight')", 3000)
-		say(
-			await js(
-				"return 'job : ' + [...document.querySelectorAll('#exports-list .export-job')].map(li => li.dataset.state + ' ' + li.querySelector('.export-job-text').textContent).join(' | ')",
-			),
+		const states = await js(
+			"return [...document.querySelectorAll('#exports-list .export-job')].map(li => li.dataset.state + ' ' + li.querySelector('.export-job-text').textContent)",
 		)
+		say(`job : ${states.join(' | ')}`)
+		// The flight must have queued a job, and one that did not fail at once.
+		if (!states.length) throw new Error('the export left no job in the queue')
+		if (states.some((t) => t.startsWith('error'))) throw new Error(`a job failed : ${states.join(' | ')}`)
 		// « En grand », then a 400 px window (the panel is a sheet over the header) : the chip still flies to « Exports ».
 		const midFlight = async (label) => {
 			await js("document.getElementById('export-start').click(); return true")

@@ -41,7 +41,8 @@ function request(method, path, body, headers = { origin: `http://localhost:${por
 			res.on('end', () => resolve({ status: res.statusCode, body: text ? JSON.parse(text) : null }))
 		})
 		req.on('error', reject)
-		req.end(body === undefined ? undefined : JSON.stringify(body))
+		// A string is sent as is (a body that is not JSON) ; anything else is JSON.
+		req.end(body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body))
 	})
 }
 
@@ -177,6 +178,11 @@ test('ids : not a uuid, a path, an empty or too long list, not JSON — 400, not
 	}
 	for (const ids of [[], ['../x'], [S(1), 'x'], [S(1), 3], 'all', Array(MAX_IDS + 1).fill(S(1))]) {
 		assert.equal((await request('POST', '/api/sessions/delete', { ids })).status, 400, JSON.stringify(ids).slice(0, 40))
+	}
+	for (const raw of ['{', 'not json', '{"ids":[', '']) {
+		const res = await request('POST', '/api/sessions/delete', raw)
+		assert.equal(res.status, 400, JSON.stringify(raw))
+		assert.deepEqual(res.body, { error: 'bad request' })
 	}
 	assert.equal((await request('GET', `/api/sessions/${S(1)}`)).status, 405)
 	assert.deepEqual(left(S(1)), ENTRIES(S(1)))

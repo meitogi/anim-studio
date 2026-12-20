@@ -86,7 +86,7 @@ Prouve que chaque animation « Vitrine » livrée joue et se parcourt : début, 
 - **Pilote** — `/galerie` en sombre à 1440, pour chaque animation : Ouvrir, Aperçu « en grand », rejouer, puis le curseur à 10 %, 50 % et 95 % de sa durée.
 - **Vérifie** — l'horloge avance en 2 s ; chaque cible du curseur atteinte à 0,05 s près, en pause ; pas de « En attente ».
 - **Données** — les 13 animations de la liste de la suite dans `work/animations` ; sans token, sans chat.
-- **Limites** — périmé : les commentaires parlent des « huit » animations, la liste en contient 13 (les cinq `ouverture-*` ajoutées) ; mouvement et curseur seulement, jamais ce qui est dessiné ; jusqu'à 45 s pour que l'horloge démarre, par animation.
+- **Limites** — mouvement et curseur seulement, jamais ce qui est dessiné ; jusqu'à 45 s pour que l'horloge démarre, par animation.
 </details>
 
 ## `test/browser/fresh-examples.mjs`

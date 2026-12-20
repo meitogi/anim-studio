@@ -1,7 +1,7 @@
-// The eight « Vitrine » animations judged in Aperçu, no token needed : for each, the
+// The thirteen « Vitrine » animations judged in Aperçu, no token needed : for each, the
 // clock moves (it plays, no « En attente »), then the stage is paused at the beginning,
 // the middle and the end (10 %, 50 %, 95 % of its duration) — dark, 1440 wide, « en grand ».
-//   --set only=name1,name2   (default : all eight)
+//   --set only=name1,name2   (default : all thirteen)
 //
 // Run (instance b) :
 //   CDP_INSTANCE=b AGENT_BROWSER_ORIGINS="$(sed -n 's/^AGENT_BROWSER_ORIGINS=//p' /workspace/.devcontainer/.env)" \

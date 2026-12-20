@@ -101,8 +101,10 @@ points to outside.
   files, `notes-link.txt` and `photo été.txt` ; `CREDITS.md` and `clip.bin` extract byte for byte ;
   zipping the root gives `work.zip`.
 - **Data** — the fixture, plus `photo été.txt` left by the upload test (this test runs after it).
-- **Limits** — the « no `SECRET` » check reads compressed bytes, so it cannot see a leak : the name
-  list is the real check. Needs `unzip` on the machine.
+- **Limits** — the zip is stored, not compressed, so the « no `SECRET` » check reads the real bytes
+  and does see a leak. A leak needs two guards broken at once, the walk's `isInside` and the
+  `openInside` check of each file : removing only one leaves the test green (the other still
+  holds). Needs `unzip` on the machine.
 </details>
 
 ### `files : 1 GB sparse upload is streamed — server memory stays flat`

@@ -115,9 +115,20 @@ Each line of the queue must say how its video is made, and the blur chosen must 
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — lines « MP4 · 60 i/s · à télécharger » and « WebM · 30 i/s · flou ×4 » ; the job's blur is 4 ; the text of `web/queue.js` holds `encode({… blur: job.blur`.
+- **Checks** — lines « MP4 · 60 i/s · à télécharger » and « WebM · 30 i/s · flou ×4 » ; the job's blur is 4.
 - **Data** — two jobs.
-- **Limits** — the last check reads the source with a regular expression : no encoder receives the value.
+- **Limits** — `encodeJob()` is replaced here ; the next entry runs the real one.
+</details>
+
+### `queue : the page's own encodeJob() hands the job's blur, fill and frame rate to encode()`
+
+The blur chosen in the bar must reach the encoder : a job that dropped it would export sharp frames under a « flou ×4 » line.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — the page's real `encodeJob()` makes its hidden frame (`iframe.export-frame`, `…/animations/nitrites/`) ; once the frame says `anim:ready`, `encode()` is called once with format `webm`, info `{ duration: 2, fps: 30, width: 1920, height: 1080 }` (the job's 30 i/s over the frame's 60), fill `#00b140`, blur 4, and a `frame` function.
+- **Data** — one job with fps 30, blur 4, fill `#00b140` ; `encode()` is a recorder ; the frame's `anim:ready` is a message sent from the preview origin.
+- **Limits** — the frame is an empty jsdom iframe and `encode()` a recorder : nothing is encoded, `frameAt` is not called.
 </details>
 
 ### `queue : the header popover opens and closes (button, Esc, a click outside)`

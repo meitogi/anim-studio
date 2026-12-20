@@ -37,8 +37,8 @@ States which doors stay shut — keys, BPF, joining another namespace, the new m
 <details><summary>Checks, data, limits</summary>
 
 - **Checks** — none of `keyctl`, `add_key`, `request_key`, `bpf`, `setns`, `clone3`, `open_tree`, `move_mount`, `fsopen` is in the added rules ; the clone mask leaves USER, PID and mount namespaces free and holds NET.
-- **Data** — the two rules written in the test.
-- **Limits** — it reads the test's own copy of the rules (the previous test ties it to the file) ; nine names only.
+- **Data** — the rules `seccomp.json` holds beyond the pinned default profile.
+- **Limits** — nine names only ; an added rule that allowed a name outside the list passes.
 </details>
 
 ### `seccomp : compose.yaml gives the app the profile, never unconfined`

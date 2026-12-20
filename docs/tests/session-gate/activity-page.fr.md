@@ -72,7 +72,7 @@ Les pastilles de limite ne montrent jamais un faux 0 % : chacune n'apparaît qu'
 
 - **Vérifie** — les deux cachées au début et après un `limits` sans fenêtre ; 5 h à 34 % : « 34 % », une icône, aria-label « 5 h : 34 %. Les limites de ton abonnement Claude… », infobulle « 5 heures glissantes : 34 % utilisés, se réinitialise demain à 15 h 20. » et « Ces valeurs se mettent à jour après chaque réponse de Claude. » ; depuis `usage` : la pastille semaine « 12 % », « 7 jours : 12 % utilisés, se réinitialise <jour> à 9 h. », la ligne Opus, pas de « après chaque réponse » ; après `reset` la pastille 5 h reste ; une heure de remise passée la cache.
 - **Données** — les aides `at(days, h, m)` (heure locale) et `win(percent, resetsAt)` du fichier ; le jour de la semaine par `toLocaleDateString('fr-FR')`.
-- **Limites** — une fenêtre est posée à aujourd'hui 23 h 59 : un lancement dans la dernière minute du jour la voit déjà passée et échoue.
+- **Limites** — l'horloge de la page est figée juste après minuit (`w.Date.now`) : une fenêtre posée à aujourd'hui 23 h 59 est toujours à venir, quelle que soit l'heure réelle ; seule l'horloge de la page est figée, le `at()` du test lit la vraie date.
 </details>
 
 ### `limits : orange from 80 %, red when the window is rejected`

@@ -86,7 +86,7 @@ Proves each shipped « Vitrine » animation plays and can be scrubbed : beginnin
 - **Drives** — `/galerie` dark at 1440, per animation : Ouvrir, Aperçu « en grand », replay, then the scrub at 10 %, 50 % and 95 % of its duration.
 - **Checks** — the clock moves over 2 s ; each scrub target reached within 0.05 s, paused ; no « En attente ».
 - **Data** — the 13 animations of the suite's list in `work/animations` ; no token, no chat.
-- **Limits** — stale : the comments say « the eight » animations, the list holds 13 (the five `ouverture-*` added) ; motion and scrub only, never what is drawn ; up to 45 s for the clock to start, per animation.
+- **Limits** — motion and scrub only, never what is drawn ; up to 45 s for the clock to start, per animation.
 </details>
 
 ## `test/browser/fresh-examples.mjs`

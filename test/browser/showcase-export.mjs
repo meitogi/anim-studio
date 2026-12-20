@@ -1,7 +1,7 @@
-// The eight « Vitrine » animations exported as WebM through the page's own export
+// The thirteen « Vitrine » animations exported as WebM through the page's own export
 // (browser b has no H.264 encoder), queued one after the other ; then each WebM is
 // probed. MP4 H.264 for review is made afterwards with ffmpeg (logs/session5/to-mp4.sh).
-//   --set only=name1,name2   (default : all eight)
+//   --set only=name1,name2   (default : all thirteen)
 //
 // Run (instance b) :
 //   CDP_INSTANCE=b AGENT_BROWSER_ORIGINS="$(sed -n 's/^AGENT_BROWSER_ORIGINS=//p' /workspace/.devcontainer/.env)" \
@@ -22,6 +22,11 @@ const ALL = [
 	'microplastiques-bouteille',
 	'rafale-ingredients',
 	'sel-coeur-artere',
+	'ouverture-typo',
+	'ouverture-3d',
+	'ouverture-flat',
+	'ouverture-melange',
+	'ouverture-finale',
 ]
 export const meta = {
 	url: 'http://localhost:26300/galerie',

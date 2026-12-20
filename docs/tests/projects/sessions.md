@@ -48,9 +48,9 @@ A crafted id can never reach a file outside the session's own.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — `nope`, `..%2F..%2Fhistory`, `<S1>.jsonl`, `<S1>%2F..` : 400 « Identifiant de session invalide. » ; ids `[]`, `['../x']`, `[S1,'x']`, `[S1, 3]`, `'all'`, `MAX_IDS + 1` : 400 ; `GET` 405 ; S1 whole.
+- **Checks** — `nope`, `..%2F..%2Fhistory`, `<S1>.jsonl`, `<S1>%2F..` : 400 « Identifiant de session invalide. » ; ids `[]`, `['../x']`, `[S1,'x']`, `[S1, 3]`, `'all'`, `MAX_IDS + 1` : 400 ; bodies `{`, `not json`, `{"ids":[`, `''` posted as JSON : 400 `{ error: 'bad request' }` ; `GET` 405 ; S1 whole.
 - **Data** — `MAX_IDS` from `server/sessions.mjs`.
-- **Limits** — « not JSON » is in the name but every body sent is valid JSON : a malformed body is not tried.
+- **Limits** — a malformed body is tried with four shapes only (`{`, `not json`, `{"ids":[`, empty) ; none is a valid JSON of the wrong type.
 </details>
 
 ### `links : a transcript or a session folder that is a link, or a link in place of a folder of Claude's home — refused, nothing followed`

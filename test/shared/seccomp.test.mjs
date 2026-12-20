@@ -42,7 +42,11 @@ test("seccomp : the profile is Docker's default plus only the listed additions",
 })
 
 test('seccomp : what stays refused is not in any added rule', () => {
-	const added = ADDITIONS.flatMap((rule) => rule.names)
+	// What seccomp.json adds on top of the pinned default, read from the file itself.
+	const base = JSON.parse(DEFAULT_RAW)
+	const rules = JSON.parse(read('../../seccomp.json')).syscalls.slice(base.syscalls.length)
+	assert.ok(rules.length > 0, 'the profile adds rules')
+	const added = rules.flatMap((rule) => rule.names)
 	for (const name of [
 		'keyctl',
 		'add_key',
@@ -56,7 +60,7 @@ test('seccomp : what stays refused is not in any added rule', () => {
 	]) {
 		assert.ok(!added.includes(name), name)
 	}
-	const mask = ADDITIONS[0].args[0].value
+	const mask = rules.find((rule) => rule.names.includes('clone')).args[0].value
 	assert.equal(mask & 0x10000000, 0, 'CLONE_NEWUSER allowed')
 	assert.equal(mask & 0x20000000, 0, 'CLONE_NEWPID allowed')
 	assert.equal(mask & 0x00020000, 0, 'CLONE_NEWNS allowed')

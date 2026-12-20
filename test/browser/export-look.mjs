@@ -411,6 +411,10 @@ export function measure(run, jobs, say) {
 		say(line)
 		lines.push(line)
 		rows.push({ m, pngs, bands, s })
+		// The reference is the 180° shutter itself : at an edge moving fast, a blurred export is
+		// closer to it than the sharp one. A blur that changes nothing fails here.
+		if (!(s.blur8.region > s.none30.region))
+			throw new Error(`t=${m.t} s : blur ×8 is no closer to the reference than no blur (${line})`)
 	}
 	// Contact sheet : one row per moment, columns no blur / ×4 / ×8 / reference.
 	const inputs = []

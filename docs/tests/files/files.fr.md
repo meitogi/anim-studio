@@ -105,8 +105,10 @@ fichiers qu'un lien désigne à l'extérieur.
   `CREDITS.md` et `clip.bin` s'extraient à l'octet près ; le zip de la racine s'appelle `work.zip`.
 - **Données** — le dossier de test, plus `photo été.txt` laissé par le test d'envoi (ce test passe
   après lui).
-- **Limites** — la recherche de `SECRET` lit des octets compressés, elle ne peut pas voir une fuite :
-  la vraie vérification est la liste des noms. Il faut `unzip` sur la machine.
+- **Limites** — le zip est stocké, pas compressé : la recherche de `SECRET` lit les vrais octets et voit
+  une fuite. Une fuite exige deux gardes cassées à la fois, le `isInside` du parcours et le contrôle
+  `openInside` de chaque fichier : n'en retirer qu'une laisse le test vert (l'autre tient encore).
+  Il faut `unzip` sur la machine.
 </details>
 
 ### `files : 1 GB sparse upload is streamed — server memory stays flat`

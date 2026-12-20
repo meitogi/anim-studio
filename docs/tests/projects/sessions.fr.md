@@ -48,9 +48,9 @@ Un identifiant fabriqué ne peut jamais atteindre un fichier hors de ceux de la 
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — `nope`, `..%2F..%2Fhistory`, `<S1>.jsonl`, `<S1>%2F..` : 400 « Identifiant de session invalide. » ; ids `[]`, `['../x']`, `[S1,'x']`, `[S1, 3]`, `'all'`, `MAX_IDS + 1` : 400 ; `GET` 405 ; S1 entière.
+- **Vérifie** — `nope`, `..%2F..%2Fhistory`, `<S1>.jsonl`, `<S1>%2F..` : 400 « Identifiant de session invalide. » ; ids `[]`, `['../x']`, `[S1,'x']`, `[S1, 3]`, `'all'`, `MAX_IDS + 1` : 400 ; corps `{`, `not json`, `{"ids":[`, vide envoyés en JSON : 400 `{ error: 'bad request' }` ; `GET` 405 ; S1 entière.
 - **Données** — `MAX_IDS` de `server/sessions.mjs`.
-- **Limites** — « pas du JSON » est dans le nom mais chaque corps envoyé est du JSON valide : un corps mal formé n'est pas essayé.
+- **Limites** — un corps mal formé n'est essayé que sous quatre formes (`{`, `not json`, `{"ids":[`, vide) ; aucune n'est un JSON valide du mauvais type.
 </details>
 
 ### `links : a transcript or a session folder that is a link, or a link in place of a folder of Claude's home — refused, nothing followed`

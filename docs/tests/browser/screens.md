@@ -86,7 +86,7 @@ Keeps dialogs from overflowing at 1280×720 and 1440×900, every view tab closab
 - **Drives** — `/` light and dark : Paramètres, Aide, the confirm dialog, the Exports popover, Galerie, the terminal, Aperçu ; each dialog's scroll boxes at two sizes ; then the × of Fichiers, Vidéos, Terminal and Pages ; an export's flight captured at 0, 200 and 440 ms, the jobs cancelled.
 - **Checks** — no scroll box overflows (except the Bibliothèques tab's body, vertically, and Raccourcis' at 720 px high) ; the tab list stays in view ; a dialog keeps one width across its tabs ; each view tab has its × and the terminal's says `Fermer (arrête ce terminal)` ; closing returns to Galerie ; the flying chip disappears.
 - **Data** — the running studio, no token ; starts three exports of `exemple` in the format selected on screen (MP4 unless changed) and cancels the running ones.
-- **Limits** — the first step only takes pictures and asserts nothing ; the exceptions are fixed by tab name ; with `phase=before` the close and flight steps do not run.
+- **Limits** — the first step only takes pictures (each dialog, tab and view is waited for, no picture is compared) ; the flight step now fails when the export queued no job or one that failed at once (not run since : the agent browser cannot open the studio origin) ; the exceptions are fixed by tab name ; with `phase=before` the close and flight steps do not run.
 </details>
 
 ## `test/browser/walk-fixes.mjs`

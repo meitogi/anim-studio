@@ -91,9 +91,9 @@ Typing « g » in the prompt box must write a g, not open the gallery.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — `g` and `/` in `#prompt`, `g` on `#gallery-sort`, `n` in `#token-input` all go through ; nothing clicked.
+- **Checks** — `g` and `/` in `#prompt`, `g` on `#gallery-sort`, `n` in `#token-input` all go through ; nothing clicked ; then, on a registry with a Space and an Enter action, Space and Enter on a `<button>`, `<a>`, `<summary>` and `<select>` run nothing (the browser's click) while on a `<div>` both run.
 - **Data** — the real `index.html`, events sent to the fields.
-- **Limits** — the name promises Space on a button, but this test sends no Space : that case is in the « panel keys need the panel » dispatch test below.
+- **Limits** — the Space case runs on a small standalone registry, not on the page's own buttons ; the page's `#preview-replay` is in the « panel keys need the panel » dispatch test below.
 </details>
 
 ### `` dispatch : an action marked `typing` works in a field ``

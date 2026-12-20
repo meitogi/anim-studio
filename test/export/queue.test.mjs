@@ -49,8 +49,11 @@ function bar({ unsupported = '', background = 'checker' } = {}) {
 	return { w, $: (id) => w.document.getElementById(id), added }
 }
 
-/** queue.js alone, with encodeJob() answering through `jobs[i].resolve / reject`. */
-function queue({ saveOk = true, focused = false, taken = {} } = {}) {
+/**
+ * queue.js alone, with encodeJob() answering through `jobs[i].resolve / reject` ; with `realEncodeJob`
+ * the page's own encodeJob() runs instead, in a jsdom iframe, and encode() records its arguments.
+ */
+function queue({ saveOk = true, focused = false, taken = {}, realEncodeJob = false } = {}) {
 	const w = dom()
 	w.document.hasFocus = () => focused
 	const encoded = []
@@ -78,17 +81,18 @@ function queue({ saveOk = true, focused = false, taken = {} } = {}) {
 		downloads.push({ file: this.download, href: this.href })
 	}
 	w.eval(source('queue.js'))
-	w.encodeJob = (job, onProgress) =>
-		new Promise((resolve, reject) => {
-			const entry = {
-				job,
-				onProgress,
-				resolve: () => resolve({ blob: new w.Blob(['x'], { type: `video/${job.format}` }), check: {}, info: INFO }),
-				reject,
-			}
-			job.controller.signal.addEventListener('abort', () => reject(new w.DOMException('annulé', 'AbortError')))
-			encoded.push(entry)
-		})
+	if (!realEncodeJob)
+		w.encodeJob = (job, onProgress) =>
+			new Promise((resolve, reject) => {
+				const entry = {
+					job,
+					onProgress,
+					resolve: () => resolve({ blob: new w.Blob(['x'], { type: `video/${job.format}` }), check: {}, info: INFO }),
+					reject,
+				}
+				job.controller.signal.addEventListener('abort', () => reject(new w.DOMException('annulé', 'AbortError')))
+				encoded.push(entry)
+			})
 	const $ = (id) => w.document.getElementById(id)
 	const rows = () =>
 		[...w.document.querySelectorAll('#exports-list .export-job')].map((li) => ({
@@ -368,8 +372,38 @@ test('queue : a blurred job says « flou ×N » on its line and hands its blur t
 	const formats = [...q.w.document.querySelectorAll('#exports-list .export-job-format')].map((e) => e.textContent)
 	assert.deepEqual(formats, ['MP4 · 60 i/s · à télécharger', 'WebM · 30 i/s · flou ×4'])
 	assert.equal(q.encoded[0].job.blur, 4)
-	// encodeJob passes the job's blur to encode() (the real one, read from the source : jsdom cannot run it).
-	assert.match(source('queue.js'), /encode\(\{[^}]*blur: job\.blur/)
+})
+
+test("queue : the page's own encodeJob() hands the job's blur, fill and frame rate to encode()", async () => {
+	const q = queue({ realEncodeJob: true })
+	const calls = []
+	q.w.encode = async (args) => {
+		calls.push(args)
+		return { blob: new q.w.Blob(['x'], { type: 'video/webm' }), check: {} }
+	}
+	q.add('nitrites', 'webm', false, { fps: 30, blur: 4, fill: '#00b140' })
+	await settle()
+	// The animation's frame answers « ready » from the preview origin, as the real one does.
+	const frame = q.w.document.querySelector('iframe.export-frame')
+	assert.ok(frame, 'encodeJob made its frame')
+	assert.equal(frame.src, 'http://127.0.0.1:26301/animations/nitrites/')
+	q.w.dispatchEvent(
+		new q.w.MessageEvent('message', {
+			origin: 'http://127.0.0.1:26301',
+			source: frame.contentWindow,
+			data: { type: 'anim:ready', params: {}, duration: 2, fps: 60, width: 1920, height: 1080 },
+		}),
+	)
+	await settle()
+	assert.equal(calls.length, 1)
+	const { format, info, fill, blur } = calls[0]
+	assert.deepEqual(JSON.parse(JSON.stringify({ format, info, fill, blur })), {
+		format: 'webm',
+		info: { duration: 2, fps: 30, width: 1920, height: 1080 },
+		fill: '#00b140',
+		blur: 4,
+	})
+	assert.equal(typeof calls[0].frame, 'function')
 })
 
 test('queue : the header popover opens and closes (button, Esc, a click outside)', () => {

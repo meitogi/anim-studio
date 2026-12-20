@@ -208,6 +208,32 @@ test('dispatch : ignored while typing in a field, a textarea or a select ; Space
 	const input = p.$('token-input')
 	assert.equal(p.press('n', {}, input), false)
 	assert.deepEqual(p.opened, [])
+	// Space and Enter on a button, link, summary or select are the browser's click, not a shortcut.
+	const r = createShortcuts({
+		list: [
+			{ id: 'play', label: 'Lecture', key: 'Space', scope: 'page' },
+			{ id: 'go', label: 'Aller', key: 'Enter', scope: 'page' },
+		],
+	})
+	const ran = []
+	r.on('play', () => ran.push('play'))
+	r.on('go', () => ran.push('go'))
+	const w = new JSDOM('<button></button><a href="#">a</a><summary></summary><select></select><div></div>').window
+	windows.push(w)
+	/** Dispatches `key` at the first `tag` of the document ; whether the shortcut consumed it. */
+	const hit = (key, tag) => {
+		const e = new w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })
+		Object.defineProperty(e, 'target', { value: w.document.querySelector(tag) })
+		return r.dispatch(e)
+	}
+	for (const tag of ['button', 'a', 'summary', 'select']) {
+		assert.equal(hit(' ', tag), false, `Space on <${tag}> stays a click`)
+		assert.equal(hit('Enter', tag), false, `Enter on <${tag}> stays a click`)
+	}
+	assert.deepEqual(ran, [])
+	assert.equal(hit(' ', 'div'), true, 'Space elsewhere runs the action')
+	assert.equal(hit('Enter', 'div'), true)
+	assert.deepEqual(ran, ['play', 'go'])
 })
 
 test('dispatch : an action marked `typing` works in a field', () => {

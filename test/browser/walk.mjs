@@ -192,16 +192,22 @@ export default async (ctx) => {
 		await click('#export-start')
 		await wait('the job listed', "!!document.querySelector('#exports-list .export-job')", 10_000)
 		const t0 = Date.now()
+		let final
 		for (;;) {
 			const r = await js(
 				"const j = document.querySelector('#exports-list .export-job'); return { state: j.dataset.state, label: j.querySelector('.export-job-state').textContent, status: document.getElementById('export-status').textContent, count: document.getElementById('exports-count').textContent }",
 			)
 			say(`export : ${JSON.stringify(r)}`)
-			if (r.state !== 'running' && r.state !== 'waiting') break
+			if (r.state !== 'running' && r.state !== 'waiting') {
+				final = r
+				break
+			}
 			if (Date.now() - t0 > 120_000) throw new Error('export not done after 120 s')
 			if (Date.now() - t0 < 4000) await shot('wide-light-export-running')
 			await pause(3000)
 		}
+		// It ended, but how : a failed or cancelled job is a failure of the walk.
+		if (final.state !== 'done') throw new Error(`export ended ${JSON.stringify(final)}`)
 		await click('#exports-toggle')
 		await pause(400)
 		await shot('wide-light-export-done')
