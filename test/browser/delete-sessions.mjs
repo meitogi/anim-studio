@@ -30,12 +30,12 @@
 // wait prints what it waits for and fails within its timeout. A throw-away
 // session a failed run leaves behind is named « Jetable n » in the rail.
 
-import { CLAUDE_DIR } from './env.mjs'
+import { CLAUDE_DIR, STUDIO } from './env.mjs'
 import { existsSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
 
-const BASE = process.env.BASE || 'http://localhost:26300'
+const BASE = STUDIO
 const DIR = join(CLAUDE_DIR, 'projects', '-work')
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.jsonl$/
 

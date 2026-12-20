@@ -8,7 +8,9 @@
 //   node /opt/devcontainer/base/skills/visual-loop/scripts/e2e.mjs \
 //     --suite test/browser/showcase.mjs --proofs .tmp/proofs/showcase
 
-const PAGE = process.env.URL || 'http://localhost:26300'
+import { STUDIO } from './env.mjs'
+
+const PAGE = STUDIO
 const ALL = [
 	'nitrite-ion-3d',
 	'packshot-jambon-9x16',

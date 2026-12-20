@@ -22,11 +22,11 @@
 // removes them at the end. Every wait prints what it waits for and fails
 // within its timeout.
 
-import { WORK } from './env.mjs'
+import { WORK, STUDIO } from './env.mjs'
 import { cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
-const BASE = 'http://localhost:26300'
+const BASE = STUDIO
 const COPIES = 40
 const CARD = 'urls-30'
 

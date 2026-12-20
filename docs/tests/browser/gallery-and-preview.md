@@ -11,7 +11,7 @@ The one place where an animation goes from the gallery to a real video file : MP
 
 <details><summary>Checks, data, limits</summary>
 
-- **Drives** — `/` : Galerie, `exemple` in Aperçu, Rejouer, seeks at 0.3 and 1.0 s, background and aspect ; « Exporter » in MP4 then WebM ; « Exporter et télécharger » ; « Annuler » on a running job ; a WebM of `nitrites-s01-titre`.
+- **Drives** — `/` : Galerie (each card without its format scrolled into view : thumbnails are made only for the cards shown), `exemple` in Aperçu, Rejouer, seeks at 0.3 and 1.0 s, background and aspect ; « Exporter » in MP4 then WebM ; « Exporter et télécharger » ; « Annuler » on a running job ; a WebM of `nitrites-s01-titre`.
 - **Checks** — each card reads `format · N s · N i/s · dd/mm hh:mm`, `exemple` `16:9 · 2 s · 30 i/s` ; the chat stays 300 px or wider ; the two seeks give different frames ; `Enregistré dans /work/exports/exemple.` ; ffprobe : H.264, 30/1, 2 s ±0.05, 60 frames, no audio ; VP9 with alpha, 60 frames ; one download `exemple.webm` (a `blob:` link), a row reading `exemple.webm téléchargé · …` with its « Télécharger » link ; the cancelled row's state is `cancelled` (its « Annulé » label is only printed) and Aperçu's clock moves during the export ; the 8 s WebM is VP9 with 240 frames, its frames at 1, 4 and 7 s differ and none is flat.
 - **Data** — the running studio ; writes and overwrites `work/exports/exemple.mp4`, `exemple.webm`, `nitrites-s01-titre.webm` ; ffmpeg and ffprobe on the host.
 - **Limits** — if the MP4 export is refused (no H.264 encoder in the browser) the MP4 step is a SKIP, not a failure ; the download is caught by replacing the link's click ; frames only have to differ, not to match the animation.
@@ -95,7 +95,7 @@ Checks what a new install shows : the « Exemples » project with its sessions, 
 
 <details><summary>Checks, data, limits</summary>
 
-- **Drives** — a fresh install with no token : the rail's `Exemples` group, each session listed by `/api/sessions` opened in turn, Galerie at 1440 dark and 400.
+- **Drives** — a fresh install with no token : the rail's `Exemples` group, each session listed by `/api/sessions` opened in turn, Galerie at 1440 dark and 400, each card without a decoded thumbnail scrolled into view (they are made only for the cards shown).
 - **Checks** — 9 session rows (`--set sessions=`) ; each opened session is current, its first message starts with its title, a reply exists ; exactly 14 cards (`--set animations=`), every thumbnail decoded.
 - **Data** — a fresh stack with the shipped examples ; reads `/api/sessions` ; the delete checks (one session, one animation, the project) are done by a shell around the suite, not by it.
 - **Limits** — 9 and 14 are fixed defaults : another showcase fails on the number ; the message counts are printed, not compared.

@@ -16,6 +16,30 @@ export const WORK = process.env.WORK || join(REPO, 'work')
 /** The studio's ~/.claude : CLAUDE_DIR, else this checkout's claude/. */
 export const CLAUDE_DIR = process.env.CLAUDE_DIR || join(REPO, 'claude')
 
+/**
+ * The studio's page : STUDIO_URL, else http://localhost:26300 (the dev stack's port). On the
+ * agent browser's pool : STUDIO_URL=http://localhost:25003.
+ */
+export const STUDIO = (process.env.STUDIO_URL || 'http://localhost:26300').replace(/\/+$/, '')
+
+/**
+ * The studio's origin with its port moved by `step` : the stack publishes page, preview and
+ * Sites autorisés on three ports in a row.
+ * @param {number} step
+ * @returns {string}
+ */
+const shifted = (step) => {
+	const u = new URL(STUDIO)
+	u.port = String(Number(u.port || 80) + step)
+	return u.origin
+}
+
+/** The preview's origin : the page's port + 1, as server/gallery.mjs previewOrigin(). */
+export const PREVIEW = shifted(1)
+
+/** Sites autorisés (the gateway's Network page) : the page's port + 2. */
+export const NETWORK = shifted(2)
+
 /** The template the studio ships, this checkout's template/. */
 export const TEMPLATE = join(REPO, 'template')
 

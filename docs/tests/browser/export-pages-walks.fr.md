@@ -14,7 +14,7 @@ Mesure ce que le flou de mouvement et « Comme la vidéo » font vraiment à un 
 - **Pilote** — `nitrites-s01-titre` (8 s) dans Aperçu : WebM, 30 i/s, flou ×4 dans la barre ; « Comme la vidéo » activé, flou ×8, désactivé ; cinq exports WebM (30 i/s sans flou, ×4, ×8 ; 60 i/s sans flou) et une référence à 240 i/s ; ffmpeg sur les fichiers.
 - **Vérifie** — la ligne `Flou de mouvement ×4 : l'export prend environ 4 fois plus de temps.` ; au moins 10 images en 2 s, toutes sur la grille 1/30 ; avec ×8 la scène est `data-blurred`, au moins 16 sous-images ; désactivé, l'opacité revient à `1` ; chaque tâche `done` ; nombres d'images 240, 240, 240, 480, 1920 ; pas de 60 i/s entre 15,9 et 17,1 ms.
 - **Données** — le studio qui tourne ; écrase `work/exports/nitrites-s01-titre.webm` ; preuves et `measure.json` sous `.tmp/proofs/export-look/` ; ffmpeg sur l'hôte ; jusqu'à 15 min par tâche.
-- **Limites** — la largeur des bandes est mesurée et écrite, jamais vérifiée ; le SSIM de chaque image floue face à la référence n'est vérifié que comme « ×8 plus proche que sans flou » aux trois instants (pas rejoué depuis : le navigateur de l'agent n'ouvre pas l'origine du studio).
+- **Limites** — à chacun des trois instants la bande ×8 doit faire 70 à 115 % de celle de la référence et la nette ≤ 2 px (mesuré le 2026-12-20 : 87, 90, 88 % ; nette 0–1 px) ; ×4 est mesuré, pas vérifié ; le SSIM est seulement affiché (à t = 0,2 s l'image nette ressortait plus proche de la référence, 0,9604 contre 0,9536, avec une bande de 1 px contre 75).
 </details>
 
 ## `test/browser/queue.mjs`
@@ -55,14 +55,14 @@ Exporte chaque animation « Vitrine » par la file de la page elle-même, comme 
 
 ## `test/browser/pages-page.mjs`
 
-Garde les pages de plan atteignables : le menu « Pages » ouvre une page dans son onglet, une réponse « Page prête » donne une carte, la bulle de la jauge s'ouvre et se ferme.
+Garde les pages de plan atteignables : le menu « Pages » ouvre une page dans son onglet, une réponse « Page prête » donne une carte, un clic sur la jauge ouvre l'Aide à sa section.
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Pilote** — `/` : « Pages » › « Toutes les pages » › `exemple` ; une réponse `Page prête : [Carnet de notes](/pages/exemple/)` injectée par `receive` ; contexte à 46 %, la jauge cliquée, puis un clic à côté.
-- **Vérifie** — un cadre de page visible pour `exemple` dont l'adresse contient `/pages/exemple/` ; une carte de résultat existe ; la jauge est `open` après le clic et ne l'est plus après le clic à côté.
+- **Pilote** — `/` : « Pages » › « Toutes les pages » › `exemple` ; une réponse `Page prête : [Carnet de notes](/pages/exemple/)` injectée par `receive` ; contexte à 46 %, la jauge cliquée, l'Aide refermée.
+- **Vérifie** — un cadre de page visible pour `exemple` dont l'adresse contient `/pages/exemple/` ; une carte de résultat existe ; après le clic, l'Aide est ouverte sur son onglet « usage » avec `help-context` affichée.
 - **Données** — `work/pages/exemple` ; de faux messages seulement.
-- **Limites** — les libellés des boutons de la carte sont seulement affichés, pas comparés, et les 46 % de la bulle ne sont pas lus ; la liste des pages n'est pas comparée.
+- **Limites** — les libellés des boutons de la carte sont seulement affichés, pas comparés, et les 46 % de la jauge ne sont pas lus ; la liste des pages n'est pas comparée.
 </details>
 
 ## `test/browser/page-launch.mjs`

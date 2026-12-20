@@ -20,11 +20,11 @@
 //     --suite test/browser/contrast.mjs \
 //     --proofs .tmp/proofs/contrast --set label=after
 
-import { proofsOf } from './env.mjs'
+import { proofsOf, STUDIO } from './env.mjs'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true' && !!document.getElementById('settings')",
 	player: {},

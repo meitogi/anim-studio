@@ -17,8 +17,10 @@
 //     --proofs .tmp/proofs/background
 // Duration : about 2 min.
 
+import { STUDIO } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true'",
 	player: {},

@@ -1,5 +1,5 @@
 // No-token pictures of Pages (menu → tab → list → the sample page open, a
-// « Page prête » card) and of the context gauge's explanation bubble. Writes
+// « Page prête » card) and of the Aide a click on the context gauge opens. Writes
 // nothing in /work (the sample page is only opened, not used).
 //
 // Run (instance b) :
@@ -8,8 +8,10 @@
 //     --suite test/browser/pages-page.mjs \
 //     --proofs .tmp/proofs/pages-page
 
+import { STUDIO } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true'",
 	player: {},
@@ -82,17 +84,22 @@ export default async (ctx) => {
 	await scenario('G-GAUGE-BUBBLE', async () => {
 		await view(1440, 900, false)
 		await feed([{ type: 'context', used: 92_400, max: 200_000, percent: 46 }])
+		// Since 0.2 a click on a chip opens Aide › « Contexte, limites, cache » at its section
+		// (activity.js), in place of a pinned bubble.
 		await js("document.getElementById('context-gauge').click(); return true")
 		await pause(300)
-		await shot('wide-light-gauge-pinned')
+		await shot('wide-light-gauge-help')
 		await view(1440, 900, true)
-		await shot('wide-dark-gauge-pinned')
+		await shot('wide-dark-gauge-help')
 		await view(400, 800, false)
-		await shot('narrow-light-gauge-pinned')
-		const open = await js("return document.getElementById('context-gauge').classList.contains('open')")
-		await js("document.getElementById('messages').click(); return true")
-		const closed = await js("return !document.getElementById('context-gauge').classList.contains('open')")
-		if (!open || !closed) throw new Error(`pinned ${open}, closed after outside click ${closed}`)
-		return 'pinned then closed'
+		await shot('narrow-light-gauge-help')
+		const help = await js(
+			"const d = document.getElementById('help'); const t = d.querySelector('.dialog-tabs [aria-selected=true]'); const s = document.getElementById('help-context'); return { open: d.open, tab: t?.dataset.tab, section: !!s && !document.getElementById('help-usage').hidden && s.getClientRects().length > 0 }",
+		)
+		await js("document.getElementById('help').close(); return true")
+		await view(1440, 900, false)
+		if (!help.open || help.tab !== 'usage' || !help.section)
+			throw new Error(`Aide after the chip : ${JSON.stringify(help)}`)
+		return `Aide open on « ${help.tab} », section help-context shown`
 	})
 }

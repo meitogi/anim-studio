@@ -22,14 +22,14 @@
 // page (the sample itself is never deleted). Every wait prints what it waits
 // for and fails within its timeout.
 
-import { WORK, proofsOf } from './env.mjs'
+import { WORK, proofsOf, STUDIO, NETWORK } from './env.mjs'
 import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const VICTIM = 'a-supprimer'
 
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready:
 		"document.getElementById('link-state')?.dataset.up === 'true' && document.querySelectorAll('#gallery-list .anim-card').length > 0",
@@ -274,7 +274,7 @@ export default async (ctx) => {
 			'the runtime to announce itself (/ 2.00 s)',
 			"/\\/ 2\\.00 s/.test(document.getElementById('preview-time').textContent)",
 		)
-		const button = await js("return document.querySelector('.result-card button').textContent")
+		const button = await js("return document.querySelector('.result-card button[data-anim=exemple]').textContent")
 		if (button !== 'Ouvert à côté') throw new Error(`card button reads « ${button} »`)
 		await pause(2200)
 		await shot('wide-light-panel-preview')
@@ -338,7 +338,10 @@ export default async (ctx) => {
 		)
 		await wait(
 			'the gallery cards to show their format',
-			"[...document.querySelectorAll('#gallery-list .anim-card .muted')].every(e => /16:9/.test(e.textContent))",
+			// Any ratio (the 0.2 examples have 9:16 ones) ; thumbnails are made only for the cards
+			// shown (gallery.js, IntersectionObserver) : the first card without its format is scrolled in.
+			"(() => { const c = [...document.querySelectorAll('#gallery-list .anim-card')].find(c => !/^(\\d+:\\d+|\\d+×\\d+) · /.test(c.querySelector('.muted').textContent)); c?.scrollIntoView({ block: 'center' }); return !c })()",
+			90_000,
 		)
 		await pause(1200)
 		await shot('wide-light-panel-gallery')
@@ -436,6 +439,9 @@ export default async (ctx) => {
 		const prompt = () => js("return document.getElementById('prompt').value")
 		// Run alone (--only), the token window of the fresh load is still open and makes the composer inert.
 		if (await js("return document.getElementById('settings').open")) await click('#token-later')
+		// A new session : a gated one (a shipped example, a cold session) takes no drop (gate.js).
+		await click('#new-session')
+		await pause(800)
 		await js("document.getElementById('prompt').value = ''; return true")
 		await click('.menu [data-open="gallery"]')
 		await wait('Galerie', "document.querySelectorAll('#gallery-list .anim-card').length > 0")
@@ -714,7 +720,7 @@ export default async (ctx) => {
 		}
 		// Sites autorisés (26302), its own page.
 		const page = await js('return location.href')
-		await conn.send('Page.navigate', { url: 'http://localhost:26302/' }, sid)
+		await conn.send('Page.navigate', { url: `${NETWORK}/` }, sid)
 		await wait(
 			'the Sites autorisés page',
 			"document.readyState === 'complete' && !!document.querySelector('button, a')",

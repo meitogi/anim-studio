@@ -1,6 +1,9 @@
 // Hovering a gallery card : the live frame is invisible (opacity 0) until the animation is ready,
 // then shows ; a dark-theme picture of the card mid-hover.
-const PAGE = process.env.URL || 'http://localhost:26300'
+
+import { STUDIO } from './env.mjs'
+
+const PAGE = STUDIO
 export const meta = {
 	url: `${PAGE}/galerie`,
 	login: false,

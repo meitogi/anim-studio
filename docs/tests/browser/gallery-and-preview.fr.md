@@ -11,7 +11,7 @@ Le seul endroit où une animation passe de la galerie à un vrai fichier vidéo 
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Pilote** — `/` : Galerie, `exemple` dans Aperçu, Rejouer, seeks à 0,3 et 1,0 s, fond et format ; « Exporter » en MP4 puis WebM ; « Exporter et télécharger » ; « Annuler » sur une tâche en cours ; un WebM de `nitrites-s01-titre`.
+- **Pilote** — `/` : Galerie (chaque carte sans son format amenée à l'écran : les vignettes ne se font que pour les cartes montrées), `exemple` dans Aperçu, Rejouer, seeks à 0,3 et 1,0 s, fond et format ; « Exporter » en MP4 puis WebM ; « Exporter et télécharger » ; « Annuler » sur une tâche en cours ; un WebM de `nitrites-s01-titre`.
 - **Vérifie** — chaque carte lit `format · N s · N i/s · dd/mm hh:mm`, `exemple` `16:9 · 2 s · 30 i/s` ; le chat garde au moins 300 px ; les deux seeks donnent des images différentes ; `Enregistré dans /work/exports/exemple.` ; ffprobe : H.264, 30/1, 2 s ±0,05, 60 images, sans son ; VP9 avec alpha, 60 images ; un téléchargement `exemple.webm` (lien `blob:`), une ligne lisant `exemple.webm téléchargé · …` avec son lien « Télécharger » ; l'état de la ligne annulée est `cancelled` (son libellé « Annulé » est seulement affiché) et l'horloge d'Aperçu avance pendant l'export ; le WebM de 8 s est en VP9 avec 240 images, ses images à 1, 4 et 7 s diffèrent et aucune n'est unie.
 - **Données** — le studio qui tourne ; écrit et écrase `work/exports/exemple.mp4`, `exemple.webm`, `nitrites-s01-titre.webm` ; ffmpeg et ffprobe sur l'hôte.
 - **Limites** — si l'export MP4 est refusé (pas d'encodeur H.264 dans le navigateur) l'étape MP4 est un SKIP, pas un échec ; le téléchargement est intercepté en remplaçant le clic du lien ; les images doivent seulement différer, pas correspondre à l'animation.
@@ -95,7 +95,7 @@ Vérifie ce que montre une installation neuve : le projet « Exemples » et ses 
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Pilote** — une installation neuve sans token : le groupe `Exemples` du rail, chaque session listée par `/api/sessions` ouverte tour à tour, Galerie à 1440 en sombre et à 400.
+- **Pilote** — une installation neuve sans token : le groupe `Exemples` du rail, chaque session listée par `/api/sessions` ouverte tour à tour, Galerie à 1440 en sombre et à 400, chaque carte sans vignette décodée amenée à l'écran (elles ne se font que pour les cartes montrées).
 - **Vérifie** — 9 lignes de session (`--set sessions=`) ; chaque session ouverte devient courante, son premier message commence par son titre, une réponse existe ; exactement 14 cartes (`--set animations=`), chaque vignette décodée.
 - **Données** — une pile neuve avec les exemples livrés ; lit `/api/sessions` ; les contrôles de suppression (une session, une animation, le projet) sont faits par un script shell autour de la suite, pas par elle.
 - **Limites** — 9 et 14 sont des valeurs par défaut fixes : une autre vitrine échoue sur le nombre ; les comptes de messages sont affichés, pas comparés.

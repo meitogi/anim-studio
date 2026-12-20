@@ -3,7 +3,10 @@
 // a new session, the prompt in the box, nothing sent, Claude not running.
 // The page is work/pages/lanceur/index.html (written for this check, like the one Claude wrote in P5).
 //   CDP_INSTANCE=b AGENT_BROWSER_ORIGINS=… node …/e2e.mjs --suite suites/page-launch.mjs --proofs proofs/page-launch
-const PAGE = process.env.URL || 'http://localhost:26300'
+
+import { STUDIO } from './env.mjs'
+
+const PAGE = STUDIO
 export const meta = {
 	url: `${PAGE}/page/lanceur`,
 	login: false,

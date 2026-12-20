@@ -9,8 +9,10 @@
 //     --suite test/browser/activity-page.mjs \
 //     --proofs .tmp/proofs/activity-page
 
+import { STUDIO } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true'",
 	player: {},

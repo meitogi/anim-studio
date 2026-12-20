@@ -1,6 +1,9 @@
 // After runtime 5 : the GSAP animation of example 6 plays in Aperçu and has its thumbnail ;
 // the chat's working line stays on one line with a long tool text (cut with …), wide and 400 px.
-const PAGE = process.env.URL || 'http://localhost:26300'
+
+import { STUDIO } from './env.mjs'
+
+const PAGE = STUDIO
 const ANIM = 'nitrites-parcours-corps'
 export const meta = {
 	url: `${PAGE}/galerie`,
@@ -45,10 +48,12 @@ export default async (ctx) => {
 	})
 
 	await scenario('G2-PLAYS', async () => {
-		await js(
-			`history.pushState({}, '', '/animation/${ANIM}'); dispatchEvent(new PopStateEvent('popstate')); return true`,
-		)
+		// Opened as the gallery's card does (layout.js openAnimation) : the pushState + popstate of 0.1 left Aperçu empty.
+		await js(`const m = await import('/layout.js'); m.openAnimation('${ANIM}'); return true`)
 		await wait('the clock running', "/\\d/.test(document.getElementById('preview-time')?.textContent || '')", 30_000)
+		// A reopened tab keeps its play state (preview.js resume) : playing, if an earlier run left it paused.
+		if (await js("return document.getElementById('preview-play').dataset.paused === 'true'"))
+			await js("document.getElementById('preview-play').click(); return true")
 		const a = await js("return document.getElementById('preview-time').textContent")
 		await pause(2000)
 		const b = await js("return document.getElementById('preview-time').textContent")

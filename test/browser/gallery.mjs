@@ -29,7 +29,7 @@
 //
 // WORK is the host folder mounted as /work (where « Exporter » saves). Every wait prints what it waits for and fails within its timeout.
 
-import { WORK, proofsOf } from './env.mjs'
+import { WORK, proofsOf, STUDIO } from './env.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
@@ -38,7 +38,7 @@ import { basename, join } from 'node:path'
 const PROOFS = proofsOf('gallery')
 
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready:
 		"document.getElementById('link-state')?.dataset.up === 'true' && document.querySelectorAll('#gallery-list .anim-card').length > 0",
@@ -190,10 +190,12 @@ export default async (ctx) => {
 			'the exemple card',
 			"[...document.querySelectorAll('#gallery-list .name')].some(e => e.textContent === 'exemple')",
 		)
+		// Thumbnails are made only for the cards shown (gallery.js, IntersectionObserver) : each poll
+		// scrolls the first card still without its format into view.
 		await wait(
 			'every card to show its format (thumbnail announced)',
-			"[...document.querySelectorAll('#gallery-list .anim-card .muted')].every(e => /^(\\d+:\\d+|\\d+×\\d+) · /.test(e.textContent))",
-			20_000,
+			"(() => { const c = [...document.querySelectorAll('#gallery-list .anim-card')].find(c => !/^(\\d+:\\d+|\\d+×\\d+) · /.test(c.querySelector('.muted').textContent)); c?.scrollIntoView({ block: 'center' }); return !c })()",
+			90_000,
 		)
 		const cards = await js(
 			"return [...document.querySelectorAll('#gallery-list .anim-card')].map(c => c.querySelector('.name').textContent + ' — ' + c.querySelector('.muted').textContent)",
@@ -213,6 +215,9 @@ export default async (ctx) => {
 		await js(
 			"[...document.querySelectorAll('#gallery-list .anim-card')].find(c => c.querySelector('.name').textContent === 'exemple').querySelector('.actions button:not(.delete)').click(); return true",
 		)
+		// « En grand » is remembered across visits (layout.js) : an earlier run may have left it on.
+		if (await js("return document.getElementById('panel-wide').getAttribute('aria-pressed') === 'true'"))
+			await click('#panel-wide')
 		await wait('Aperçu selected beside the chat', selected('preview'))
 		await wait(
 			'the runtime to announce itself (/ 2.00 s)',
@@ -352,13 +357,15 @@ export default async (ctx) => {
 	})
 
 	// A Claude-made GSAP animation (8 s, onUpdate draws a canvas) exported as WebM with « Exporter » :
-	// the file in /work/exports/ is replaced by the page (the suite writes nothing there itself),
+	// the earlier file in /work/exports/ is removed, then written again by the page,
 	// and its frames at 1, 4 and 7 s must show content and differ. Run alone :
 	//   PROOFS=.tmp/proofs/align … --only G5-NITRITES-WEBM
 	await scenario('G5-NITRITES-WEBM', async () => {
 		const NAME = 'nitrites-s01-titre'
 		const file = join(WORK, 'exports', `${NAME}.webm`)
-		const before = existsSync(file) ? statSync(file).mtimeMs : 0
+		// The studio never overwrites an export (a taken name gets -2, -3…) : the earlier one goes first.
+		rmSync(file, { force: true })
+		const before = 0
 		await view(1440, 900, false)
 		if (await js("return document.getElementById('settings').open")) await click('#token-later')
 		await click('.menu [data-open="gallery"]')

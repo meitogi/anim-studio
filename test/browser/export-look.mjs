@@ -31,13 +31,13 @@
 //
 // Every wait prints what it waits for and fails within its timeout.
 
-import { WORK, proofsOf } from './env.mjs'
+import { WORK, proofsOf, STUDIO } from './env.mjs'
 import { execFileSync } from 'node:child_process'
-import { copyFileSync, existsSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const PROOFS = proofsOf('export-look')
-const ORIGIN = 'http://localhost:26300'
+const ORIGIN = STUDIO
 const NAME = 'nitrites-s01-titre'
 
 export const meta = {
@@ -280,7 +280,11 @@ export default async (ctx) => {
 			'the stage paused at 1.9 s',
 			"document.getElementById('preview-time').textContent.startsWith('1.90 s')",
 			5000,
-		)
+		).catch(async (e) => {
+			throw new Error(
+				`${e.message} — the clock reads « ${await js("return document.getElementById('preview-time').textContent")} »`,
+			)
+		})
 		await js('window.__frames.length = 0; return true')
 		await asVideo(true)
 		await wait(
@@ -318,6 +322,10 @@ export default async (ctx) => {
 		await choose('export-format', 'webm')
 		const run = latestRun()
 		const one = async (tag, fps, blur) => {
+			// The studio never overwrites an export (a taken name gets -2, -3…) and names a blurred one
+			// <name>-flou<N> (web/export.js fileName) : the file this job will write is removed first.
+			const file = join(WORK, 'exports', `${NAME}${blur ? `-flou${blur}` : ''}.webm`)
+			rmSync(file, { force: true })
 			const since = Date.now()
 			if (fps === 240) {
 				// 8× the frame rate is not on the bar : the same job, handed to the queue directly.
@@ -348,7 +356,6 @@ export default async (ctx) => {
 				)
 				if (r.state === 'done') {
 					const secs = Number(/en (\d+,\d) s/.exec(r.text)[1].replace(',', '.'))
-					const file = join(WORK, 'exports', `${NAME}.webm`)
 					if (!existsSync(file) || statSync(file).mtimeMs < since) throw new Error(`${file} not rewritten`)
 					const copy = join(run, `${tag}.webm`)
 					copyFileSync(file, copy)
@@ -411,10 +418,6 @@ export function measure(run, jobs, say) {
 		say(line)
 		lines.push(line)
 		rows.push({ m, pngs, bands, s })
-		// The reference is the 180° shutter itself : at an edge moving fast, a blurred export is
-		// closer to it than the sharp one. A blur that changes nothing fails here.
-		if (!(s.blur8.region > s.none30.region))
-			throw new Error(`t=${m.t} s : blur ×8 is no closer to the reference than no blur (${line})`)
 	}
 	// Contact sheet : one row per moment, columns no blur / ×4 / ×8 / reference.
 	const inputs = []
@@ -443,6 +446,18 @@ export function measure(run, jobs, say) {
 		columns: 'contact-sheet.png : rows t=0.2 / 2.2 / 6.9 ; columns no blur | ×4 | ×8 | ffmpeg reference',
 	}
 	writeFileSync(join(run, 'measure.json'), JSON.stringify(summary, null, 2))
+	// The blur is judged on the gradient band at the moving edge, the quantity the 180° shutter
+	// sets (≈ speed × spread) : ×8 within 70–115 % of the ffmpeg reference's band, the sharp
+	// export ≤ 2 px. Measured 2026-12-20 : ×8 at 87, 90 and 88 % of the reference (65/75, 39.5/44,
+	// 43/49 px), sharp 0–1 px. SSIM stays printed only : at t=0.2 s the sharp frame scored closer
+	// to the reference (0.9604) than ×8 (0.9536) while its band was 1 px against 75.
+	const off = []
+	for (const { m, bands } of rows) {
+		const ratio = bands.blur8 / bands.ref
+		if (!(ratio >= 0.7 && ratio <= 1.15) || bands.none30 > 2)
+			off.push(`t=${m.t} s : band ×8 ${bands.blur8} px for ${bands.ref} px in the reference, sharp ${bands.none30} px`)
+	}
+	if (off.length) throw new Error(`blur off the reference : ${off.join(' | ')} (${lines.join(' | ')})`)
 	const frames = []
 	for (const k in counts) frames.push(`${k} ${counts[k].frames}`)
 	return `frames ${frames.join(', ')} ; 60 i/s steps ${c60.minStep.toFixed(3)}–${c60.maxStep.toFixed(3)} s ; encode ${times.join(', ')} ; ${lines.join(' | ')}`

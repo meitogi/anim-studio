@@ -84,10 +84,18 @@ browser, instance `b` (`CDP_INSTANCE` for another) ; `page-jsdom.mjs` runs the p
 in jsdom against the stack started with the mock API ; `gen-animations.mjs` is the
 generator `gallery-scale` asks for first. Proofs go to `.tmp/proofs/<suite>/`.
 
-A suite runs only when the agent browser opens the studio's address : its
-`origins` line (`agent-browser -i b status`) must hold `http://localhost:26300`. It
-does not today, so every suite is listed as « not run », with that reason ; the
-script never widens the list. `-- --check` still proves each one loads.
+The studio's address is `STUDIO_URL` (default `http://localhost:26300`) ; the preview is
+its port + 1, Sites autorisés + 2 (`test/browser/env.mjs`). A suite runs only when the
+agent browser opens that address : its `origins` line (`agent-browser -i b status`) must
+hold it — the browser pool's ports do (25003–25005, the stack started with
+`ANIM_STUDIO_PORTS=25003-25005`, see the app's `CLAUDE.md`) :
+
+```
+STUDIO_URL=http://localhost:25003 CDP_INSTANCE=a npm run test:browser
+```
+
+Otherwise the suite is listed as « not run », with that reason ; the script never
+widens the list. `-- --check` still proves each one loads.
 `test/shared/browser-suites.test.mjs`, in `npm test`, runs that check.
 
 ## The flaky test, fixed

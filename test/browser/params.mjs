@@ -16,8 +16,10 @@
 //     --suite test/browser/params.mjs \
 //     --proofs .tmp/proofs/align            [--set save=1]
 
+import { STUDIO, PREVIEW } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready:
 		"document.getElementById('link-state')?.dataset.up === 'true' && document.querySelectorAll('#gallery-list .anim-card').length > 0",
@@ -143,7 +145,7 @@ export default async (ctx) => {
 		await click('#params-save')
 		await wait('« Enregistré »', "document.getElementById('params-state').textContent === 'Enregistré'")
 		const onDisk = await js(
-			"const r = await fetch('http://localhost:26301/animations/exemple/params.json', { cache: 'no-store' }).catch(() => null); return r && r.ok ? await r.text() : null",
+			`const r = await fetch('${PREVIEW}/animations/exemple/params.json', { cache: 'no-store' }).catch(() => null); return r && r.ok ? await r.text() : null`,
 		)
 		say('reloading the page')
 		await ctx.reload()
