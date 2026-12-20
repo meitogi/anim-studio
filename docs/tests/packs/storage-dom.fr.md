@@ -79,6 +79,17 @@ Kev a demandé à voir le stockage de ce qu'on ne peut pas retirer (le core…) 
 - **Limites** — le gris et les colonnes sont du CSS : une capture les montre.
 </details>
 
+### `stockage : the packs and « Livré avec le studio » are two lists of the same columns, none sized by its content (their sizes end in one column)`
+
+À 1440 px, les tailles de « Livré avec le studio » finissaient 46 px à droite de celles des packs : la colonne du bouton prenait la taille de son contenu, et cette liste n'a pas de bouton.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — `#storage-list` et `#storage-fixed` portent tous deux `.storage-list` ; ses colonnes larges sont `minmax(0, 1fr) 5.5rem 8.5rem 8rem`, aucune piste `auto` / `*-content` (l'ancien `auto` échoue) ; en étroit (≤ 640 px), la taille est la dernière colonne `auto`, alignée à droite dans les deux.
+- **Données** — la réponse `/api/packs` simulée avec `fixed` ; `storage.css` lu comme texte.
+- **Limites** — jsdom ne met rien en page : la règle est vérifiée, les pixels relèvent d'une capture. Un bouton de pack plus large que 8rem (« Libérer » au-delà d'environ 10 000 Mo) déborderait de sa colonne.
+</details>
+
 ### `stockage : a server that measures nothing (or an older one) shows no « Livré avec le studio »`
 
 Une réponse sans `fixed` (un serveur plus ancien, rien de mesuré) ne doit pas laisser un en-tête vide.

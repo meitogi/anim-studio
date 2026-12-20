@@ -189,6 +189,24 @@ test('stockage : what the studio ships, under the packs : greyed lines, no butto
 	assert.equal(w.document.getElementById('storage-total').textContent, '2 packs · 32,7 Mo')
 })
 
+test('stockage : the packs and « Livré avec le studio » are two lists of the same columns, none sized by its content (their sizes end in one column)', async () => {
+	const { w, show } = studio({ fixed: FIXED })
+	show()
+	await settle()
+	for (const id of ['storage-list', 'storage-fixed'])
+		assert.ok(w.document.getElementById(id).classList.contains('storage-list'), `#${id} takes .storage-list's columns`)
+	// jsdom lays nothing out : the rule itself. An « auto » button column made the
+	// fixed list (no button) wider in its name column, its sizes 46 px to the right.
+	const css = readFileSync(new URL('storage.css', web), 'utf8')
+	const wide = css.match(/^\.storage-list \{[^}]*grid-template-columns: ([^;]+);/m)?.[1]
+	assert.equal(wide, 'minmax(0, 1fr) 5.5rem 8.5rem 8rem')
+	assert.doesNotMatch(wide, /\b(auto|max-content|min-content|fit-content)\b/)
+	// Narrow : the size is the last column, right-aligned in both lists.
+	const narrow = css.slice(css.indexOf('@media (max-width: 640px)'))
+	assert.match(narrow, /\.storage-list \{\s*grid-template-columns: minmax\(0, 1fr\) auto;/)
+	assert.match(css, /\.pack-size \{\s*text-align: right;/)
+})
+
 test('stockage : a server that measures nothing (or an older one) shows no « Livré avec le studio »', async () => {
 	const { w, show } = studio()
 	show()

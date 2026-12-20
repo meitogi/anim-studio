@@ -175,13 +175,13 @@ Un rechargement ne doit pas jeter les onglets que la personne a arrangés.
 - **Limites** — le stockage est une chaîne copiée entre deux fenêtres jsdom : un stockage bloqué ou un ancien format n'est pas essayé ici.
 </details>
 
-### `tab row cut : the fade covers what still shows of the tab cut at each edge (« lls × » of « Skills » showed past a fixed fade)`
+### `tab row cut : what still shows of the tab cut at each edge is hidden whole, the fade after it (« lls × » past a fixed fade, then a lone « × » inside a fade as wide as it)`
 
-À 900 px, la rangée d'onglets montrait « lls × », la fin d'un onglet coupé, au-delà de son fondu fixe de 1,5rem.
+À 900 px, la rangée d'onglets montrait « lls × », la fin d'un onglet coupé, au-delà de son fondu fixe de 1,5rem ; puis, à 900 et 1440 px, un « × » seul à moitié fondu, le fondu finissant pile où finissait ce ×.
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — rangée de x 100 à 400, onglets placés à la main : `--cut-start` vaut `50px` et `--cut-end` `30px` (ce qui se voit encore de chaque onglet coupé), `data-cut` vaut `start end`, « +2 » ; le masque de début de tabs.css utilise `--cut-start`.
+- **Vérifie** — rangée de x 100 à 400, onglets placés à la main : `--cut-start` vaut `50px` et `--cut-end` `30px` (ce qui se voit encore de chaque onglet coupé), `data-cut` vaut `start end`, « +2 » ; les trois masques de tabs.css sont transparents jusqu'à `--cut-start` / `--cut-end` et opaques dès `max(--cut-*, --fade)` (l'ancienne règle, « fondu finissant à `--cut-*` », échoue).
 - **Données** — `getBoundingClientRect` et tailles de défilement remplacés sur la vraie rangée.
 - **Limites** — jsdom ne dessine rien : que le masque cache ces pixels relève de la suite navigateur `layout` (captures étroites).
 </details>

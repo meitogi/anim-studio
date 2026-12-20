@@ -77,6 +77,17 @@ Kev asked to see the storage of what cannot be removed (the core…) : it must r
 - **Limits** — the grey and the columns are CSS : a capture shows them.
 </details>
 
+### `stockage : the packs and « Livré avec le studio » are two lists of the same columns, none sized by its content (their sizes end in one column)`
+
+At 1440 px the sizes of « Livré avec le studio » ended 46 px right of the packs' : the button column was sized by its content, and that list has no button.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — `#storage-list` and `#storage-fixed` both carry `.storage-list` ; its wide columns are `minmax(0, 1fr) 5.5rem 8.5rem 8rem`, no `auto` / `*-content` track (the old `auto` fails it) ; narrow (≤ 640 px), the size is the last column `auto`, right-aligned in both.
+- **Data** — the faked `/api/packs` answer with `fixed` ; `storage.css` read as text.
+- **Limits** — jsdom lays nothing out : the rule is checked, the pixels are for a capture. A pack button wider than 8rem (« Libérer » over about 10 000 Mo) would spill past its column.
+</details>
+
 ### `stockage : a server that measures nothing (or an older one) shows no « Livré avec le studio »`
 
 An answer without `fixed` (an older server, nothing measured) must not leave an empty heading.

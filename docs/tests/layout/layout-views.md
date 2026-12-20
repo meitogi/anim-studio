@@ -175,13 +175,13 @@ A reload must not throw away the tabs someone arranged.
 - **Limits** — storage is a string copied between two jsdom windows : blocked storage or an old format is not tried here.
 </details>
 
-### `tab row cut : the fade covers what still shows of the tab cut at each edge (« lls × » of « Skills » showed past a fixed fade)`
+### `tab row cut : what still shows of the tab cut at each edge is hidden whole, the fade after it (« lls × » past a fixed fade, then a lone « × » inside a fade as wide as it)`
 
-At 900 px the tab row showed « lls × », the end of a cut tab, past its fixed 1.5rem fade.
+At 900 px the tab row showed « lls × », the end of a cut tab, past its fixed 1.5rem fade ; then, at 900 and 1440 px, a lone « × » half-faded, since the fade ended exactly where that × did.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — with the row at x 100–400 and tabs placed by hand, `--cut-start` is `50px` and `--cut-end` `30px` (what still shows of each cut tab), `data-cut` is `start end`, « +2 » ; tabs.css's start mask uses `--cut-start`.
+- **Checks** — with the row at x 100–400 and tabs placed by hand, `--cut-start` is `50px` and `--cut-end` `30px` (what still shows of each cut tab), `data-cut` is `start end`, « +2 » ; the three masks of tabs.css are transparent up to `--cut-start` / `--cut-end` and opaque from `max(--cut-*, --fade)` (the old « fade ending at `--cut-*` » rule fails it).
 - **Data** — stubbed `getBoundingClientRect` and scroll sizes on the real row.
 - **Limits** — jsdom draws nothing : that the mask hides those pixels is for the browser suite `layout` (narrow captures).
 </details>

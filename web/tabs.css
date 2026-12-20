@@ -13,14 +13,16 @@
 .panel-head .tabs { flex: 1 1 auto; min-width: 0; display: flex; gap: 2px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain; }
 .panel-head .tabs::-webkit-scrollbar { display: none; }
 /* A cut edge fades out (tabs.js sets data-cut) : no half tab, no lone ×, against « ⌄ ».
-   The fade covers what still shows of the tab cut there (tabs.js measures --cut-start,
-   --cut-end ; « lls × » of « Skills » showed past a fixed 1.5rem fade) ;
-   the tab shown is kept clear of the fade (scroll-padding), and never wider than the row
-   between the two fades (a narrow window) : its name ends in « … », its × stays. */
+   What still shows of the tab cut there is hidden whole (tabs.js measures --cut-start,
+   --cut-end ; « lls × » of « Skills » showed past a fixed 1.5rem fade, then a lone « × »
+   inside a fade as wide as it) ; the fade starts after it and ends at --fade at the
+   earliest, so a whole tab is never faded past --fade ; the tab shown is kept clear of
+   the fade (scroll-padding), and never wider than the row between the two fades
+   (a narrow window) : its name ends in « … », its × stays. */
 .panel-head .tabs { --fade: 1.5rem; --cut-start: var(--fade); --cut-end: var(--fade); scroll-padding-inline: var(--fade); }
-.panel-head .tabs[data-cut="end"] { mask-image: linear-gradient(to left, transparent calc(var(--cut-end) - var(--fade)), #000 var(--cut-end)); }
-.panel-head .tabs[data-cut="start"] { mask-image: linear-gradient(to right, transparent calc(var(--cut-start) - var(--fade)), #000 var(--cut-start)); }
-.panel-head .tabs[data-cut="start end"] { mask-image: linear-gradient(to right, transparent calc(var(--cut-start) - var(--fade)), #000 var(--cut-start), #000 calc(100% - var(--cut-end)), transparent calc(100% - var(--cut-end) + var(--fade))); }
+.panel-head .tabs[data-cut="end"] { mask-image: linear-gradient(to left, transparent var(--cut-end), #000 max(var(--cut-end), var(--fade))); }
+.panel-head .tabs[data-cut="start"] { mask-image: linear-gradient(to right, transparent var(--cut-start), #000 max(var(--cut-start), var(--fade))); }
+.panel-head .tabs[data-cut="start end"] { mask-image: linear-gradient(to right, transparent var(--cut-start), #000 max(var(--cut-start), var(--fade)), #000 calc(100% - max(var(--cut-end), var(--fade))), transparent calc(100% - var(--cut-end))); }
 .tab-item { display: inline-flex; align-items: center; flex: none; max-width: calc(100% - 2 * var(--fade)); border-radius: var(--radius-ctl); }
 .tab-item [role="tab"] { display: inline-flex; align-items: center; gap: .3rem; min-width: 0; max-width: 11rem; padding: 0 .2rem 0 .45rem; white-space: nowrap; }
 /* Unsaved work (an editor) : a dot after the name, as in a code editor. */
