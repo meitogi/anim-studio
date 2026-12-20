@@ -91,5 +91,10 @@ holds each pack's last use ; nothing else is kept. Shapes : [DATA.md](DATA.md).
 - A pack is visible only once complete : its folder is renamed into place with its record.
 - The server follows no link in the store : records and stamps are opened with `O_NOFOLLOW`,
   the stamps written through a new temp file then renamed.
+- The server never waits on the store : records and stamps are opened `O_NONBLOCK` (a FIFO with no
+  writer would otherwise block the event loop in `open`) and only a regular file of at most
+  64 KB (`MAX_JSON_BYTES`) is read. A FIFO, a link, a folder or a bigger file is unreadable : the
+  pack is left out of the list, `used()` stamps nothing, removing it answers 404 (as for a missing
+  record) ; an unreadable stamps file counts as empty.
 
 </details>

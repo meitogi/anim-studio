@@ -17,7 +17,7 @@
 // packsNodeResolve(). Pack code then runs in the preview's origin or in
 // Claude's sandbox, like any animation's.
 
-import { closeSync, constants, lstatSync, openSync, readFileSync, readdirSync } from 'node:fs'
+import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -33,6 +33,8 @@ export const TOOLKIT_MANIFEST = join(HERE, '..', 'template', 'toolkit', 'package
 export const PACK_NAME = /^[a-z0-9][a-z0-9-]{0,40}$/
 /** The record's file name in a pack's folder. */
 export const RECORD = 'pack.json'
+/** The most bytes read from a record or the stamps file (a record is under 4 KB) : a bigger file is unreadable. */
+export const MAX_JSON_BYTES = 64 * 1024
 
 /**
  * The catalogue's packs, `{ <name>: { label, for, packages: { <pkg>: <version> } } }`.
@@ -57,15 +59,27 @@ export function isBundled(pack, manifest = TOOLKIT_MANIFEST) {
 }
 
 /**
- * A JSON file read without following a link : the store is Claude-writable, a
- * link there must not make the server read a file elsewhere. null when absent or not JSON.
+ * A JSON file read without following a link and without ever waiting : the
+ * store is Claude-writable, so a link must not make the server read a file
+ * elsewhere, and a FIFO must not block its event loop (opened non-blocking,
+ * then only a regular file of at most MAX_JSON_BYTES is read). null when
+ * absent, not a regular file, too big or not JSON.
  * @param {string} file
  */
 export function readJsonNoFollow(file) {
 	let fd = null
 	try {
-		fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW)
-		return JSON.parse(readFileSync(fd, 'utf8'))
+		fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+		const st = fstatSync(fd)
+		if (!st.isFile() || st.size > MAX_JSON_BYTES) return null
+		const buf = Buffer.alloc(st.size)
+		let got = 0
+		while (got < buf.length) {
+			const n = readSync(fd, buf, got, buf.length - got, got)
+			if (!n) break
+			got += n
+		}
+		return JSON.parse(buf.toString('utf8', 0, got))
 	} catch {
 		return null
 	} finally {

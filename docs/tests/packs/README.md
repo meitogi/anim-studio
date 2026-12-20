@@ -17,6 +17,8 @@ Feature page : [packs](../../features/packs/README.md) · The book : [README.md]
   `anim-pack` command ; 4 tests.
 - [isolation.md](isolation.md) — `test/packs/isolation.test.mjs` : text checks and a child Node
   process, the store kept off the server's module paths ; 3 tests.
+- [record.md](record.md) — `test/packs/record.test.mjs` : the reader against a FIFO, a link, a folder
+  and a huge file in the store, the server in a child process ; 4 tests.
 - [resolve.md](resolve.md) — `test/packs/resolve.test.mjs` : the build check, the preview and
   `check.mjs` resolving a pack import ; 3 tests.
 - [storage-dom.md](storage-dom.md) — `test/packs/storage-dom.test.mjs` : screen in jsdom, Paramètres ›

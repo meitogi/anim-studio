@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
 import { execFile } from 'node:child_process'
+import { createRequire } from 'node:module'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -14,7 +15,13 @@ import { startPreview } from '../../server/gallery.mjs'
 import { check, recipe, repo } from '../preview/check-run.mjs'
 import { fakePack, tmp, writeTree } from './store.mjs'
 
-const exec = promisify(execFile)
+const run = promisify(execFile)
+// Vite's own script, found by Node resolution from the app root (a fresh worktree has no node_modules of
+// its own : resolution walks up to the main checkout's), run with this Node.
+const vitePkg = createRequire(join(repo, 'package.json')).resolve('vite/package.json')
+const VITE = join(vitePkg, '..', JSON.parse(readFileSync(vitePkg, 'utf8')).bin.vite)
+/** Runs `vite <args>` as a child of this Node. */
+const vite = (args, opts) => run(process.execPath, [VITE, ...args], opts)
 
 const get = (port, path) =>
 	new Promise((resolve, reject) => {
@@ -50,8 +57,7 @@ function setup() {
 test('build check : the config Claude runs resolves a pack import, the animation folder first', async () => {
 	const { root, store, work } = setup()
 	const out = join(root, 'out')
-	await exec(
-		join(repo, 'node_modules/.bin/vite'),
+	await vite(
 		[
 			'build',
 			'animations/a',
@@ -79,8 +85,7 @@ test('build check : the config Claude runs resolves a pack import, the animation
 		'animations/b/index.html': '<script type="module">import { nope } from "not-anywhere"; console.log(nope)</script>',
 	})
 	await assert.rejects(
-		exec(
-			join(repo, 'node_modules/.bin/vite'),
+		vite(
 			[
 				'build',
 				'animations/b',
