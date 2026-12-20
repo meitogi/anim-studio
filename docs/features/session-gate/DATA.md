@@ -15,7 +15,7 @@ One thing is stored, in the browser only (never on the server, never in `work/`)
 - When the gate's way out carries a draft into a new session, the old session's entry is
   removed (the draft moved).
 
-Not stored : « Continuer ici quand même » (memory of the page only, a reload gates again) and
+Not stored : « Continuer ici » (memory of the page only, a reload gates again) and
 the gate's reason (computed from the server's messages each time).
 
 The server adds one field to `GET /api/sessions` rows : `example: true` for a conversation

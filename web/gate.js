@@ -27,6 +27,29 @@ const excerpt = (text, max = 60) => {
 	return line.length > max ? `${line.slice(0, max).trimEnd()}…` : line
 }
 
+/** What « Continuer ici » does, by reason : its hover and screen-reader detail. */
+const STAY_DETAIL = {
+	cold: 'Rend la zone de saisie de cette session. Le prochain message fait tout relire à Claude : environ 2× plus cher.',
+	long: 'Rend la zone de saisie de cette session. La conversation reste longue : Claude en oublie plus le début.',
+	example: 'Rend la zone de saisie de cet exemple.',
+}
+
+/**
+ * Gives `button` its detail : `title` for the mouse, and a hidden text it
+ * names with `aria-describedby` for keyboards and screen readers. The text
+ * is left on `button._detail`, for the caller to put in the gate.
+ * @param {HTMLButtonElement} button
+ * @param {string} text
+ */
+function describe(button, text) {
+	button.title = text
+	const d = el('span', 'gate-detail', text)
+	d.id = `gate-detail-${button.className.split(' ').at(-1)}`
+	d.hidden = true
+	button.setAttribute('aria-describedby', d.id)
+	button._detail = d
+}
+
 /**
  * The notice's two lines for `reason` : [what, why].
  * @param {'example'|'cold'|'long'} reason
@@ -68,7 +91,7 @@ function startGate() {
 	let firstPrompt = ''
 	// The rail's list : { [id]: { example, lastModified } }.
 	let rail = {}
-	// « Continuer ici quand même » : { [id]: reason } ; a cold one lasts until the next reply.
+	// « Continuer ici » : { [id]: reason } ; a cold one lasts until the next reply.
 	const dismissed = {}
 	// A way out sent, its new session not shown yet : 'recap', 'handoff', 'example' or false.
 	let leaving = false
@@ -141,14 +164,16 @@ function startGate() {
 		const ways = [primary]
 		if (reason === 'example') primary.textContent = 'Refaire cet exemple'
 		else {
-			primary.append('Reprendre avec le récap du studio')
-			if (draft) primary.append(el('span', 'gate-follows', ' (ton brouillon suit)'))
-			primary.title =
-				'Le studio écrit le récap lui-même, sans appel à Claude : les fichiers touchés, tes derniers messages.'
+			primary.textContent = 'Récap du studio'
+			describe(
+				primary,
+				`Gratuit : le studio écrit le récap lui-même, sans appel à Claude — les fichiers touchés, tes derniers messages. Une nouvelle session s’ouvre avec le récap dans la saisie, sans l’envoyer.${draft ? ' Ton brouillon suit.' : ''}`,
+			)
 			ways.push(summaryButton(reason, f))
 		}
-		const stay = el('button', 'gate-stay', 'Continuer ici quand même')
+		const stay = el('button', 'gate-stay', 'Continuer ici')
 		stay.type = 'button'
+		describe(stay, STAY_DETAIL[reason])
 		for (const b of [...ways, stay]) b.disabled = !!leaving || busy
 		primary.addEventListener('click', () => go(reason === 'example' ? 'example' : 'recap'))
 		stay.addEventListener('click', () => {
@@ -156,15 +181,16 @@ function startGate() {
 			render()
 			prompt.focus()
 		})
+		const details = [...ways, stay].map((b) => b._detail).filter(Boolean)
 		actions.append(...ways, stay)
-		parts.push(actions)
+		parts.push(actions, ...details)
 		box.replaceChildren(...parts)
 	}
 
 	/**
-	 * « Reprendre avec le résumé de Claude », as a warning with its cost. On a
-	 * long session whose cache the server says is warm, the reread is mostly
-	 * cache reads ; otherwise one wording.
+	 * « Résumé de Claude », as a warning, its cost in the detail. On a long
+	 * session whose cache the server says is warm, the reread is mostly cache
+	 * reads ; otherwise one wording.
 	 * @param {'cold'|'long'} reason
 	 * @param {{ now: number, cacheAt: number|null }} f what the rule read
 	 */
@@ -177,13 +203,13 @@ function startGate() {
 			return b
 		}
 		const warm = reason === 'long' && cacheSeen && typeof ttl === 'number' && f.now - f.cacheAt < ttl * 60_000
-		b.append(
-			'Reprendre avec le résumé de Claude',
-			el('span', 'gate-cost', ` (≈ une relecture de la conversation${warm ? ', surtout lue depuis le cache' : ''})`),
+		b.textContent = 'Résumé de Claude'
+		describe(
+			b,
+			warm
+				? '≈ une relecture de la conversation, surtout lue depuis le cache : Claude la relit toute une fois pour écrire le résumé ; le cache est encore chaud, cette relecture coûte surtout le prix du cache. Une nouvelle session s’ouvre avec le résumé dans la saisie, sans l’envoyer.'
+				: '≈ une relecture de la conversation : Claude la relit toute une fois pour écrire le résumé, puis une nouvelle session s’ouvre avec le résumé dans la saisie, sans l’envoyer.',
 		)
-		b.title = warm
-			? 'Claude relit toute la conversation une fois pour écrire le résumé ; le cache est encore chaud, cette relecture coûte surtout le prix du cache.'
-			: 'Claude relit toute la conversation une fois pour écrire le résumé.'
 		return b
 	}
 

@@ -23,6 +23,8 @@ function composer($) {
 const OPEN = { reason: null, box: true, attach: true, send: true }
 /** The composer gated for `reason`. */
 const gated = (reason) => ({ reason, box: false, attach: false, send: false })
+/** The text `b` names with `aria-describedby`, for keyboards and screen readers. */
+const detail = ($, b) => $(b.getAttribute('aria-describedby'))?.textContent ?? null
 
 test('cold : the gate replaces the box past the cache lifetime ; Joindre, drop and Envoyer off ; the 80 % band stays', () => {
 	const { w, $, receive, button } = page()
@@ -37,21 +39,32 @@ test('cold : the gate replaces the box past the cache lifetime ; Joindre, drop a
 		'Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher.',
 	)
 	assert.deepEqual(
-		[...$('gate').querySelectorAll('button')].map((b) => [b.textContent, b.className, b.title]),
+		[...$('gate').querySelectorAll('button')].map((b) => [b.textContent, b.className, b.title, detail($, b)]),
 		[
 			[
-				'Reprendre avec le récap du studio',
+				'Récap du studio',
 				'primary gate-go',
-				'Le studio écrit le récap lui-même, sans appel à Claude : les fichiers touchés, tes derniers messages.',
+				'Gratuit : le studio écrit le récap lui-même, sans appel à Claude — les fichiers touchés, tes derniers messages. Une nouvelle session s’ouvre avec le récap dans la saisie, sans l’envoyer.',
+				'Gratuit : le studio écrit le récap lui-même, sans appel à Claude — les fichiers touchés, tes derniers messages. Une nouvelle session s’ouvre avec le récap dans la saisie, sans l’envoyer.',
 			],
 			[
-				'Reprendre avec le résumé de Claude (≈ une relecture de la conversation)',
+				'Résumé de Claude',
 				'gate-summary',
-				'Claude relit toute la conversation une fois pour écrire le résumé.',
+				'≈ une relecture de la conversation : Claude la relit toute une fois pour écrire le résumé, puis une nouvelle session s’ouvre avec le résumé dans la saisie, sans l’envoyer.',
+				'≈ une relecture de la conversation : Claude la relit toute une fois pour écrire le résumé, puis une nouvelle session s’ouvre avec le résumé dans la saisie, sans l’envoyer.',
 			],
-			['Continuer ici quand même', 'gate-stay', ''],
+			[
+				'Continuer ici',
+				'gate-stay',
+				'Rend la zone de saisie de cette session. Le prochain message fait tout relire à Claude : environ 2× plus cher.',
+				'Rend la zone de saisie de cette session. Le prochain message fait tout relire à Claude : environ 2× plus cher.',
+			],
 		],
-		'the free recap first, the summary as a warning with its cost',
+		'short labels on one line ; what each does and costs on hover and for screen readers',
+	)
+	assert.ok(
+		[...$('gate').querySelectorAll('.gate-detail')].every((d) => d.hidden),
+		'the details are read, not shown',
 	)
 	assert.ok($('composer').classList.contains('gated'))
 	assert.equal($('composer').querySelector('label.attach').getAttribute('aria-disabled'), 'true')
@@ -69,7 +82,7 @@ test('cold : the gate replaces the box past the cache lifetime ; Joindre, drop a
 	assert.equal($('context-warning').hidden, false, 'the red band of 80 % is still there')
 	assert.equal(composer($).reason, 'cold', 'cold before long')
 
-	// « Continuer ici quand même » : the box back, until the next expiry.
+	// « Continuer ici » : the box back, until the next expiry.
 	button('Continuer ici').click()
 	assert.deepEqual(composer($), OPEN)
 	assert.equal(w.document.activeElement, $('prompt'))
@@ -104,7 +117,7 @@ test('long : 59 % open, 60 % gated, its own words', () => {
 	assert.equal($('context-warning').hidden, true, 'below 80 % : no red band')
 })
 
-test('« Reprendre avec le résumé de Claude » : the handoff, the summary then the draft in the new box unsent, Copier copies it', async () => {
+test('« Résumé de Claude » : the handoff, the summary then the draft in the new box unsent, Copier copies it', async () => {
 	const { $, receive, sent, copied, type, button, w } = page()
 	show(receive, A)
 	type('Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
@@ -116,17 +129,23 @@ test('« Reprendre avec le résumé de Claude » : the handoff, the summary then
 		'« Ajoute un rebond sur le titre et un léger flou de mouvement… »',
 	)
 	assert.equal(draft.title, 'Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
-	assert.equal(button('Reprendre avec le récap').textContent, 'Reprendre avec le récap du studio (ton brouillon suit)')
+	assert.equal(
+		button('Récap du studio').textContent,
+		'Récap du studio',
+		'the draft note is in the detail, not the label',
+	)
+	assert.match(button('Récap du studio').title, /Ton brouillon suit\.$/)
+	assert.match(detail($, button('Récap du studio')), /Ton brouillon suit\.$/)
 	button('Copier').click()
 	await new Promise((r) => setTimeout(r, 0))
 	assert.deepEqual(copied, ['Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent'])
 	assert.equal(button('Copié').textContent, 'Copié')
 
 	const before = sent.length
-	button('Reprendre avec le résumé').click()
+	button('Résumé de Claude').click()
 	assert.deepEqual(sent.slice(before), [{ type: 'handoff' }], 'the summary asked to this session, nothing else sent')
 	assert.equal(button('Claude écrit').disabled, true)
-	assert.equal(button('Reprendre avec le récap').disabled, true, 'one way out at a time')
+	assert.equal(button('Récap du studio').disabled, true, 'one way out at a time')
 
 	// The server : the old session writes the paragraph, then shows the new one with it for the box.
 	receive({ type: 'state', busy: true, sessionId: A, project: null, pending: [] })
@@ -145,13 +164,13 @@ test('« Reprendre avec le résumé de Claude » : the handoff, the summary then
 	assert.deepEqual(sent.slice(-1), [{ type: 'send', text: both }], 'sent as the person left it')
 })
 
-test('« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the recap then the draft in the new box unsent', async () => {
+test('« Récap du studio » : one `recap` message, no handoff ; the recap then the draft in the new box unsent', async () => {
 	const { $, receive, sent, type, button, w } = page()
 	show(receive, A)
 	type('Ajoute un fondu de fin')
 	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
 	const before = sent.length
-	button('Reprendre avec le récap').click()
+	button('Récap du studio').click()
 	assert.deepEqual(
 		sent.slice(before),
 		[{ type: 'recap' }],
@@ -160,9 +179,9 @@ test('« Reprendre avec le récap du studio » : one `recap` message, no handoff
 	assert.deepEqual(
 		[...$('gate').querySelectorAll('.gate-actions button')].map((b) => [b.textContent, b.disabled]),
 		[
-			['Reprendre avec le récap du studio (ton brouillon suit)', true],
-			['Reprendre avec le résumé de Claude (≈ une relecture de la conversation)', true],
-			['Continuer ici quand même', true],
+			['Récap du studio', true],
+			['Résumé de Claude', true],
+			['Continuer ici', true],
 		],
 	)
 	// The server opens the new session with the recap for its box.
@@ -180,7 +199,7 @@ test('the recap with no draft : the recap alone in the box, no blank line', () =
 	const { $, receive, button, w } = page()
 	show(receive, A)
 	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
-	button('Reprendre avec le récap').click()
+	button('Récap du studio').click()
 	fresh(receive, 'Récap écrit par le studio.')
 	assert.equal($('prompt').value, 'Récap écrit par le studio.')
 	assert.equal(w.document.activeElement, $('prompt'), 'focused with nothing carried too')
@@ -188,25 +207,31 @@ test('the recap with no draft : the recap alone in the box, no blank line', () =
 })
 
 test('the summary’s cost : « surtout lue depuis le cache » on a long session the server says is warm, one wording otherwise', () => {
-	const { receive, button } = page()
+	const { $, receive, button } = page()
 	show(receive, A)
 	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
+	assert.equal(button('Résumé de Claude').textContent, 'Résumé de Claude', 'the cost is never in the label')
 	assert.equal(
-		button('Reprendre avec le résumé').textContent,
-		'Reprendre avec le résumé de Claude (≈ une relecture de la conversation)',
+		button('Résumé de Claude').title,
+		'≈ une relecture de la conversation : Claude la relit toute une fois pour écrire le résumé, puis une nouvelle session s’ouvre avec le résumé dans la saisie, sans l’envoyer.',
 		'no cache reading yet : the plain wording',
 	)
 	const now = Date.now()
 	receive({ type: 'cache', at: now - min(2), now, ttl: 5 })
-	assert.equal(
-		button('Reprendre avec le résumé').textContent,
-		'Reprendre avec le résumé de Claude (≈ une relecture de la conversation, surtout lue depuis le cache)',
+	assert.match(
+		button('Résumé de Claude').title,
+		/^≈ une relecture de la conversation, surtout lue depuis le cache : .*le cache est encore chaud/,
 	)
-	assert.match(button('Reprendre avec le résumé').title, /le cache est encore chaud/)
+	assert.equal(detail($, button('Résumé de Claude')), button('Résumé de Claude').title)
+	assert.match(
+		[...$('gate').querySelectorAll('button')].find((b) => b.textContent === 'Continuer ici').title,
+		/Claude en oublie plus le début/,
+		'long : staying says what it costs in answers',
+	)
 	receive({ type: 'cache', at: now - min(2), now, ttl: null })
 	assert.equal(
-		button('Reprendre avec le résumé').textContent,
-		'Reprendre avec le résumé de Claude (≈ une relecture de la conversation)',
+		button('Résumé de Claude').title,
+		'≈ une relecture de la conversation : Claude la relit toute une fois pour écrire le résumé, puis une nouvelle session s’ouvre avec le résumé dans la saisie, sans l’envoyer.',
 		'a lifetime the server does not know : the plain wording',
 	)
 })
@@ -216,9 +241,9 @@ test('a failed summary : the gate comes back, the draft stays where it was', () 
 	show(receive, A)
 	type('Change la couleur')
 	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
-	button('Reprendre avec le résumé').click()
+	button('Résumé de Claude').click()
 	receive({ type: 'error', message: "Le résumé pour la nouvelle session n'a pas pu être écrit." })
-	assert.equal(button('Reprendre avec le résumé').disabled, false)
+	assert.equal(button('Résumé de Claude').disabled, false)
 	fresh(receive)
 	assert.equal($('prompt').value, '', 'no carry left over for a later new session')
 	assert.equal(w.draftOf(A), 'Change la couleur')
@@ -239,7 +264,7 @@ test('example : « Refaire cet exemple » opens a new session with its first pro
 	)
 	assert.deepEqual(
 		[...$('gate').querySelectorAll('button')].map((b) => b.textContent),
-		['Refaire cet exemple', 'Continuer ici quand même'],
+		['Refaire cet exemple', 'Continuer ici'],
 	)
 	const before = sent.length
 	button('Refaire cet exemple').click()

@@ -1,4 +1,4 @@
-// « Reprendre avec le récap du studio » on the server (server/chat.mjs) : the
+// « Récap du studio » on the server (server/chat.mjs) : the
 // recap built from the old session's stored messages (studioRecap, a fixture
 // transcript), then a new empty session opened with it for the box, unsent —
 // no turn asked of Claude in the old session nor in the new one.
