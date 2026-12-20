@@ -87,8 +87,8 @@ function stepOf(blocks) {
 }
 
 /**
- * Asked in the running session by « Nouvelle session » and « Reprendre avec
- * le résumé de Claude » ; its reply opens the next one.
+ * Asked in the running session by « Nouvelle session » and « Résumé de
+ * Claude » ; its reply opens the next one.
  */
 export const HANDOFF_PROMPT =
 	"Écris, en un seul paragraphe et sans rien d'autre, le passage de relais pour une nouvelle session : " +
@@ -804,7 +804,7 @@ export function createChat({
 			if (prompt(client, s, HANDOFF_PROMPT)) s.handoff = ''
 		},
 		/**
-		 * « Reprendre avec le récap du studio » : a new session opened with
+		 * « Récap du studio » : a new session opened with
 		 * studioRecap() in its box, unsent ; no turn in this one nor in it.
 		 */
 		async recap(client) {
