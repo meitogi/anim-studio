@@ -262,8 +262,10 @@ const FNS = {
 		text(prompt, 'prompt', TEXT_MAX)
 		const project = options?.project == null ? null : nomOf(options.project)
 		startable()
+		// Handed to the new session's box once the server shows it (drafts.js) : written now, the
+		// `reset` that follows would leave it with the session shown before.
+		document.dispatchEvent(new CustomEvent('anim:carry', { detail: { text: prompt, from: null, append: true } }))
 		newSession(project)
-		compose(prompt)
 	},
 	openSession: (page, id) => {
 		text(id, 'session', 100)

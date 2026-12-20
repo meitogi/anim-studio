@@ -63,7 +63,8 @@ each request. Shapes : [DATA.md](DATA.md).
   `listWork`, and one function per bridge call (through its private `ask()`) ; first line `pages-runtime 3`.
 - `template/pages/exemple/` — « Carnet de notes », the sample page.
 - Outside the feature : `startPreview()` and its policy in `server/gallery.mjs`, `confirmBox()`
-  in `web/confirm.js`, `newSession()` and `compose()` in `web/app.js`.
+  in `web/confirm.js`, `newSession()` and `compose()` in `web/app.js`, `anim:carry` in
+  `web/drafts.js` (`startSession`'s prompt waits for the new session to be shown, then goes in its box).
 
 ### Formats
 

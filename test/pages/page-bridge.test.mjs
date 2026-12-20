@@ -79,10 +79,12 @@ function studio({ confirm = async () => true } = {}) {
 	w.markdown = markdown
 	w.resultCard = () => w.document.createElement('div')
 	// projects.js draws the rail's marks : not loaded here.
-	w.setStatus = () => {}
+	w.setStatus = w.setCurrent = w.setSessions = w.refreshProjects = () => {}
 	w.eval(source('copy.js'))
 	// Eval code keeps its consts to itself : app.js's receive() is handed out.
 	w.eval(`{\n${source('app.js')}\nwindow.receive = receive\n}`)
+	// drafts.js : the box follows the session shown, a carried text lands in the new one.
+	Object.assign(w, w.eval(module('drafts.js', 'draftOf')))
 	loadTabs(w)
 	w.pages = w.eval(module('pages.js', 'frame, currentPage, openPage, pageUrl, refresh, titleOf'))
 	const layout = w.eval(module('layout.js', 'openPanel, openAnimation, openPage'))
@@ -257,6 +259,7 @@ test('bridge : startSession opens a new session and puts the prompt in the box, 
 	const r = await call(s, 'startSession', 'Crée la séquence 2 du plan nitrites')
 	assert.equal(r.ok, true, r.error)
 	assert.deepEqual(s.sent, [{ type: 'new' }], 'a new session, and no « send »')
+	shownNew(s)
 	assert.equal(s.w.document.getElementById('prompt').value, 'Crée la séquence 2 du plan nitrites')
 	assert.equal(s.w.document.getElementById('messages').children.length, 0)
 
@@ -284,6 +287,41 @@ test('bridge : startSession opens a new session and puts the prompt in the box, 
 	assert.match(full.error, /^Claude travaille déjà dans 3 sessions : réessaie quand l'une d'elles a fini\.$/)
 	assert.equal((await call(s, 'openSession', 's1')).ok, false)
 	assert.equal(s.sent.length, 3)
+})
+
+/** The server's answer to « new » : a new empty session shown. */
+function shownNew(s) {
+	s.w.receive({ type: 'reset' })
+	s.w.receive({ type: 'state', busy: false, sessionId: null, project: null, pending: [] })
+}
+
+test('bridge : startSession from a session with an id — the prompt survives the server’s reset, that session keeps its draft', async () => {
+	const s = studio()
+	const A = '11111111-1111-4111-8111-111111111111'
+	const prompt = s.w.document.getElementById('prompt')
+	s.w.receive({ type: 'history', sessionId: A, messages: [], streaming: '', running: false })
+	s.w.receive({ type: 'state', busy: false, sessionId: A, project: null, pending: [] })
+	prompt.value = 'Brouillon de A'
+	prompt.dispatchEvent(new s.w.Event('input'))
+	assert.equal((await call(s, 'startSession', 'TEST-LANCER')).ok, true)
+	assert.deepEqual(s.sent, [{ type: 'new' }])
+	shownNew(s)
+	assert.equal(prompt.value, 'TEST-LANCER', 'the prompt alone, after the reset')
+	assert.equal(s.w.draftOf(A), 'Brouillon de A', 'A keeps its own draft')
+	await tick()
+	assert.equal(s.w.document.activeElement, prompt, 'focused')
+	assert.equal(prompt.selectionStart, prompt.value.length, 'caret at the end')
+})
+
+test('bridge : startSession from a new session — the text typed there stays, the prompt after it', async () => {
+	const s = studio()
+	const prompt = s.w.document.getElementById('prompt')
+	shownNew(s)
+	prompt.value = 'Pas encore envoyé'
+	prompt.dispatchEvent(new s.w.Event('input'))
+	assert.equal((await call(s, 'startSession', 'TEST-LANCER')).ok, true)
+	shownNew(s)
+	assert.equal(prompt.value, 'Pas encore envoyé\nTEST-LANCER')
 })
 
 test("bridge : a deletion waits for the person's confirmation, naming the page and the path", async () => {

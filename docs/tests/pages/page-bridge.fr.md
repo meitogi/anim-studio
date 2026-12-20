@@ -7,7 +7,7 @@ Les appels d'une page au studio, par `web/page-bridge.js`. Chapitre : [README.fr
 ## `test/pages/page-bridge.test.mjs`
 
 Écran dans jsdom : le vrai `index.html` avec `copy.js`, `app.js`, `layout.js`, `pages.js`,
-`messages.js` et `page-bridge.js` (onglets par `test/tabs-dom.mjs`) ; `fetch`, le WebSocket, la file
+`messages.js`, `drafts.js` et `page-bridge.js` (onglets par `test/tabs-dom.mjs`) ; `fetch`, le WebSocket, la file
 des exports et la boîte de confirmation sont des doublures qui enregistrent ce qu'elles reçoivent.
 
 ### `bridge : a call from another frame, another origin or an unmarked frame is ignored`
@@ -57,6 +57,37 @@ une quatrième session.
   n'est envoyé.
 - **Données** — des messages d'état avec `running: true`, passés par la réception de la page.
 - **Limites** — seuls 2 et 3 sessions en cours sont essayés ; les sessions en attente non.
+</details>
+
+### `bridge : startSession from a session with an id — the prompt survives the server’s reset, that session keeps its draft`
+
+Le « Lancer » d'une page pendant que le chat montre une session enregistrée : le prompt doit
+toujours être dans la zone une fois la nouvelle session affichée, et le brouillon de l'ancienne
+session ne doit pas bouger.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — la session A affichée, `Brouillon de A` tapé ; `startSession('TEST-LANCER')` envoie
+  exactement `[{ type: 'new' }]` ; après le `reset` et le `state` (sans id) du serveur, la zone
+  contient exactement `TEST-LANCER`, `draftOf(A)` vaut toujours `Brouillon de A`, la zone a le focus
+  et le curseur est à la fin.
+- **Données** — un id de session fixe ; les réponses du serveur passées par la réception de la page.
+- **Limites** — les messages du serveur arrivent juste après l'appel, pas 1,5 s plus tard comme sur
+  une vraie pile (c'est l'ordre qui compte, et il est le même).
+</details>
+
+### `bridge : startSession from a new session — the text typed there stays, the prompt after it`
+
+Le texte tapé dans une nouvelle session et pas envoyé n'est pas perdu quand une page en lance une
+autre.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — une nouvelle session affichée, `Pas encore envoyé` tapé ; après
+  `startSession('TEST-LANCER')` et le `reset` et le `state` du serveur, la zone contient exactement
+  `Pas encore envoyé\nTEST-LANCER`.
+- **Données** — les réponses du serveur passées par la réception de la page.
+- **Limites** — les lignes vides en fin du texte tapé sont retirées, ce n'est pas vérifié ici.
 </details>
 
 ### `bridge : a deletion waits for the person's confirmation, naming the page and the path`
