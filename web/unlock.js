@@ -34,9 +34,10 @@ function button(text, cls = '') {
 
 /**
  * The input for a secret : 6 boxes over one numeric field (`pin`), or a
- * password field (`phrase`).
+ * password field (`phrase`). `reveal` : the digit just typed shows for a
+ * moment before it turns into a dot (only where the code is chosen).
  */
-function codeField(kind, label) {
+function codeField(kind, label, reveal = false) {
 	const wrap = el('label', 'code-field')
 	if (label) wrap.append(el('span', 'code-label small', label))
 	const input = el('input', kind === 'pin' ? 'code-input' : 'phrase-input')
@@ -48,7 +49,7 @@ function codeField(kind, label) {
 		input.setAttribute('aria-label', label || 'Code à 6 chiffres')
 		const boxes = el('span', 'code-boxes')
 		for (let i = 0; i < 6; i++) boxes.append(el('span', 'code-box'))
-		// The digit just typed shows for a moment, then turns into a dot, as on a phone.
+		// With `reveal`, the digit just typed shows for a moment, then turns into a dot, as on a phone.
 		let shown = -1
 		let hide = 0
 		/** Fills the boxes from the field. */
@@ -65,7 +66,7 @@ function codeField(kind, label) {
 		input.addEventListener('input', () => {
 			input.value = input.value.replace(/\D/g, '').slice(0, 6)
 			const n = input.value.length
-			shown = n > typed ? n - 1 : -1
+			shown = reveal && n > typed ? n - 1 : -1
 			typed = n
 			clearTimeout(hide)
 			if (shown >= 0)
@@ -111,7 +112,7 @@ function newSecret(host) {
 	/** Draws both fields for the current kind. */
 	const draw = () => {
 		box.replaceChildren()
-		first = codeField(kind, kind === 'pin' ? 'Choisis un code' : 'Choisis une phrase de passe')
+		first = codeField(kind, kind === 'pin' ? 'Choisis un code' : 'Choisis une phrase de passe', true)
 		second = codeField(kind, 'Retape-le')
 		const swap = button(
 			kind === 'pin' ? 'Phrase de passe plutôt qu’un code' : 'Un code à 6 chiffres plutôt',
