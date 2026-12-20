@@ -190,6 +190,18 @@ wideButton.addEventListener('click', () => {
 	store.set(MODE_KEY, wide ? 'wide' : 'beside')
 	changed()
 })
+
+/**
+ * A chat card's « Ouvrir à côté » : the session on the left, the view on the
+ * right — « En grand » is left (and forgotten) before `open` runs.
+ */
+function besideChat(open) {
+	if (wide) {
+		wide = false
+		store.set(MODE_KEY, 'beside')
+	}
+	open()
+}
 narrow.addEventListener?.('change', changed)
 // Text put in the composer from the panel : on a narrow window the sheet goes, so it is seen.
 for (const type of ['anim:compose', 'anim:mention'])
@@ -312,19 +324,19 @@ export function resultCard(part) {
 		thumbs.push({ frame, info })
 		info.textContent = part.name
 		button.dataset.anim = part.name
-		button.addEventListener('click', () => openAnimation(part.name))
+		button.addEventListener('click', () => besideChat(() => openAnimation(part.name)))
 		card.append(thumb)
 	} else if (part.type === 'page') {
 		// No live thumbnail : a page is an app, its script may write in its folder.
 		card.append(el('div', 'thumb plan-icon', 'PAGE'))
 		info.textContent = `pages/${part.name}/`
 		button.dataset.page = part.name
-		button.addEventListener('click', () => openPage(part.name))
+		button.addEventListener('click', () => besideChat(() => openPage(part.name)))
 	} else {
 		card.append(el('div', 'thumb plan-icon', 'PLAN'))
 		info.textContent = `videos/${part.topic}/PLAN.md`
 		button.dataset.plan = part.topic
-		button.addEventListener('click', () => openVideos(part.topic))
+		button.addEventListener('click', () => besideChat(() => openVideos(part.topic)))
 	}
 	meta.append(el('div', 'title', part.title), info)
 	card.append(meta, button)
