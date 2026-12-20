@@ -145,6 +145,24 @@ test('paste then choose a code : the window stays on « Garder », the store hol
 	assert.equal(next.unlockOpen(), false)
 })
 
+test('the digit just typed shows for a moment, then turns into a dot ; the others stay dots', async () => {
+	const p = await page()
+	await paste(p, TOKEN)
+	const [code] = p.fields()
+	/** What the six boxes show. */
+	const boxes = () => [...code.parentNode.querySelectorAll('.code-box')].map((b) => b.textContent).join('|')
+	p.type(code, '4')
+	assert.equal(boxes(), '4|||||')
+	p.type(code, '48')
+	assert.equal(boxes(), '•|8||||', 'only the last digit shows')
+	await settle(900)
+	assert.equal(boxes(), '•|•||||', 'then a dot')
+	p.type(code, '4')
+	assert.equal(boxes(), '•|||||', 'a digit erased shows nothing')
+	p.type(code, '482913')
+	assert.equal(boxes(), '•|•|•|•|•|3', 'a pasted code shows its last digit only')
+})
+
 test('codes that differ, or too short, are refused and nothing is stored', async () => {
 	const p = await page()
 	await paste(p, TOKEN)

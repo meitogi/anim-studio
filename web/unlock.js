@@ -14,6 +14,8 @@ import { createVault, secretProblem, TRIES } from './vault.js'
 /** The element of id `id`. */
 const $ = (id) => document.getElementById(id)
 const vault = createVault()
+/** How long the digit just typed stays visible before it becomes a dot. */
+const REVEAL_MS = 800
 
 /** A new `tag` element with class `cls` and text `text`. */
 function el(tag, cls, text) {
@@ -46,17 +48,31 @@ function codeField(kind, label) {
 		input.setAttribute('aria-label', label || 'Code à 6 chiffres')
 		const boxes = el('span', 'code-boxes')
 		for (let i = 0; i < 6; i++) boxes.append(el('span', 'code-box'))
+		// The digit just typed shows for a moment, then turns into a dot, as on a phone.
+		let shown = -1
+		let hide = 0
 		/** Fills the boxes from the field. */
 		const paint = () => {
-			const n = input.value.length
+			const value = input.value
+			const n = value.length
 			const list = boxes.children
 			for (let i = 0; i < 6; i++) {
-				list[i].textContent = i < n ? '•' : ''
+				list[i].textContent = i < n ? (i === shown ? value[i] : '•') : ''
 				list[i].classList.toggle('on', i === n || (i === 5 && n === 6))
 			}
 		}
+		let typed = 0
 		input.addEventListener('input', () => {
 			input.value = input.value.replace(/\D/g, '').slice(0, 6)
+			const n = input.value.length
+			shown = n > typed ? n - 1 : -1
+			typed = n
+			clearTimeout(hide)
+			if (shown >= 0)
+				hide = setTimeout(() => {
+					shown = -1
+					paint()
+				}, REVEAL_MS)
 			paint()
 		})
 		input.addEventListener('focus', () => boxes.classList.add('focus'))
@@ -65,7 +81,15 @@ function codeField(kind, label) {
 		slot.append(boxes, input)
 		wrap.append(slot)
 		paint()
-		return { el: wrap, input, value: () => input.value, clear: () => ((input.value = ''), paint()) }
+		/** Empties the field and its boxes, nothing left shown. */
+		const clear = () => {
+			input.value = ''
+			typed = 0
+			shown = -1
+			clearTimeout(hide)
+			paint()
+		}
+		return { el: wrap, input, value: () => input.value, clear }
 	}
 	input.type = 'password'
 	input.placeholder = 'quatre mots ou plus'

@@ -58,7 +58,7 @@ the key is stored. Shapes : [DATA.md](DATA.md).
   `spend`, the try in one transaction) ; `secretProblem()`, `normalize()` ; `ITERATIONS`,
   `TRIES`.
 - `web/unlock.js`, `web/unlock.css` — the `#unlock` dialog, the `#keep` step and line, the code
-  boxes.
+  boxes (the digit just typed shows 800 ms, then a dot).
 - `web/app.js` — the token form ; sends `anim:token-missing` and `anim:token-accepted`
   (cancelable), listens for `anim:token-changed`. It knows nothing of the vault.
 - `server/token.mjs` — the token in the server's memory.

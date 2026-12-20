@@ -58,7 +58,7 @@ restants. Ni le code ni la clé ne sont gardés. Formes : [DATA.md](DATA.md).
   `spend`, l'essai en une transaction) ; `secretProblem()`, `normalize()` ; `ITERATIONS`,
   `TRIES`.
 - `web/unlock.js`, `web/unlock.css` — la fenêtre `#unlock`, l'étape et la ligne `#keep`, les
-  cases du code.
+  cases du code (le chiffre tapé s’affiche 800 ms, puis un point).
 - `web/app.js` — le formulaire du token ; envoie `anim:token-missing` et `anim:token-accepted`
   (annulables), écoute `anim:token-changed`. Il ne sait rien du coffre.
 - `server/token.mjs` — le token dans la mémoire du serveur.
