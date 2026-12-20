@@ -7,6 +7,9 @@
 .gate-draft .gate-copy { min-height: 0; height: 22px; padding: 0 .5rem; font-size: var(--fs-small); }
 .gate-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
 .gate-follows { opacity: .8; }
+/* Claude's summary costs a reread : a warning, beside the free recap. */
+.gate-actions .gate-summary { color: var(--warn); border-color: var(--warn); }
+.gate-cost { opacity: .8; }
 
 /* While gated : « Joindre » greyed, the drop hint and the 0.1 resume button gone (the gate says it). */
 .composer.gated label.attach { opacity: .45; cursor: not-allowed; pointer-events: none; }

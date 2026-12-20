@@ -67,6 +67,8 @@ Ce que lisent les tests en plus de leur propre texte :
   ont besoin des onglets.
 - `test/session-gate/page.mjs` — le vrai `index.html` avec `app.js`, `activity.js`, `drafts.js` et
   `gate.js` dans jsdom, le WebSocket simulé et ce que la page envoie enregistré.
+- `test/session-gate/recap-transcript.mjs` — les messages enregistrés d'une session (prompts,
+  modifications sous `/work` et ailleurs, l'écriture d'un sous-agent) et le récap du studio qu'ils donnent.
 - `test/preview/check-run.mjs` — lance `runtime/check.mjs` sur une animation écrite dans un
   dossier temporaire.
 - `test/packs/store.mjs` — une réserve de packs sur disque sans npm, telle que

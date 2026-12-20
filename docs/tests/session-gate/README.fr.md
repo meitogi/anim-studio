@@ -12,6 +12,7 @@ Page de la fonctionnalité : [session-gate](../../features/session-gate/README.f
 - [rule.fr.md](rule.fr.md) — `rule.test.mjs`, unitaire : quand l'encart se ferme (cache froid, conversation longue, exemple) et les mots du temps écoulé — 6 tests.
 - [aide.fr.md](aide.fr.md) — `aide.test.mjs`, écran dans jsdom : les sections de l'Aide qu'ouvrent les pastilles — 2 tests.
 - [drafts.fr.md](drafts.fr.md) — `drafts.test.mjs`, écran dans jsdom : un brouillon par session, gardé au rechargement — 7 tests.
-- [gate-page.fr.md](gate-page.fr.md) — `gate-page.test.mjs`, écran dans jsdom : l'encart, ses deux sorties, le brouillon qui suit — 7 tests.
+- [gate-page.fr.md](gate-page.fr.md) — `gate-page.test.mjs`, écran dans jsdom : l'encart, ses sorties et leur coût, le brouillon qui suit — 9 tests.
+- [recap.fr.md](recap.fr.md) — `recap.test.mjs`, unitaire et chat : le récap du studio d'après une transcription témoin, la nouvelle session qu'il ouvre, aucun appel à Claude — 4 tests.
 - [limits.fr.md](limits.fr.md) — `limits.test.mjs`, unitaire et chat : les fenêtres 5 h et semaine, la durée du cache — 6 tests.
 - [activity-page.fr.md](activity-page.fr.md) — `activity-page.test.mjs`, écran dans jsdom : les pastilles, l'avertissement, Activité, « Reprendre » — 11 tests.

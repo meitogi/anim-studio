@@ -1,8 +1,11 @@
 // The session gate : when continuing the shown session costs more or answers
-// worse (gate-rule.js), the prompt box is replaced by a notice and two ways
+// worse (gate-rule.js), the prompt box is replaced by a notice and its ways
 // out, so nothing is typed before one click ; « Joindre », drop and « Envoyer »
-// are off meanwhile. The way out carries the draft (drafts.js, `anim:carry`)
-// or, for an example, its first prompt, into the new session's box, unsent.
+// are off meanwhile. Two ways resume in a new session : the studio's recap
+// (free, `anim:recap`) first, Claude's summary (`anim:handoff`, one reread of
+// the conversation) as a warning. Both carry the draft (drafts.js,
+// `anim:carry`) ; an example carries its first prompt. All land in the new
+// session's box, unsent.
 
 import { gateReason, sleptFr } from './gate-rule.js'
 import { draftOf } from './drafts.js'
@@ -60,12 +63,14 @@ function startGate() {
 	let percent = null
 	let cacheAt = null
 	let ttl = null
+	// A `cache` message came for the shown session : cacheAt and ttl are the server's.
+	let cacheSeen = false
 	let firstPrompt = ''
 	// The rail's list : { [id]: { example, lastModified } }.
 	let rail = {}
 	// « Continuer ici quand même » : { [id]: reason } ; a cold one lasts until the next reply.
 	const dismissed = {}
-	// A primary action sent, its new session not shown yet.
+	// A way out sent, its new session not shown yet : 'recap', 'handoff', 'example' or false.
 	let leaving = false
 
 	/** What the rule reads about the shown session. */
@@ -133,40 +138,73 @@ function startGate() {
 		const actions = el('div', 'gate-actions')
 		const primary = el('button', 'primary gate-go')
 		primary.type = 'button'
+		const ways = [primary]
 		if (reason === 'example') primary.textContent = 'Refaire cet exemple'
-		else if (leaving) primary.textContent = 'Claude écrit le résumé…'
 		else {
-			primary.append('Nouvelle session avec un résumé')
+			primary.append('Reprendre avec le récap du studio')
 			if (draft) primary.append(el('span', 'gate-follows', ' (ton brouillon suit)'))
+			primary.title =
+				'Le studio écrit le récap lui-même, sans appel à Claude : les fichiers touchés, tes derniers messages.'
+			ways.push(summaryButton(reason, f))
 		}
 		const stay = el('button', 'gate-stay', 'Continuer ici quand même')
 		stay.type = 'button'
-		primary.disabled = stay.disabled = leaving || busy
-		primary.addEventListener('click', () => go(reason))
+		for (const b of [...ways, stay]) b.disabled = !!leaving || busy
+		primary.addEventListener('click', () => go(reason === 'example' ? 'example' : 'recap'))
 		stay.addEventListener('click', () => {
 			dismissed[id] = reason
 			render()
 			prompt.focus()
 		})
-		actions.append(primary, stay)
+		actions.append(...ways, stay)
 		parts.push(actions)
 		box.replaceChildren(...parts)
 	}
 
-	/** The primary action : replay the example, or hand off with the draft. */
-	function go(reason) {
+	/**
+	 * « Reprendre avec le résumé de Claude », as a warning with its cost. On a
+	 * long session whose cache the server says is warm, the reread is mostly
+	 * cache reads ; otherwise one wording.
+	 * @param {'cold'|'long'} reason
+	 * @param {{ now: number, cacheAt: number|null }} f what the rule read
+	 */
+	function summaryButton(reason, f) {
+		const b = el('button', 'gate-summary')
+		b.type = 'button'
+		b.addEventListener('click', () => go('handoff'))
+		if (leaving === 'handoff') {
+			b.textContent = 'Claude écrit le résumé…'
+			return b
+		}
+		const warm = reason === 'long' && cacheSeen && typeof ttl === 'number' && f.now - f.cacheAt < ttl * 60_000
+		b.append(
+			'Reprendre avec le résumé de Claude',
+			el('span', 'gate-cost', ` (≈ une relecture de la conversation${warm ? ', surtout lue depuis le cache' : ''})`),
+		)
+		b.title = warm
+			? 'Claude relit toute la conversation une fois pour écrire le résumé ; le cache est encore chaud, cette relecture coûte surtout le prix du cache.'
+			: 'Claude relit toute la conversation une fois pour écrire le résumé.'
+		return b
+	}
+
+	/**
+	 * A way out : `example` replays the example ; `recap` / `handoff` open
+	 * a new session with the draft.
+	 * @param {'example'|'recap'|'handoff'} way
+	 */
+	function go(way) {
 		/** Hands `text` to the next session's box (drafts.js). */
 		const carry = (text, from) => document.dispatchEvent(new CustomEvent('anim:carry', { detail: { text, from } }))
-		if (reason === 'example') {
+		if (way === 'example') {
 			if (firstPrompt) carry(firstPrompt, null)
 			$('new-session').click()
 			return
 		}
 		const draft = draftOf(id)
 		if (draft) carry(draft, id)
-		leaving = true
+		leaving = way
 		render()
-		document.dispatchEvent(new Event('anim:handoff'))
+		document.dispatchEvent(new Event(`anim:${way}`))
 	}
 
 	document.addEventListener('anim:server', (e) => {
@@ -176,23 +214,29 @@ function startGate() {
 			const next = m.sessionId ?? null
 			if (next !== id) {
 				id = next
-				if (!id) percent = cacheAt = ttl = null
+				if (!id) {
+					percent = cacheAt = ttl = null
+					cacheSeen = false
+				}
 			}
 			busy = m.busy === true
 		} else if (type === 'reset') {
 			// A new session is shown : it has no id until its first message.
 			id = null
 			percent = cacheAt = ttl = null
+			cacheSeen = false
 			firstPrompt = ''
 			leaving = false
 		} else if (type === 'history') {
 			percent = cacheAt = ttl = null
+			cacheSeen = false
 			firstPrompt = m.messages?.find((h) => h.role === 'user')?.text || ''
 		} else if (type === 'context') percent = m.percent
 		else if (type === 'cache') {
 			// The server's clock : the reply was `now - at` ago.
 			cacheAt = Date.now() - (m.now - m.at)
 			ttl = m.ttl
+			cacheSeen = true
 			if (dismissed[id] === 'cold') delete dismissed[id]
 		} else if (type === 'error') leaving = false
 		else return

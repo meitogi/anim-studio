@@ -684,8 +684,10 @@ export function resumeSession(id) {
 	send({ type: 'resume', sessionId: id })
 }
 
-// The context warning's two actions (activity.js asks, after its confirmation).
+// The context warning's two actions (activity.js asks, after its confirmation) ; the gate's summary too.
 document.addEventListener('anim:handoff', () => send({ type: 'handoff' }))
+// The gate's free way out : the server's own recap opens the next session (gate.js).
+document.addEventListener('anim:recap', () => send({ type: 'recap' }))
 document.addEventListener('anim:compact', () => send({ type: 'compact' }))
 
 // Text for the composer from another part of the page (Réglages' « Demander à

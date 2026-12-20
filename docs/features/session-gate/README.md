@@ -5,8 +5,9 @@
 ![Three reasons lead to the notice, two clicks lead out](schema.png)
 
 When going on in a session costs more or answers worse, the prompt box gives way to a short
-notice : nothing is typed before one click. A new session takes a summary and the prompt you
-had started ; « Continuer ici quand même » gives the box back.
+notice : nothing is typed before one click. A new session takes a recap (the studio's, free,
+or Claude's, one reread) and your unsent prompt ; « Continuer ici quand même » gives the box
+back.
 
 ## How it fits
 
@@ -20,9 +21,18 @@ Three reasons, the first that holds wins :
   conversation, about twice the cost.
 - **Long** : the context is 60 % full or more. The red band at 80 % stays as before.
 
-The way out for cold and long is « Nouvelle session avec un résumé » : the old session writes
-one paragraph (what is done, what is left), the new session starts with it. While the notice
-is up, « Joindre », dropping files and « Envoyer » are off.
+For cold and long, two ways resume in a new session, the free one first :
+
+- **« Reprendre avec le récap du studio »** — free, no Claude call : the studio writes the recap
+  itself from the stored conversation (the files of /work the session wrote or edited, at most
+  15, the last 3 prompts, the session's title). The new session starts with it.
+- **« Reprendre avec le résumé de Claude »** — in orange, with « ≈ une relecture de la
+  conversation » : the old session writes one paragraph (what is done, what is left), the new
+  session starts with it. On a cold cache Claude rereads the whole conversation once to write
+  it, the price of continuing ; on a long session whose cache the page knows is still warm, it
+  says « surtout lue depuis le cache ».
+
+While the notice is up, « Joindre », dropping files and « Envoyer » are off.
 
 **Drafts.** Every session keeps the prompt you started and did not send, in this browser : it
 is back when you reopen the session or reload the page, and gone once sent. The notice shows
@@ -39,21 +49,25 @@ opens Aide › « Contexte, limites, cache » at that chip's section.
 | File | Role |
 |---|---|
 | [web/gate-rule.js](../../../web/gate-rule.js) | `gateReason()` — `example`, `cold`, `long` or null ; `GATE_CONTEXT_AT` (60), `CACHE_TTL_DEFAULT` (60 min) |
-| [web/gate.js](../../../web/gate.js) · [gate.css](../../../web/gate.css) | the notice in `#gate`, the composer's `.gated` state, the two ways out |
+| [web/gate.js](../../../web/gate.js) · [gate.css](../../../web/gate.css) | the notice in `#gate`, the composer's `.gated` state, the ways out (`anim:recap`, `anim:handoff`) |
 | [web/drafts.js](../../../web/drafts.js) | drafts per session id, the `anim:carry` hand-over into the next session's box |
 | [web/usage-help.js](../../../web/usage-help.js) | the Aide's sections `help-context`, `help-limits`, `help-cache`, `help-gate` |
 | [web/activity.js](../../../web/activity.js) | the chips ; a click sends `anim:help` « usage#<section> » |
 | [server/sessions.mjs](../../../server/sessions.mjs) | `railSessions()` marks a delivered example `example: true` |
+| [server/chat.mjs](../../../server/chat.mjs) | `studioRecap()` — the free recap from `getSessionMessages()` ; the `recap` and `handoff` messages open the new session (`openWith()`) |
 
 What the rule reads, all in the page : `state` (the session shown, busy), `context` (percent),
 `cache` (last reply and its lifetime), `history` (the first user prompt, for a replay), and the
 rail's list (`anim:sessions`, sent by app.js : `example`, and `lastModified` when no `cache`
 message was seen, e.g. after a server restart). A running turn is never cold.
 « Continuer ici quand même » lasts for the page's life ; for a cold session, until the next
-reply. The summary is app.js's existing `handoff`.
+reply. The summary is app.js's existing `handoff`. The recap is the `recap` message : the
+server reads the session's messages and its title (`getSessionInfo()` : custom title, else
+summary), builds the text and opens the new session with it — the old session runs no turn.
+The warm wording needs a `cache` message with a known lifetime, still within it.
 
 Stored data : [DATA.md](DATA.md). Tests : `node --test test/session-gate/*.test.mjs` —
-the rule's edges, drafts, the notice in jsdom, the Aide sections. The schema's source is
+the rule's edges, drafts, the notice in jsdom, the studio recap, the Aide sections. The schema's source is
 [schema.excalidraw](schema.excalidraw) (excalidraw.com or the app ; export dark, 2×).
 
 The test book, each test explained (why, what it checks, its limits) : [tests/session-gate/](../../tests/session-gate/README.md)

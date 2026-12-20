@@ -86,11 +86,69 @@ function stepOf(blocks) {
 	return ''
 }
 
-/** Asked in the running session by « Nouvelle session » ; its reply opens the next one. */
+/**
+ * Asked in the running session by « Nouvelle session » and « Reprendre avec
+ * le résumé de Claude » ; its reply opens the next one.
+ */
 export const HANDOFF_PROMPT =
 	"Écris, en un seul paragraphe et sans rien d'autre, le passage de relais pour une nouvelle session : " +
 	"ce qui a été fait, quels fichiers de /work comptent, ce qu'il reste à faire. " +
 	'Il sera le premier message de la nouvelle session.'
+
+/**
+ * The edit tools whose path the studio recap lists, and the input field
+ * holding it.
+ */
+const EDIT_TOOLS = { Write: 'file_path', Edit: 'file_path', MultiEdit: 'file_path', NotebookEdit: 'notebook_path' }
+/** The studio recap lists at most this many files, the last touched. */
+const RECAP_FILES = 15
+/** The studio recap's first words : never quoted as a prompt. */
+const RECAP_HEAD = 'Récap écrit par le studio'
+
+/** `text` on one line, cut at `max` characters. */
+const oneLine = (text, max) => {
+	const line = text.trim().replace(/\s+/g, ' ')
+	return line.length > max ? `${line.slice(0, max).trimEnd()}…` : line
+}
+
+/**
+ * The studio's recap of a session, no Claude call : the `work` files its
+ * edit tools touched (deduped, the last RECAP_FILES), its last 3 prompts
+ * (200 characters each) and its title ; the next session's first message.
+ * @param {{ messages: { type: string, message: unknown, parent_tool_use_id?: string|null }[], title?: string, work?: string }} options `messages` : getSessionMessages()
+ * @returns {string}
+ */
+export function studioRecap({ messages, title = '', work = '/work' }) {
+	const files = []
+	const prompts = []
+	for (const m of messages) {
+		if (m.parent_tool_use_id) continue
+		const content = m.message?.content
+		if (m.type === 'assistant' && Array.isArray(content)) {
+			for (const b of content) {
+				const path = b.type === 'tool_use' && b.input?.[EDIT_TOOLS[b.name]]
+				if (typeof path !== 'string' || !path.startsWith(`${work}/`)) continue
+				const at = files.indexOf(path)
+				if (at !== -1) files.splice(at, 1)
+				files.push(path)
+			}
+		} else if (m.type === 'user') {
+			const text = textOf(m.message).trim()
+			// Tool results have no text ; the handoff ask, slash commands and a recap are not the person's prompts.
+			if (!text || text === HANDOFF_PROMPT || text.startsWith('<') || text.startsWith(RECAP_HEAD)) continue
+			prompts.push(oneLine(text, 200))
+		}
+	}
+	const name = oneLine(title, 80)
+	const lines = [`${RECAP_HEAD} pour reprendre la session ${name ? `« ${name} »` : 'précédente'}.`, '']
+	const shown = files.slice(-RECAP_FILES)
+	if (shown.length) {
+		lines.push(`Fichiers de ${work} écrits ou modifiés :`, ...shown.map((f) => `- ${f}`))
+		if (files.length > shown.length) lines.push(`- … et ${files.length - shown.length} autres`)
+	} else lines.push(`Aucun fichier de ${work} écrit ni modifié.`)
+	if (prompts.length) lines.push('', 'Ses derniers messages :', ...prompts.slice(-3).map((p) => `- « ${p} »`))
+	return lines.join('\n')
+}
 
 /** Text of a stored message, for the history shown on resume. */
 function textOf(message) {
@@ -171,9 +229,15 @@ const NO_PROJECTS = { projectOf: async () => null, add: async () => {}, record: 
 export const MAX_RUNNING = 3
 export const CAP_MESSAGE = `Claude travaille déjà dans ${MAX_RUNNING} sessions : envoie ce message quand l'une d'elles a fini (il reste dans la boîte).`
 
+/**
+ * The chat : `query` / `getSessionMessages` / `getSessionInfo` are the Agent
+ * SDK's (tests hand in doubles), `getToken` the current token, `cwd` the
+ * folder Claude works in.
+ */
 export function createChat({
 	query,
 	getSessionMessages,
+	getSessionInfo = async () => undefined,
 	getToken,
 	version,
 	cwd = '/work',
@@ -547,7 +611,14 @@ export function createChat({
 			refreshContext(s)
 			return toSession(s, { type: 'error', message: "Le résumé pour la nouvelle session n'a pas pu être écrit." })
 		}
-		// The next session stays in the same project.
+		openWith(s, text)
+	}
+
+	/**
+	 * Opens a new session in `s`'s project whose first message is `text`,
+	 * for the clients that showed `s`.
+	 */
+	function openWith(s, text) {
 		const next = fresh(s.project)
 		showEmpty(next, moveViewers(s, next))
 		say(next, text)
@@ -729,6 +800,30 @@ export function createChat({
 			const s = shown(viewOf(client))
 			if (!s.sessionId) return
 			if (prompt(client, s, HANDOFF_PROMPT)) s.handoff = ''
+		},
+		/**
+		 * « Reprendre avec le récap du studio » : a new session opened with
+		 * studioRecap(), no turn in this one.
+		 */
+		async recap(client) {
+			const s = shown(viewOf(client))
+			if (!s.sessionId) return
+			if (s.busy) return reply(client, { type: 'error', message: 'Attends la fin de la réponse en cours.' })
+			const why = refusal(s)
+			if (why) return reply(client, { type: 'error', message: why })
+			let messages = []
+			let info
+			try {
+				;[messages, info] = await Promise.all([
+					getSessionMessages(s.sessionId, { dir: cwd }),
+					getSessionInfo(s.sessionId, { dir: cwd }),
+				])
+			} catch (e) {
+				log(`recap ${s.sessionId}: ${e.message}`)
+			}
+			if (s.busy || shown(viewOf(client)) !== s) return
+			openWith(s, studioRecap({ messages, title: info?.customTitle || info?.summary || '', work: cwd }))
+			release(s)
 		},
 		answer(client, { id, answers }) {
 			const s = shown(viewOf(client))

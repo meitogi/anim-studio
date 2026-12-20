@@ -2,7 +2,7 @@
 
 # `test/session-gate/gate-page.test.mjs`
 
-L'encart à la place de la zone de saisie quand une session est froide, longue ou un exemple livré ; ses deux sorties ; les pastilles.
+L'encart à la place de la zone de saisie quand une session est froide, longue ou un exemple livré ; ses sorties (le récap du studio, le résumé de Claude et son coût, rester) ; les pastilles.
 Chapitre : [README.fr.md](README.fr.md)
 
 ## `test/session-gate/gate-page.test.mjs`
@@ -15,7 +15,7 @@ Rien ne peut être tapé, joint ou déposé dans une session au cache expiré ta
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — cache de 59 min (durée 60) : zone, Joindre et Envoyer ouverts ; 72 min : raison `'cold'`, les trois fermés, texte « Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher. », boutons « Nouvelle session avec un résumé » (`primary gate-go`) et « Continuer ici quand même » ; `#composer` a `gated`, Joindre `aria-disabled="true"`, l'encart est juste avant `#prompt` ; un dépôt sur `#messages` est empêché et n'atteint jamais l'écouteur du chat ; à 85 % le bandeau rouge s'affiche et la raison reste `'cold'` ; « Continuer ici » ouvre la zone, le focus sur `#prompt` ; un cache neuf de 5 minutes donne `'long'`, puis à 6 min `'cold'`.
+- **Vérifie** — cache de 59 min (durée 60) : zone, Joindre et Envoyer ouverts ; 72 min : raison `'cold'`, les trois fermés, texte « Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher. », boutons, texte, classe et bulle : « Reprendre avec le récap du studio » (`primary gate-go`, « Le studio écrit le récap lui-même, sans appel à Claude : … »), « Reprendre avec le résumé de Claude (≈ une relecture de la conversation) » (`gate-summary`, « Claude relit toute la conversation une fois pour écrire le résumé. »), « Continuer ici quand même » (`gate-stay`) ; `#composer` a `gated`, Joindre `aria-disabled="true"`, l'encart est juste avant `#prompt` ; un dépôt sur `#messages` est empêché et n'atteint jamais l'écouteur du chat ; à 85 % le bandeau rouge s'affiche et la raison reste `'cold'` ; « Continuer ici » ouvre la zone, le focus sur `#prompt` ; un cache neuf de 5 minutes donne `'long'`, puis à 6 min `'cold'`.
 - **Données** — messages `cache` et `context`, heures relatives à `Date.now()`.
 - **Limites** — `files.js` n'est pas chargé : le dépôt n'est vérifié que face à l'écouteur du chat ; Envoyer n'est lu que sur `#send`.
 </details>
@@ -42,15 +42,37 @@ Une conversation qui remplit le contexte est arrêtée avec des mots qui disent 
 - **Limites** — aucun message de cache, froid et long ne sont pas combinés ; le bandeau de 80 % n'est pas essayé ici.
 </details>
 
-### `« Nouvelle session avec un résumé » : the handoff, the draft follows into the new box unsent, Copier copies it`
+### `« Reprendre avec le résumé de Claude » : the handoff, the draft follows into the new box unsent, Copier copies it`
 
-La sortie d'une session longue emporte le texte non envoyé dans la nouvelle session, et ne l'envoie jamais toute seule.
+La sortie payante d'une session longue emporte le texte non envoyé dans la nouvelle session, et ne l'envoie jamais toute seule.
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — à 65 % le brouillon s'affiche coupé, « « Ajoute un rebond sur le titre et un léger flou de mouvement… » », avec le texte entier en `title` ; le bouton dit « Nouvelle session avec un résumé (ton brouillon suit) » ; « Copier » copie le texte entier et devient « Copié » ; le clic envoie exactement `[{type:'handoff'}]`, le bouton « Claude écrit » est désactivé ; après le tour du résumé et la nouvelle session, la zone contient le texte entier, curseur à la fin, avec le focus, et aucun `send` n'est parti ; quand la nouvelle session est B, le brouillon de B est le texte et celui de A `''`.
+- **Vérifie** — à 65 % le brouillon s'affiche coupé, « « Ajoute un rebond sur le titre et un léger flou de mouvement… » », avec le texte entier en `title` ; le bouton du récap dit « Reprendre avec le récap du studio (ton brouillon suit) » ; « Copier » copie le texte entier et devient « Copié » ; un clic sur « Reprendre avec le résumé » envoie exactement `[{type:'handoff'}]`, le bouton « Claude écrit » et celui du récap sont désactivés ; après le tour du résumé et la nouvelle session, la zone contient le texte entier, curseur à la fin, avec le focus, et aucun `send` n'est parti ; quand la nouvelle session est B, le brouillon de B est le texte et celui de A `''`.
 - **Données** — un brouillon tapé en français ; `context` 130 000 / 200 000 ; `navigator.clipboard.writeText` remplacé par un enregistreur.
 - **Limites** — le tour du résumé est joué par des messages envoyés à la main, pas par Claude ; le presse-papiers est une doublure.
+</details>
+
+### `« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the draft follows into the new session unsent`
+
+La sortie gratuite ne demande rien à Claude depuis la page, et le texte non envoyé suit quand même dans la nouvelle session.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — à 65 % avec un brouillon, le clic envoie exactement `[{type:'recap'}]` ; les trois boutons de `.gate-actions` sont alors désactivés, textes inchangés ; après la nouvelle session la zone contient « Ajoute un fondu de fin », quand la nouvelle session est B son brouillon est le texte et celui de A `''` ; aucun `send` ni `handoff` n'est parti.
+- **Données** — un brouillon tapé, `context` 130 000 / 200 000, la première ligne du récap envoyée à la main comme message `user` de la nouvelle session.
+- **Limites** — le côté serveur (le récap construit, la nouvelle session ouverte) est dans `recap.test.mjs` ; ici il est joué par des messages envoyés à la main.
+</details>
+
+### `the summary’s cost : « surtout lue depuis le cache » on a long session the server says is warm, one wording otherwise`
+
+Le prix affiché à côté du résumé de Claude ne dit la vérité moins chère que quand la page sait que le cache est encore chaud.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — à 65 % sans message `cache` : « Reprendre avec le résumé de Claude (≈ une relecture de la conversation) » ; un `cache` de 2 min, durée 5 : « … (≈ une relecture de la conversation, surtout lue depuis le cache) », bulle avec « le cache est encore chaud » ; le même avec une durée `null` : retour à la formulation simple.
+- **Données** — un `context`, deux messages `cache`.
+- **Limites** — une session froide a toujours la formulation simple (vérifié dans le test `cold` par sa liste de boutons seulement).
 </details>
 
 ### `a failed summary : the gate comes back, the draft stays where it was`
@@ -59,7 +81,7 @@ Quand Claude ne peut pas écrire le résumé, la personne peut réessayer et le 
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — après le clic et une `error` (« Le résumé pour la nouvelle session n'a pas pu être écrit. »), « Nouvelle session » est de nouveau actif ; une nouvelle session s'ouvre vide et le brouillon de A est toujours « Change la couleur ».
+- **Vérifie** — après le clic et une `error` (« Le résumé pour la nouvelle session n'a pas pu être écrit. »), « Reprendre avec le résumé » est de nouveau actif ; une nouvelle session s'ouvre vide et le brouillon de A est toujours « Change la couleur ».
 - **Données** — texte en ligne, contexte à 65 %.
 - **Limites** — la visibilité de l'encart après l'erreur n'est pas vérifiée, seulement le bouton ; le texte de l'erreur à l'écran n'est pas lu.
 </details>
