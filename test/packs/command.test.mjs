@@ -5,6 +5,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { run } from '../../runtime/anim-pack.mjs'
 import { readRecord } from '../../runtime/packs.mjs'
@@ -23,6 +24,7 @@ function fakeNpm(dir, { fail = false } = {}) {
 		`#!/usr/bin/env node
 const fs = require('node:fs')
 fs.appendFileSync(${JSON.stringify(join(dir, 'npm.log'))}, process.argv.slice(2).join(' ') + '\\n')
+fs.writeFileSync(${JSON.stringify(join(dir, 'npm.cache'))}, String(process.env.npm_config_cache))
 if (${fail}) process.exit(1)
 const deps = JSON.parse(fs.readFileSync('package.json', 'utf8')).dependencies
 for (const name in deps) {
@@ -57,6 +59,8 @@ test('add : npm with --ignore-scripts in a dot folder, renamed into place with i
 	assert.equal(r.code, 0, r.out)
 	assert.match(r.out, /Installed dice : dice-a@1\.2\.3, @x\/dice-b@0\.1\.0 \(0\.0 MB\)/)
 	assert.match(readFileSync(join(root, 'npm.log'), 'utf8'), /^install --ignore-scripts --no-audit --no-fund/)
+	// The container's root is read-only : npm's cache goes to the temp folder, never ~/.npm.
+	assert.equal(readFileSync(join(root, 'npm.cache'), 'utf8'), join(tmpdir(), 'anim-pack-npm-cache'))
 	assert.deepEqual(readdirSync(store), ['dice'], 'no dot folder left')
 	const rec = readRecord(store, 'dice')
 	assert.deepEqual(rec.packages, CATALOGUE.dice.packages)

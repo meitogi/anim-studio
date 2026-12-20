@@ -19,7 +19,7 @@ A pack's install scripts must never run, and a half-done install must never look
 <details><summary>Checks, data, limits</summary>
 
 - **Checks** — `add dice` exits 0 with `Installed dice : dice-a@1.2.3, @x/dice-b@0.1.0 (0.0 MB)` ;
-  npm got `install --ignore-scripts --no-audit --no-fund` ; the store holds only `dice` ; the record
+  npm got `install --ignore-scripts --no-audit --no-fund`, its cache set to `<tmpdir>/anim-pack-npm-cache` (the container's root, so `~/.npm`, is read-only) ; the store holds only `dice` ; the record
   has the catalogue's packages, `installedAt` = `lastUse` = `2026-12-18T10:00:00.000Z`, a size over
   2 000 and 5 files ; a second `add` says `already installed` and npm ran once.
 - **Data** — the stand-in npm, a temporary store, a fixed clock.

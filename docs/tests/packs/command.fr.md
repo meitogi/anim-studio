@@ -21,7 +21,7 @@ ne doit jamais ressembler à un pack.
 <details><summary>Vérifie, données, limites</summary>
 
 - **Vérifie** — `add dice` sort avec 0 et `Installed dice : dice-a@1.2.3, @x/dice-b@0.1.0 (0.0 MB)` ;
-  npm a reçu `install --ignore-scripts --no-audit --no-fund` ; la réserve ne tient que `dice` ;
+  npm a reçu `install --ignore-scripts --no-audit --no-fund`, son cache dans `<tmpdir>/anim-pack-npm-cache` (la racine du conteneur, donc `~/.npm`, est en lecture seule) ; la réserve ne tient que `dice` ;
   l'enregistrement a les paquets du catalogue, `installedAt` = `lastUse` =
   `2026-12-18T10:00:00.000Z`, une taille de plus de 2 000 et 5 fichiers ; un second `add` dit
   `already installed` et npm n'a tourné qu'une fois.
