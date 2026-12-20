@@ -648,6 +648,37 @@ export function capReached() {
 	return n >= MAX_RUNNING
 }
 
+// The composer grows with its text up to 10 lines (style.css's max-height), then scrolls ; back to
+// 2 lines once empty. Every write to the box goes through its value setter (drafts, @ mentions,
+// « Demander à Claude… », an example's prompt, the send) : it refits after each.
+const promptBox = $('prompt')
+/** Sets the box's height to its text, the CSS min / max bounding it. */
+function fitPrompt() {
+	promptBox.style.height = 'auto'
+	promptBox.style.height = `${promptBox.scrollHeight}px`
+}
+const valueOf = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')
+Object.defineProperty(promptBox, 'value', {
+	configurable: true,
+	get() {
+		return valueOf.get.call(this)
+	},
+	set(text) {
+		valueOf.set.call(this, text)
+		fitPrompt()
+	},
+})
+promptBox.addEventListener('input', fitPrompt)
+// A wider or narrower column rewraps the text (no ResizeObserver : jsdom, an old browser).
+let promptWidth = 0
+window.ResizeObserver &&
+	new ResizeObserver(() => {
+		if (promptBox.clientWidth === promptWidth) return
+		promptWidth = promptBox.clientWidth
+		fitPrompt()
+	}).observe(promptBox)
+fitPrompt()
+
 $('composer').addEventListener('submit', (e) => {
 	e.preventDefault()
 	const text = $('prompt').value

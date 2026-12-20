@@ -203,3 +203,23 @@ test("compose : « Demander à Claude d'ajouter des réglages » puts the reques
 		'nothing sent',
 	)
 })
+
+test('composer : the box grows with its text, whoever writes it (typing, « Demander à Claude… », the send), and the CSS caps it at 10 lines', async () => {
+	const p = page()
+	await p.settle()
+	// jsdom lays nothing out : the box's scrollHeight is its line count × 20 px.
+	Object.defineProperty(p.prompt, 'scrollHeight', { get: () => p.prompt.value.split('\n').length * 20 })
+	p.prompt.value = 'un\ndeux\ntrois'
+	assert.equal(p.prompt.style.height, '60px', 'a write by code')
+	p.prompt.value += '\nquatre'
+	p.prompt.dispatchEvent(new p.w.Event('input', { bubbles: true }))
+	assert.equal(p.prompt.style.height, '80px', 'typing')
+	p.doc.dispatchEvent(new p.w.CustomEvent('anim:compose', { detail: { text: 'cinq\nsix' } }))
+	assert.equal(p.prompt.style.height, '120px', '« Demander à Claude… »')
+	p.doc.getElementById('composer').requestSubmit()
+	assert.equal(p.prompt.value, '')
+	assert.equal(p.prompt.style.height, '20px', 'sent : back to one line of text (min-height keeps 2)')
+	const css = readFileSync(new URL('style.css', web), 'utf8')
+	assert.match(css, /\.composer textarea \{[^}]*max-height: calc\(10lh/, 'at most 10 lines, then it scrolls')
+	assert.match(css, /\.composer textarea \{[^}]*overflow-y: auto/)
+})
