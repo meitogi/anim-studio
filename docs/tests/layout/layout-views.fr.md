@@ -30,6 +30,19 @@ Qui travaille en pleine largeur devrait sinon recliquer « En grand » après ch
 - **Limites** — seul Aperçu est ouvert après le chargement ; la réécriture de la valeur n'est pas vérifiée.
 </details>
 
+### `« Ouvrir à côté » on a chat card leaves « En grand » : the session on the left, the view on the right`
+
+Kev, en testant la 0.2.0 : « Ouvrir à côté » veut dire la session à gauche et la vue à droite — un « En grand » mémorisé ne doit pas recacher le chat.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — pour une carte d'animation, de page et de plan, chaque fois après « En grand » et le
+  panneau fermé : le bouton de la carte ouvre le panneau `beside`, le chat s'affiche, `panelMode`
+  est enregistré à `beside`.
+- **Données** — `panelMode` = `wide` dans le localStorage au chargement ; trois fausses cartes.
+- **Limites** — les cartes viennent directement de `resultCard()`, pas d'un message du chat.
+</details>
+
 ### `« En grand » on a narrow window : no button, the sheet as before`
 
 Sur une fenêtre de la taille d'un téléphone, la pleine largeur n'a pas de sens : le bouton doit disparaître, quoi qu'il ait été rangé.

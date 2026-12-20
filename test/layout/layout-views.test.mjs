@@ -72,7 +72,7 @@ function studio({ narrow = false, stored = {} } = {}) {
 	w.pages = w.eval(
 		module('pages.js', 'get frame() { return frame }, currentPage, openPages, openPage, pageUrl, refresh, titleOf'),
 	)
-	const layout = w.eval(module('layout.js', 'openPanel, closePanel, openPage'))
+	const layout = w.eval(module('layout.js', 'openPanel, closePanel, openPage, resultCard'))
 	const $ = (id) => w.document.getElementById(id)
 	const shown = (sel) => w.getComputedStyle(w.document.querySelector(sel)).display !== 'none'
 	return { w, layout, $, shown }
@@ -132,6 +132,24 @@ test('« En grand » remembered : a fresh load opens the panel full width', () =
 	layout.openPanel('preview')
 	assert.equal($('app').dataset.panel, 'wide')
 	assert.equal(shown('.chat'), false)
+})
+
+test('« Ouvrir à côté » on a chat card leaves « En grand » : the session on the left, the view on the right', () => {
+	const { w, layout, $, shown } = studio({ stored: { 'anim-studio.panelMode': 'wide' } })
+	for (const part of [
+		{ type: 'animation', name: 'logo', title: 'Logo' },
+		{ type: 'page', name: 'notes', title: 'Notes' },
+		{ type: 'plan', topic: 'intro', title: 'Intro' },
+	]) {
+		layout.openPanel('gallery')
+		$('panel-wide').getAttribute('aria-pressed') === 'false' && $('panel-wide').click()
+		assert.equal($('app').dataset.panel, 'wide', `wide before ${part.type}`)
+		$('panel-close').click()
+		layout.resultCard(part).querySelector('button').click()
+		assert.equal($('app').dataset.panel, 'beside', part.type)
+		assert.equal(shown('.chat'), true, `${part.type} : the chat shows`)
+		assert.equal(w.localStorage.getItem('anim-studio.panelMode'), 'beside', `${part.type} : remembered`)
+	}
 })
 
 test('« En grand » on a narrow window : no button, the sheet as before', () => {

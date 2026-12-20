@@ -20,7 +20,7 @@ The picture is not one sequence : each piece tells the others what changed.
 - **Side panel** — hidden until a tab opens. One tab per animation, page or file ; Galerie,
   Fichiers, Vidéos, Pages, Skills, Terminal as many as you like. « + » opens one (search, recent
   animations first), « Tous les onglets » lists them, « Afficher en grand » gives it the whole
-  width, the splitter sets its width (25 to 75 %). An open panel folds the rail ; closing it gives the rail back as you left it. Below 820 px the
+  width (a chat card's « Ouvrir à côté » leaves it : chat left, view right), the splitter sets its width (25 to 75 %). An open panel folds the rail ; closing it gives the rail back as you left it. Below 820 px the
   panel covers the window, « ‹ Chat » closes it.
 - **The views** — the panel tells the shown view `anim:tab` ; each view (Aperçu, Fichiers…)
   builds itself and keeps its own state in its tab.

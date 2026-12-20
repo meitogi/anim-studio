@@ -21,7 +21,7 @@ Le schéma n'est pas une suite : chaque pièce dit aux autres ce qui a changé.
 - **Panneau** — caché jusqu'à l'ouverture d'un onglet. Un onglet par animation, page ou fichier ;
   Galerie, Fichiers, Vidéos, Pages, Skills, Terminal autant qu'on veut. « + » en ouvre un
   (recherche, animations récentes d'abord), « Tous les onglets » les liste, « Afficher en grand »
-  lui donne toute la largeur, le séparateur règle sa largeur (25 à 75 %). Un panneau ouvert
+  lui donne toute la largeur (le « Ouvrir à côté » d'une carte du chat en sort : chat à gauche, vue à droite), le séparateur règle sa largeur (25 à 75 %). Un panneau ouvert
   replie la colonne ; le fermer la rend comme tu l'avais laissée. Sous 820 px le panneau couvre la fenêtre, « ‹ Chat » le ferme.
 - **Les vues** — le panneau envoie `anim:tab` à la vue affichée ; chaque vue (Aperçu, Fichiers…)
   se construit et garde son propre état dans son onglet.

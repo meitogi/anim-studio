@@ -30,6 +30,19 @@ Someone who works full width would otherwise have to click « En grand » again 
 - **Limits** — only Aperçu is opened after the load ; whether the stored value is rewritten is not checked.
 </details>
 
+### `« Ouvrir à côté » on a chat card leaves « En grand » : the session on the left, the view on the right`
+
+Kev, testing 0.2.0 : « Ouvrir à côté » means the session on the left and the view on the right — a remembered « En grand » must not hide the chat again.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — for an animation, a page and a plan card, each time after « En grand » was set and the
+  panel closed : the card's button opens the panel `beside`, the chat shows, `panelMode` is stored
+  as `beside`.
+- **Data** — `panelMode` = `wide` in localStorage at load ; three fake cards.
+- **Limits** — the cards come from `resultCard()` directly, not from a chat message.
+</details>
+
 ### `« En grand » on a narrow window : no button, the sheet as before`
 
 On a phone-sized window a full-width mode makes no sense : the button must disappear, whatever was stored.
