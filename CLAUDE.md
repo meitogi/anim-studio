@@ -13,6 +13,7 @@ animations for a video. User manual : [README.md](README.md) ; map of the repo :
 - `npm run gate -- --base main` — format, style, and only the tests the change reaches (the pre-commit hook runs it)
 - `wtf test map` — what is tested, per feature ; `wtf docs atlas` (serves :26304) / `wtf docs atlas-file`
 - Stack from source : `mkdir -p work claude && echo ANIM_STUDIO_PORTS=26300-26302 > .env && docker compose -p anim-studio up -d --build`, then `node scripts/dev-forward.mjs` (Docker is dind here)
+- Studio in the agent browser (captures, e2e) : the same with `ANIM_STUDIO_PORTS=25003-25005` and `FORWARD_PORTS=25003-25005 node scripts/dev-forward.mjs` — the browser pool's ports ; never ask Kev for an install or a container recreate to reach 26300
 
 ## Layout
 
