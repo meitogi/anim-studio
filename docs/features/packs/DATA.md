@@ -50,10 +50,22 @@ version).
 
 ### `GET /api/packs` (page origin)
 
-`{ packs: [{ name, label, size, files, installedAt, lastUse, packages, usedBy, propose }] }` —
+`{ packs: [{ name, label, size, files, installedAt, lastUse, packages, usedBy, propose }], fixed: [{ name, label, size, what, from }] }` —
 `lastUse` : the newest of the stamp and the record ; `usedBy` : the animations whose sources
 import one of its packages (the catalogue's) ; `propose` : unused 30 days
 and over 20 MB. Proposed packs first, biggest first, then by name.
+
+`fixed` : what the studio ships and cannot remove, in this order, sizes in bytes on disk (files
+summed, links not followed), measured once per server start (`fixedSizes()`, started by
+`server.mjs` ; the first answer waits for it, ~3 s on a real install) ; a part none of whose
+paths exists is left out. `from` : where it was measured.
+
+| `name` | `label` | Measured in |
+|---|---|---|
+| `app` | `anim-studio <version>` | the running app's `server/`, `web/`, `template/`, `runtime/`, `package.json` |
+| `claude-code` | `Claude Code` | `node_modules` beside core (`dirname(ANIM_STUDIO_CORE_DIR)`) : Claude Code, the Agent SDK, the server's modules |
+| `toolkit` | `Boîte à outils` | `TOOLKIT_DIR` (`/node_modules`) |
+| `ffmpeg` | `ffmpeg` | `/usr/local/bin/ff{mpeg,probe}`, `/usr/local/lib/lib{av,sw,postproc}*` |
 
 ### `DELETE /api/packs/<name>` (page origin, refused to a page)
 

@@ -159,7 +159,9 @@ function say(node, text) {
  * optional line in its error slot.
  */
 function askToken(message = '') {
+	pasteWanted = true
 	document.dispatchEvent(new CustomEvent('anim:settings', { detail: 'token' }))
+	showPaste(true)
 	const error = $('token-error')
 	if (error) say(error, message)
 	$('token-input')?.focus()
@@ -266,6 +268,14 @@ const keep = $('keep')
 // The token just pasted and accepted, until it is kept or let go : the only
 // moment this page holds it.
 let pending = null
+// The paste steps asked for (« Code oublié », an erased access, « Coller un
+// nouveau token ») : shown even while an access is kept, until the window closes.
+let pasteWanted = false
+
+/** Shows or folds the paste steps (« Colle ton token… ») of Paramètres › Token. */
+function showPaste(on) {
+	$('token-paste').hidden = !on
+}
 
 /** A row of buttons, pushed to the right. */
 function keepButtons(...buttons) {
@@ -280,6 +290,8 @@ async function offerKeep(token) {
 	const before = await vault.info().catch(() => null)
 	keep.replaceChildren()
 	keep.hidden = false
+	// The token is in : the window is now about keeping it, the paste steps fold.
+	showPaste(false)
 	$('token-memory').hidden = true
 	keep.append(
 		el('b', '', 'Garder ton accès dans ce navigateur ?'),
@@ -319,13 +331,17 @@ async function offerKeep(token) {
 	secret.focus()
 }
 
-/** Paramètres › Token's line : what this browser keeps, and what to do with it. */
+/**
+ * Paramètres › Token's line : what this browser keeps, and what to do with it.
+ * A kept access comes first ; the paste steps then fold behind « Coller un nouveau token ».
+ */
 async function renderKeep() {
 	if (pending) return
 	const info = await vault.info().catch(() => null)
 	keep.replaceChildren()
 	keep.hidden = !info
 	$('token-memory').hidden = !!info
+	showPaste(!info || pasteWanted)
 	if (!info) return
 	const what = info.kind === 'pin' ? 'un code à 6 chiffres' : 'une phrase de passe'
 	const line = el('p', 'small', `Ton accès est gardé dans ce navigateur, protégé par ${what}.`)
@@ -338,7 +354,19 @@ async function renderKeep() {
 	open.dataset.role = 'unlock'
 	change.dataset.role = 'change'
 	forget.dataset.role = 'forget'
-	keep.append(line, keepButtons(open, change, forget))
+	const row = keepButtons(open, change, forget)
+	if (!pasteWanted) {
+		const paste = button('Coller un nouveau token', 'link small')
+		paste.dataset.role = 'paste'
+		row.prepend(paste)
+		paste.addEventListener('click', () => {
+			pasteWanted = true
+			paste.remove()
+			showPaste(true)
+			$('token-input').focus()
+		})
+	}
+	keep.append(line, row)
 	open.addEventListener('click', () => {
 		$('settings').close()
 		openUnlock(info.kind)
@@ -412,6 +440,7 @@ document.addEventListener('anim:token-accepted', (e) => {
 document.addEventListener('anim:settings', () => renderKeep())
 $('settings').addEventListener('close', () => {
 	pending = null
+	pasteWanted = false
 	renderKeep()
 })
 renderKeep()

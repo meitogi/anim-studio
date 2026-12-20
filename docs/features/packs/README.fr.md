@@ -26,6 +26,9 @@ Les numéros sont les flèches du schéma.
    dans le fichier des usages du magasin (une fois par minute au plus).
 5. **Liste** — « Stockage » montre une ligne par pack : nom, taille, « servi il y a N j ». Un
    pack inutilisé depuis 30 jours et de plus de 20 Mo passe en tête, avec « Libérer N Mo ».
+   Sous les packs, en gris et sans bouton, ce que le studio livre et que Stockage ne retire
+   pas (l'app, Claude Code, la boîte à outils, ffmpeg) avec sa taille, mesurée une fois au
+   démarrage du serveur.
 6. **« Retirer »** — supprime le dossier du pack. Si une animation l'importe, le studio demande
    d'abord et la nomme : Claude le réinstallera la prochaine fois qu'il y travaillera.
 

@@ -73,6 +73,10 @@
 .keep p {
 	margin: 0;
 }
+/* A kept access : the first thing of Paramètres › Token, right under its tabs. */
+.keep:first-child {
+	margin-top: 0;
+}
 .new-secret {
 	display: flex;
 	flex-direction: column;

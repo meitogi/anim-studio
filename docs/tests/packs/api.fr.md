@@ -111,3 +111,14 @@ côté du token.
 - **Données** — le vrai serveur sur la réserve de la mise en place.
 - **Limites** — trois chemins ; l'adresse de l'aperçu est le sujet de `resolve.test.mjs`.
 </details>
+
+### `fixed parts : sizes on disk, links not followed, a part with no path left out, measured once`
+
+Stockage montre ce qu'on ne peut pas retirer, avec sa taille : le nombre doit être celui des fichiers sur le disque, jamais ce que vise un lien, et le parcours (≈ 3 s sur une vraie installation) ne doit tourner qu'une fois.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — `diskSize` d'un dossier contenant un lien vers un fichier de 5 000 octets vaut 300 (lien non suivi), `null` pour un chemin absent ; `fixedParts` donne app, claude-code, toolkit, ffmpeg dans l'ordre ; `fixedSizes()` donne 152, 1 000, 300, 90 octets (ffmpeg : seulement les fichiers `ff*` et `libav*`, le lien `.so` ignoré), écarte une partie sans chemin, dit où il a mesuré, et rend la même promesse deux fois.
+- **Données** — un arbre temporaire écrit par le test.
+- **Limites** — les dossiers d'une vraie installation sont mesurés à la main (compte rendu du changement), pas ici.
+</details>

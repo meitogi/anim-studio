@@ -174,3 +174,14 @@ Un rechargement ne doit pas jeter les onglets que la personne a arrangés.
 - **Données** — la chaîne `anim-studio.tabs` de la première fenêtre copiée dans la seconde.
 - **Limites** — le stockage est une chaîne copiée entre deux fenêtres jsdom : un stockage bloqué ou un ancien format n'est pas essayé ici.
 </details>
+
+### `tab row cut : the fade covers what still shows of the tab cut at each edge (« lls × » of « Skills » showed past a fixed fade)`
+
+À 900 px, la rangée d'onglets montrait « lls × », la fin d'un onglet coupé, au-delà de son fondu fixe de 1,5rem.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — rangée de x 100 à 400, onglets placés à la main : `--cut-start` vaut `50px` et `--cut-end` `30px` (ce qui se voit encore de chaque onglet coupé), `data-cut` vaut `start end`, « +2 » ; le masque de début de tabs.css utilise `--cut-start`.
+- **Données** — `getBoundingClientRect` et tailles de défilement remplacés sur la vraie rangée.
+- **Limites** — jsdom ne dessine rien : que le masque cache ces pixels relève de la suite navigateur `layout` (captures étroites).
+</details>

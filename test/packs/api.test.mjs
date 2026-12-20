@@ -8,7 +8,7 @@ import assert from 'node:assert/strict'
 import http from 'node:http'
 import { existsSync, lstatSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { PROPOSE_AFTER, STAMPS, animationsUsing, createPacks } from '../../server/packs.mjs'
+import { PROPOSE_AFTER, STAMPS, animationsUsing, createPacks, diskSize, fixedParts } from '../../server/packs.mjs'
 import { createServer } from '../../server/server.mjs'
 import { pageRefusal } from '../../server/page-guard.mjs'
 import { readRecord } from '../../runtime/packs.mjs'
@@ -125,6 +125,58 @@ test('links Claude leaves in the store never make the server read or write elsew
 	assert.deepEqual(packs.list(), [])
 })
 
+test('fixed parts : sizes on disk, links not followed, a part with no path left out, measured once', async () => {
+	const root = tmp()
+	writeTree(root, {
+		'app/server/a.mjs': 'x'.repeat(100),
+		'app/web/b.css': 'y'.repeat(50),
+		'app/package.json': '{}',
+		'node_modules/sdk/c.js': 'z'.repeat(1000),
+		'toolkit/gsap/d.js': 'w'.repeat(300),
+		'lib/libavcodec.so.63.1': 'v'.repeat(70),
+		'lib/libother.so': 'u'.repeat(9999),
+		'bin/ffmpeg': 't'.repeat(20),
+	})
+	writeFileSync(join(root, 'big'), 'B'.repeat(5000))
+	symlinkSync(join(root, 'big'), join(root, 'toolkit', 'link-to-big'))
+	symlinkSync(join(root, 'lib', 'libavcodec.so.63.1'), join(root, 'lib', 'libavcodec.so'))
+	assert.equal(await diskSize(join(root, 'toolkit')), 300, 'the link is not followed')
+	assert.equal(await diskSize(join(root, 'nowhere')), null)
+	const parts = fixedParts({
+		root: join(root, 'app'),
+		version: '0.2.0',
+		coreDir: join(root, 'core'),
+		toolkit: join(root, 'toolkit'),
+	})
+	assert.deepEqual(
+		parts.map((p) => [p.name, p.label]),
+		[
+			['app', 'anim-studio 0.2.0'],
+			['claude-code', 'Claude Code'],
+			['toolkit', 'Boîte à outils'],
+			['ffmpeg', 'ffmpeg'],
+		],
+	)
+	parts[3].parts = [
+		{ path: join(root, 'bin'), match: /^ff(mpeg|probe)$/ },
+		{ path: join(root, 'lib'), match: /^lib(av|sw|postproc)/ },
+	]
+	parts.push({ name: 'gone', label: 'Gone', what: '', parts: [{ path: join(root, 'nowhere') }] })
+	const packs = createPacks({ store: join(root, 'packs'), work: root, catalogue: CATALOGUE, fixed: parts })
+	const sizes = await packs.fixedSizes()
+	assert.deepEqual(
+		sizes.map((f) => [f.name, f.size]),
+		[
+			['app', 152],
+			['claude-code', 1000],
+			['toolkit', 300],
+			['ffmpeg', 90],
+		],
+	)
+	assert.equal(sizes[1].from, join(root, 'node_modules'))
+	assert.equal(packs.fixedSizes(), packs.fixedSizes(), 'one measure per server')
+})
+
 /** The studio's server with this store ; `call(method, path, headers)` → { status, body }. */
 async function studio() {
 	const { store, work, packs } = setup()
@@ -158,6 +210,7 @@ test('GET and DELETE /api/packs : removing frees the folder and names the animat
 	try {
 		const list = await s.call('GET', '/api/packs')
 		assert.equal(list.status, 200)
+		assert.deepEqual(list.body.fixed, [], 'no fixed part given : none measured')
 		assert.deepEqual(
 			list.body.packs.map((p) => p.name),
 			['rapier', 'dotlottie', 'rive'],

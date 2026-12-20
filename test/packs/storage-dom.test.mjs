@@ -45,8 +45,35 @@ const PACKS = [
 	},
 ]
 
-/** The page with storage.js running ; `asked` collects the confirmations, `calls` the requests. */
-function studio({ confirm = true } = {}) {
+const FIXED = [
+	{
+		name: 'app',
+		label: 'anim-studio 0.2.0',
+		size: 2_600_000,
+		what: 'L’app : la page, son serveur, les modèles de work/',
+		from: '/opt/anim-studio/server, /opt/anim-studio/web',
+	},
+	{
+		name: 'toolkit',
+		label: 'Boîte à outils',
+		size: 360_400_000,
+		what: 'Les bibliothèques d’animation',
+		from: '/node_modules',
+	},
+	{
+		name: 'claude-code',
+		label: 'Claude Code',
+		size: 711_300_000,
+		what: 'Claude Code',
+		from: '/opt/anim-studio/node_modules',
+	},
+]
+
+/**
+ * The page with storage.js running ; `asked` collects the confirmations, `calls` the requests ;
+ * `fixed` : the server's « Livré avec le studio » (absent from the answer when undefined).
+ */
+function studio({ confirm = true, fixed } = {}) {
 	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
 		url: 'http://127.0.0.1:26300/',
 		runScripts: 'outside-only',
@@ -63,13 +90,13 @@ function studio({ confirm = true } = {}) {
 			packs = packs.filter((p) => p.name !== name)
 			return { ok: true, status: 200, json: async () => ({ removed: name }) }
 		}
-		return { ok: true, status: 200, json: async () => ({ packs }) }
+		return { ok: true, status: 200, json: async () => (fixed ? { packs, fixed } : { packs }) }
 	}
 	w.confirmBox = async (title, detail, ok) => {
 		asked.push([title, detail, ok])
 		return confirm
 	}
-	const view = w.eval(`(() => {${source('storage.js')}\nreturn { megabytes, lastUseText } })()`)
+	const view = w.eval(`(() => {${source('storage.js')}\nreturn { megabytes, sizeText, lastUseText } })()`)
 	const panel = w.document.getElementById('storage-list').closest('[role="tabpanel"]')
 	return { w, view, calls, asked, show: () => (panel.hidden = false) }
 }
@@ -137,9 +164,44 @@ test('stockage : Annuler keeps the pack', async () => {
 	assert.equal(lines(w).length, 2)
 })
 
+test('stockage : what the studio ships, under the packs : greyed lines, no button, its total, what and where on hover', async () => {
+	const { w, show } = studio({ fixed: FIXED })
+	show()
+	await settle()
+	const fixed = [...w.document.querySelectorAll('#storage-fixed .pack-line')]
+	assert.deepEqual(
+		fixed.map((li) => [...li.children].map((c) => c.textContent)),
+		[
+			['anim-studio 0.2.0', '2,6 Mo'],
+			['Boîte à outils', '360,4 Mo'],
+			['Claude Code', '711,3 Mo'],
+		],
+	)
+	assert.ok(fixed.every((li) => li.classList.contains('fixed') && !li.querySelector('button')))
+	assert.equal(
+		fixed[0].title,
+		'L’app : la page, son serveur, les modèles de work/.\nFait partie du studio : change avec une nouvelle installation ou une nouvelle app.\nMesuré au démarrage : /opt/anim-studio/server, /opt/anim-studio/web',
+	)
+	const head = w.document.getElementById('storage-fixed-head')
+	assert.equal(head.hidden, false)
+	assert.equal(head.textContent, 'Livré avec le studio, ne se retire pas · 1,07 Go')
+	assert.equal(w.document.querySelectorAll('#storage-list .pack-line').length, 2, 'the packs untouched')
+	assert.equal(w.document.getElementById('storage-total').textContent, '2 packs · 32,7 Mo')
+})
+
+test('stockage : a server that measures nothing (or an older one) shows no « Livré avec le studio »', async () => {
+	const { w, show } = studio()
+	show()
+	await settle()
+	assert.equal(w.document.getElementById('storage-fixed-head').hidden, true)
+	assert.equal(w.document.querySelectorAll('#storage-fixed li').length, 0)
+})
+
 test('stockage : sizes and last use in words', () => {
 	const { view } = studio()
 	assert.equal(view.megabytes(27_149_000), '27,1 Mo')
+	assert.equal(view.sizeText(27_149_000), '27,1 Mo')
+	assert.equal(view.sizeText(1_074_300_000), '1,07 Go')
 	const now = Date.parse('2026-12-18T12:00:00Z')
 	assert.equal(view.lastUseText('2026-12-18T08:00:00Z', now), 'servi aujourd’hui')
 	assert.equal(view.lastUseText('2026-12-17T08:00:00Z', now), 'servi hier')

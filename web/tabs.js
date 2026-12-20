@@ -50,8 +50,10 @@ export function createTabs(saved = {}) {
 	const steps = Array.isArray(saved.steps) ? saved.steps : []
 	let cur = Number.isInteger(saved.cur) && saved.cur < steps.length ? saved.cur : steps.length - 1
 
+	/** The tab of id `id`, or null. */
 	const get = (id) => list.find((t) => t.id === id) || null
 
+	/** Makes tab `id` the active one ; the tab, or null when unknown. */
 	function activate(id) {
 		const tab = get(id)
 		if (!tab) return null
@@ -115,6 +117,7 @@ export function createTabs(saved = {}) {
 
 	// ── the panel's steps ──
 
+	/** True when two steps are the same place (tab, panel open, wide, sub-place). */
 	const same = (a, b) => !!a && !!b && a.id === b.id && a.open === b.open && a.wide === b.wide && a.sub === b.sub
 
 	/** What the panel shows : `open` and `wide` are the panel's. */
@@ -237,6 +240,7 @@ export function createTabs(saved = {}) {
 const TABS_KEY = 'anim-studio.tabs'
 const STEPS_KEY = 'anim-studio.steps'
 
+/** The JSON object kept under `key` in `store()`, {} when absent or broken. */
 function read(store, key) {
 	try {
 		return JSON.parse(store().getItem(key) || '{}') || {}
@@ -244,12 +248,15 @@ function read(store, key) {
 		return {}
 	}
 }
+/** Keeps `value` as JSON under `key` in `store()` ; a refusal is ignored. */
 function write(store, key, value) {
 	try {
 		store().setItem(key, JSON.stringify(value))
 	} catch {}
 }
+/** This browser's localStorage (read when called). */
 const local = () => localStorage
+/** This tab's sessionStorage (read when called). */
 const session = () => sessionStorage
 
 // Icons Lucide (ISC) : circle-play, layout-grid, folder, file-text, clapperboard, square-terminal, list, panels-top-left, book-open.
@@ -269,9 +276,11 @@ const PATHS = {
 	skills:
 		'<path d="M12 5v16"/><path d="M20.001 19A2 2 0 0 0 22 17V5a2 2 0 0 0-1.999-2L16 3.002A5 5 0 0 0 12 5a5 5 0 0 0-4-2H4a2 2 0 0 0-2 2v12a2 2 0 0 0 1.999 2H8a5 5 0 0 1 4 2 5 5 0 0 1 4-2z"/>',
 }
+/** The icon of a tab `kind`, as SVG markup. */
 export const tabIcon = (kind) =>
 	`<svg class="tab-icon" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PATHS[kind] || ''}</svg>`
 
+/** A new `tag` element with its class and text. */
 function el(tag, cls, text) {
 	const e = document.createElement(tag)
 	if (cls) e.className = cls
@@ -286,6 +295,7 @@ export const tabs = page ? createTabs({ ...read(local, TABS_KEY), ...read(sessio
 // At start (nothing saved) : Galerie alone.
 if (tabs && !tabs.list().length) tabs.open('gallery')
 
+/** Sends event `type` with `detail` on the document. */
 const fire = (type, detail) => document.dispatchEvent(new CustomEvent(type, { detail }))
 const row = page || null
 const panels = page && document.querySelector('.tab-panels')
@@ -299,8 +309,11 @@ export function save() {
 	write(session, STEPS_KEY, tabs.journal())
 }
 
+/** The tab shown in the panel, or null. */
 export const activeTab = () => tabs.active()
+/** The open tabs of `kind`. */
 export const tabsOf = (kind) => tabs.list().filter((t) => t.kind === kind)
+/** The tab of `kind` used last, or null. */
 export const latest = (kind) => tabs.latest(kind)
 
 /** `fn(tab)` → a promise of true when the tab may close (an editor's unsaved text asks first). */
@@ -327,6 +340,7 @@ function tipOf(tab) {
 	return dirty[tab.id] ? `${tip} — non enregistré` : tip
 }
 
+/** Renames tab `id` (an editor's file, a page's title) and redraws the row. */
 export function setTitle(id, title) {
 	const tab = tabs.get(id)
 	if (!tab || tab.title === title) return
@@ -335,6 +349,7 @@ export function setTitle(id, title) {
 	save()
 }
 
+/** One tab of the row : its icon, label and ×. */
 function item(tab) {
 	const wrap = el('span', 'tab-item')
 	wrap.dataset.id = tab.id
@@ -379,14 +394,24 @@ export function render() {
 	if (!listPop.hidden) fillList()
 }
 
-/** « +N » : the tabs the row does not show whole. */
+/**
+ * « +N » : the tabs the row does not show whole ; and how much of the tab cut at
+ * each edge still shows (--cut-start, --cut-end), which tabs.css fades out whole.
+ */
 function count() {
 	const box = row.getBoundingClientRect()
 	let hidden = 0
+	let start = 0
+	let end = 0
 	for (const b of row.querySelectorAll('.tab-item')) {
 		const r = b.getBoundingClientRect()
-		if (box.width && (r.left < box.left - 1 || r.right > box.right + 1)) hidden++
+		if (!box.width || (r.left >= box.left - 1 && r.right <= box.right + 1)) continue
+		hidden++
+		if (r.left < box.left && r.right > box.left) start = r.right - box.left
+		if (r.right > box.right && r.left < box.right) end = box.right - r.left
 	}
+	row.style.setProperty('--cut-start', `${Math.ceil(start)}px`)
+	row.style.setProperty('--cut-end', `${Math.ceil(end)}px`)
 	const n = $('tabs-count')
 	n.textContent = hidden ? `+${hidden}` : ''
 	n.hidden = !hidden
@@ -425,6 +450,7 @@ export function show(force = false, keep = false) {
 	save()
 }
 
+/** The panel's section for `view`, or null. */
 const sectionOf = (view) => [...panels.children].find((p) => p.dataset.panel === view) || null
 
 /** The tab on screen steps aside : its scroll and what its module keeps. */
@@ -442,6 +468,7 @@ export function openTab(kind, options) {
 	return tab
 }
 
+/** Shows tab `id` ; `keep` : the focus stays on the row. */
 export function selectTab(id, keep = false) {
 	if (!tabs.activate(id)) return
 	render()
@@ -491,6 +518,7 @@ export function stepTab(dir) {
 
 // ── popovers : the « ⌄ » list, the « + » picker ──
 
+/** The element of id `id`. */
 const $ = (id) => document.getElementById(id)
 const listPop = page && $('tabs-list')
 const picker = page && $('tabs-picker')
@@ -505,18 +533,21 @@ function place(pop, button) {
 	pop.style.left = `${Math.max(8, Math.round(Math.min(r.right, innerWidth - 8) - pop.offsetWidth))}px`
 }
 
+/** Opens popover `pop` under `button`, the other one closed. */
 function openPop(pop, button) {
 	for (const p of [listPop, picker]) if (p !== pop) closePop(p)
 	pop.hidden = false
 	button.setAttribute('aria-expanded', 'true')
 	place(pop, button)
 }
+/** Closes popover `pop`. */
 function closePop(pop) {
 	if (pop.hidden) return
 	pop.hidden = true
 	$(pop === listPop ? 'tabs-all' : 'tabs-add').setAttribute('aria-expanded', 'false')
 }
 
+/** Fills « ⌄ » with every open tab, the active one marked. */
 function fillList() {
 	const ul = $('tabs-list-items')
 	$('tabs-list-head').textContent = `Onglets ouverts (${tabs.list().length})`
@@ -552,6 +583,7 @@ export function ago(ms, now = Date.now()) {
 	return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 }
 
+/** `s` lower-cased without accents, for the picker's search. */
 const fold = (s) =>
 	String(s)
 		.normalize('NFD')
@@ -560,7 +592,9 @@ const fold = (s) =>
 
 let anims = []
 let pagesList = []
+/** Reads the animations and pages for « + », recent first, then fills it. */
 async function load() {
+	/** The JSON list at `url`, [] when it fails. */
 	const get = async (url) => {
 		try {
 			const res = await fetch(url)
@@ -582,6 +616,7 @@ const NEW = [
 	['pages', 'Pages'],
 ]
 
+/** A row of « + » : open `kind` / `key`, its label, detail and « ouvert » mark. */
 function pick(kind, key, label, detail, open) {
 	const b = el('button', 'pick-row')
 	b.type = 'button'
@@ -595,8 +630,10 @@ function pick(kind, key, label, detail, open) {
 }
 
 let picked = 0
+/** Fills « + » from its search : animations, pages, then the new views. */
 function fillPicker() {
 	const q = fold(search.value.trim())
+	/** True when no search, or one of `texts` holds it. */
 	const match = (...texts) => !q || texts.some((t) => fold(t || '').includes(q))
 	const groups = []
 	const a = anims.filter((x) => match(x.name, x.title)).slice(0, 40)
@@ -628,13 +665,16 @@ function fillPicker() {
 	mark()
 }
 
+/** The picker's rows. */
 const rows = () => [...results.querySelectorAll('[data-pick]')]
+/** Marks the row picked with the arrows. */
 function mark() {
 	const all = rows()
 	all.forEach((b, i) => b.setAttribute('aria-selected', String(i === picked)))
 	all[picked]?.scrollIntoView?.({ block: 'nearest' })
 }
 
+/** Opens what row `b` names, and closes « + ». */
 function choose(b) {
 	closePop(picker)
 	const kind = b.dataset.pick
@@ -688,6 +728,7 @@ if (page) {
 	)
 	row.addEventListener('scroll', count, { passive: true })
 	// A narrower row (the window, the splitter) : the active tab kept in sight.
+	/** Keeps the active tab in sight after the row narrows, and recounts. */
 	const fit = () => {
 		row.querySelector(`[data-id="${tabs.active()?.id}"]`)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
 		count()

@@ -475,6 +475,33 @@ test('tab row cut : the cut edge says so (tabs.css fades it), none when everythi
 		assert.match(css, new RegExp(`\\.tabs\\[data-cut="${cut}"\\] \\{ mask-image`), `a fade for « ${cut} »`)
 })
 
+test('tab row cut : the fade covers what still shows of the tab cut at each edge (« lls × » of « Skills » showed past a fixed fade)', () => {
+	const { w, layout } = studio()
+	for (const v of ['files', 'videos', 'skills']) layout.openPanel(v)
+	const row = w.document.querySelector('.panel-head .tabs')
+	const items = [...row.querySelectorAll('.tab-item')]
+	assert.ok(items.length >= 3)
+	const rect = (left, width) => () => ({ left, right: left + width, width, top: 0, bottom: 28, height: 28 })
+	// The row from x 100 to 400 ; tabs 110 px wide from x 40 : the first shows 50 px, the last 30 px.
+	row.getBoundingClientRect = rect(100, 300)
+	items.forEach((b, i) => (b.getBoundingClientRect = rect(40 + i * 120, 110)))
+	const last = items.at(-1)
+	last.getBoundingClientRect = rect(370, 110)
+	Object.defineProperty(row, 'scrollLeft', { configurable: true, get: () => 60 })
+	Object.defineProperty(row, 'clientWidth', { configurable: true, get: () => 300 })
+	Object.defineProperty(row, 'scrollWidth', { configurable: true, get: () => 600 })
+	row.dispatchEvent(new w.Event('scroll'))
+	assert.equal(row.dataset.cut, 'start end')
+	assert.equal(row.style.getPropertyValue('--cut-start'), '50px')
+	assert.equal(row.style.getPropertyValue('--cut-end'), '30px')
+	assert.equal(w.document.getElementById('tabs-count').textContent, '+2')
+	const css = readFileSync(new URL('tabs.css', web), 'utf8')
+	assert.match(
+		css,
+		/\[data-cut="start"\] \{ mask-image: linear-gradient\(to right, transparent calc\(var\(--cut-start\) - var\(--fade\)\), #000 var\(--cut-start\)\)/,
+	)
+})
+
 test('« + » : the search field focused ; animations recent first then pages, the open ones marked ; ↑ ↓ Enter opens ; Escape closes ; then a new tab of each view', async () => {
 	const { w, layout, $ } = studio()
 	layout.openPanel('gallery')

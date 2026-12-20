@@ -97,3 +97,14 @@ The working line tells the person Claude is still at it, and with which tool ; i
 - **Data** — inline `state`, `tool` and `delta` messages.
 - **Limits** — the verb itself is not checked, only its ellipsis.
 </details>
+
+### `history : a stopped turn (« [Request interrupted by user] ») is the quiet « Interrompu. » line, never a user bubble`
+
+Claude Code writes a stopped turn into the session as a user message ; drawn as a bubble, it read as something the person typed.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — a history with `[Request interrupted by user]` and `[Request interrupted by user for tool use]` between real messages renders `msg system` « Interrompu. » for both, the real user and assistant lines unchanged, in order.
+- **Data** — inline history objects.
+- **Limits** — only these two forms of the line ; a reworded line from a later CLI would show as a bubble again.
+</details>

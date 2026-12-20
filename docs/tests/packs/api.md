@@ -107,3 +107,14 @@ the token.
 - **Data** — the real server over the setup's store.
 - **Limits** — three paths ; the preview's own address is the subject of `resolve.test.mjs`.
 </details>
+
+### `fixed parts : sizes on disk, links not followed, a part with no path left out, measured once`
+
+Stockage shows what cannot be removed with its size : the number must be the files on disk, never what a link points to, and the walk (≈ 3 s on a real install) must run once.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — `diskSize` of a folder holding a link to a 5 000-byte file is 300 (the link not followed), `null` for a missing path ; `fixedParts` gives app, claude-code, toolkit, ffmpeg in order ; `fixedSizes()` gives 152, 1 000, 300, 90 bytes (ffmpeg : only `ff*` and `libav*` files, the `.so` link skipped), leaves out a part with no path, names where it measured, and returns the same promise twice.
+- **Data** — a temp tree written by the test.
+- **Limits** — the real install's folders are measured by hand (report of the change), not here.
+</details>

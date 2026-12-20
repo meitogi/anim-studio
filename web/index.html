@@ -335,23 +335,26 @@
     <button type="button" role="tab" data-tab="storage" aria-selected="false">Stockage</button>
   </nav>
   <section role="tabpanel" data-tab="token" aria-labelledby="token-title">
-    <h3 id="token-title">Colle ton token Claude Code pour commencer</h3>
-    <p class="muted">Sans lui, Claude ne peut rien créer. Ça prend une minute.</p>
-    <ol class="token-steps">
-      <li>Dans PowerShell :
-        <div class="token-command"><code>claude setup-token</code><button id="token-copy" type="button">Copier</button></div>
-      </li>
-      <li>Connecte-toi dans la page qui s'ouvre, puis copie le token affiché (il commence par <code>sk-ant-oat01-</code>).</li>
-      <li>Colle-le ici :
-        <form id="token-form" autocomplete="off">
-          <input id="token-input" type="password" placeholder="sk-ant-oat01-…" spellcheck="false" autocomplete="off" aria-label="Token">
-          <button type="submit" class="primary">Valider</button>
-        </form>
-      </li>
-    </ol>
+    <!-- An access kept in this browser comes first ; pasting a new token is then behind « Coller un nouveau token » (unlock.js). -->
+    <div id="keep" class="keep" hidden></div>
+    <div id="token-paste">
+      <h3 id="token-title">Colle ton token Claude Code pour commencer</h3>
+      <p class="muted">Sans lui, Claude ne peut rien créer. Ça prend une minute.</p>
+      <ol class="token-steps">
+        <li>Dans PowerShell :
+          <div class="token-command"><code>claude setup-token</code><button id="token-copy" type="button">Copier</button></div>
+        </li>
+        <li>Connecte-toi dans la page qui s'ouvre, puis copie le token affiché (il commence par <code>sk-ant-oat01-</code>).</li>
+        <li>Colle-le ici :
+          <form id="token-form" autocomplete="off">
+            <input id="token-input" type="password" placeholder="sk-ant-oat01-…" spellcheck="false" autocomplete="off" aria-label="Token">
+            <button type="submit" class="primary">Valider</button>
+          </form>
+        </li>
+      </ol>
+    </div>
     <p id="token-error" class="token-error" role="alert" hidden></p>
     <p id="token-memory" class="muted small">Il reste en mémoire seulement : à recoller après un redémarrage.</p>
-    <div id="keep" class="keep" hidden></div>
     <details class="token-more">
       <summary>Date de création du token (pour estimer son expiration)</summary>
       <label class="issued">Créé le <input id="token-issued" type="date"></label>
@@ -379,6 +382,8 @@
     <p class="muted small">Les packs : des bibliothèques que Claude installe quand une animation en a besoin. Une animation qui en importe un retiré le fait réinstaller.</p>
     <ul id="storage-list" class="storage-list"></ul>
     <p id="storage-total" class="muted small"></p>
+    <p id="storage-fixed-head" class="storage-fixed-head small" hidden></p>
+    <ul id="storage-fixed" class="storage-list storage-fixed"></ul>
     <p id="storage-note" class="storage-note small" role="status" hidden></p>
   </section>
 </dialog>
