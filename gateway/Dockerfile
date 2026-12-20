@@ -7,8 +7,8 @@ COPY gateway.mjs update.mjs allowlist.txt network.html network.js network.css ./
 # core/ from compose's `repo` build context, at /opt/core as in the repo
 # (one level up) : VERSION, the release key (update.pub) and the archive
 # reader the update uses.
-COPY --from=repo core/VERSION core/semver.mjs core/tar.mjs /opt/core/
-COPY --from=repo core/update.pu[b] /opt/core/
+# One COPY : a wildcard that matches nothing fails alone, so the optional key rides with the rest.
+COPY --from=repo core/VERSION core/semver.mjs core/tar.mjs core/update.pu[b] /opt/core/
 # /app-code : the app-code volume, owned by the gateway's user.
 RUN mkdir -p /data /app-code && chown node:node /data /app-code
 USER node
