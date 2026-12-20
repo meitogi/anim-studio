@@ -95,5 +95,10 @@ un fichier des usages garde le dernier usage de chaque pack ; rien d'autre n'est
 - Un pack n'apparaît qu'entier : son dossier est renommé à sa place avec sa fiche.
 - Le serveur ne suit aucun lien dans le magasin : fiches et usages sont ouverts avec
   `O_NOFOLLOW`, les usages écrits dans un nouveau fichier temporaire puis renommé.
+- Le serveur n'attend jamais le magasin : fiches et usages sont ouverts en `O_NONBLOCK` (un FIFO
+  sans écrivain bloquerait la boucle d'événements dans `open`) et seul un fichier ordinaire d'au
+  plus 64 Ko (`MAX_JSON_BYTES`) est lu. Un FIFO, un lien, un dossier ou un fichier plus gros est
+  illisible : le pack est absent de la liste, `used()` n'écrit rien, son retrait répond 404 (comme
+  pour une fiche absente) ; un fichier d'usages illisible compte pour vide.
 
 </details>

@@ -24,6 +24,10 @@ routes). The page itself : [README.md](README.md).
 | `files` | number | files on disk |
 | `lastUse` | ISO date | `installedAt` : the newer date is the stamps file's |
 
+The record is read with `O_NOFOLLOW | O_NONBLOCK`, and only if it is a regular file of at most
+64 KB (a real one is under 4 KB). A FIFO, a link, a folder or a bigger file : the pack is
+unreadable, as if it had no record. The stamps file has the same limits.
+
 ```json
 { "name": "rapier", "packages": { "@dimforge/rapier3d-compat": "0.21.0", "@dimforge/rapier2d-compat": "0.21.0" },
   "installedAt": "2026-12-18T10:00:00.000Z", "size": 27100000, "files": 31, "lastUse": "2026-12-18T10:00:00.000Z" }

@@ -18,6 +18,8 @@ Page de la fonctionnalité : [packs](../../features/packs/README.fr.md) · Le ca
   la commande `anim-pack` de Claude ; 4 tests.
 - [isolation.fr.md](isolation.fr.md) — `test/packs/isolation.test.mjs` : contrôles de texte et un
   processus Node enfant, la réserve tenue hors des chemins de modules du serveur ; 3 tests.
+- [record.fr.md](record.fr.md) — `test/packs/record.test.mjs` : le lecteur face à un FIFO, un lien,
+  un dossier et un fichier énorme dans la réserve, le serveur dans un processus enfant ; 4 tests.
 - [resolve.fr.md](resolve.fr.md) — `test/packs/resolve.test.mjs` : la vérification du build,
   l'aperçu et `check.mjs` qui résolvent un import de pack ; 3 tests.
 - [storage-dom.fr.md](storage-dom.fr.md) — `test/packs/storage-dom.test.mjs` : écran dans jsdom,
