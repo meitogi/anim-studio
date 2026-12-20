@@ -5,7 +5,9 @@
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { JSDOM } from 'jsdom'
 import { assets, page, server } from '../../scripts/atlas.mjs'
@@ -137,4 +139,42 @@ test('the server : the atlas, the docs, the parser and GSAP ; nothing else of th
 	} finally {
 		s.close()
 	}
+})
+
+test('--build --out <dir> writes <dir>/index.html, the one-file page ; --build alone still writes docs/atlas/dist/atlas.html', () => {
+	const dir = mkdtempSync(join(tmpdir(), 'atlas-'))
+	const dist = join(ROOT, 'docs/atlas/dist/atlas.html')
+	try {
+		/** Runs the build script with `args`. */
+		const run = (...args) =>
+			execFileSync(process.execPath, [join(ROOT, 'scripts/atlas.mjs'), '--build', ...args], {
+				cwd: ROOT,
+				encoding: 'utf8',
+			})
+		const out = join(dir, 'site/index.html')
+		run('--out', join(dir, 'site'))
+		const html = readFileSync(out, 'utf8')
+		assert.deepEqual(readdirSync(join(dir, 'site')), ['index.html'])
+		assert.equal(html, page(ROOT, assets(ROOT)))
+		assert.ok(html.includes(MAP.features[SLUGS[0]].label), 'a feature label is in the page')
+		assert.ok(!html.includes('src="/'), 'no script URL left unresolved')
+		assert.ok(!html.includes('src="atlas.js"'), 'the module script is inlined')
+		run()
+		assert.equal(readFileSync(dist, 'utf8'), html)
+	} finally {
+		rmSync(dir, { recursive: true, force: true })
+	}
+})
+
+test('the Pages workflow builds the same folder it publishes', () => {
+	const yml = readFileSync(join(ROOT, '.github/workflows/atlas.yml'), 'utf8')
+	assert.match(yml, /run: node scripts\/atlas\.mjs --build --out _site\n/)
+	assert.match(yml, /path: _site\n/)
+	for (const a of ['configure-pages', 'upload-pages-artifact', 'deploy-pages'])
+		assert.match(yml, new RegExp(`uses: actions/${a}@[0-9a-f]{40} # v\\d`))
+	assert.match(yml, /pages: write\n\s+id-token: write/)
+	assert.match(yml, /concurrency:\n\s+group: pages/)
+	assert.match(yml, /branches: \[main\]/)
+	assert.match(yml, /- 'docs\/\*\*'\n\s+- 'scripts\/atlas\.mjs'/)
+	assert.match(yml, /workflow_dispatch:/)
 })

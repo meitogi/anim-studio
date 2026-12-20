@@ -55,3 +55,27 @@ Le serveur de l'atlas ne doit pas livrer le code de l'app ni les fichiers hors d
 - **Limites** — quelques chemins, pas la liste complète de ce qui est refusé.
 
 </details>
+
+### `--build --out <dir> writes <dir>/index.html, the one-file page ; --build alone still writes docs/atlas/dist/atlas.html`
+
+Un hébergeur sans GitHub Pages doit pouvoir servir l'atlas depuis un simple dossier, et le build en un fichier existant ne doit pas bouger.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — le script lancé avec `--build --out <tmp>/site` y laisse exactement `index.html`, égal à la page que construit `page()`, qui contient le libellé d'une fonctionnalité, sans `src="/` ni `src="atlas.js"` restant ; lancé avec `--build` seul, `docs/atlas/dist/atlas.html` contient la même page.
+- **Données** — les vrais fichiers de l'atlas, un dossier temporaire ; le vrai `docs/atlas/dist/atlas.html` est réécrit (il est ignoré par git).
+- **Limites** — la page n'est pas ouverte dans un navigateur ici ; la première fonctionnalité de la carte représente tous les libellés.
+
+</details>
+
+### `the Pages workflow builds the same folder it publishes`
+
+Le workflow doit lancer l'export en dossier et publier ce dossier, avec les permissions que demande Pages, sinon le déploiement n'échoue que sur GitHub.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — `.github/workflows/atlas.yml` contient la ligne `node scripts/atlas.mjs --build --out _site` et l'envoi `path: _site` ; les trois actions Pages épinglées par un commit de 40 caractères avec un commentaire de version ; `pages: write` avec `id-token: write` ; un groupe `concurrency` `pages` ; le déclencheur sur `main` pour `docs/**` et `scripts/atlas.mjs`, plus `workflow_dispatch`.
+- **Données** — le fichier du workflow, lu comme texte.
+- **Limites** — le YAML est comparé par chaînes, pas exécuté ; seul GitHub juge le déploiement.
+
+</details>
