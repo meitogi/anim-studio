@@ -42,3 +42,14 @@ Le bouton des Réglages prépare une demande sans effacer ce que la personne éc
 - **Données** — `preview-open` et `preview-params` (réglages vides) envoyés à la main.
 - **Limites** — seulement l'état « aucun réglage » ; les espaces tapées en fin sont retirées, ce que le test fige.
 </details>
+
+### `composer : the box grows with its text, whoever writes it (typing, « Demander à Claude… », the send), and the CSS caps it at 10 lines`
+
+Kev, en testant la 0.2.0 : une zone de 2 lignes cachait le prompt d'un exemple et un long prompt en cours ; elle grandit comme celle de l'extension VS Code.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — une écriture par le code, la frappe, `anim:compose` et l'envoi règlent chacun la hauteur de la zone sur son texte (60, 80, 120, puis 20 px) ; `style.css` donne à la zone `max-height: calc(10lh …)` et `overflow-y: auto`.
+- **Données** — `scrollHeight` simulé à lignes × 20 px (jsdom ne met rien en page).
+- **Limites** — le plafond de 10 lignes et le défilement sont lus dans le CSS, pas mesurés ; la vérification dans un vrai navigateur est dans le commit (captures), pas dans la suite.
+</details>

@@ -42,3 +42,14 @@ The Réglages button prepares a request without wiping what the person was writi
 - **Data** — `preview-open` and `preview-params` (empty params) dispatched by hand.
 - **Limits** — only the « no params » state ; trailing spaces typed are dropped, which the test pins.
 </details>
+
+### `composer : the box grows with its text, whoever writes it (typing, « Demander à Claude… », the send), and the CSS caps it at 10 lines`
+
+Kev, testing 0.2.0 : a 2-line box hid an example's prompt and a long one being written ; it grows like the VS Code extension's.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — a write by code, typing, `anim:compose` and the send each set the box's height to its text (60, 80, 120, then 20 px) ; `style.css` gives the box `max-height: calc(10lh …)` and `overflow-y: auto`.
+- **Data** — `scrollHeight` stubbed as lines × 20 px (jsdom lays nothing out).
+- **Limits** — the 10-line cap and the scroll are read from the CSS, not measured ; a real browser check is in the commit (captures), not in the suite.
+</details>
