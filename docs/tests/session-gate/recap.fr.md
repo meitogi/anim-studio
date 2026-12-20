@@ -2,7 +2,7 @@
 
 # `test/session-gate/recap.test.mjs`
 
-« Reprendre avec le récap du studio » côté serveur : le récap que le studio écrit sans Claude, et la nouvelle session qu'il ouvre.
+« Récap du studio » côté serveur : le récap que le studio écrit sans Claude, et la nouvelle session qu'il ouvre.
 Chapitre : [README.fr.md](README.fr.md)
 
 ## `test/session-gate/recap.test.mjs`

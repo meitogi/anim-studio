@@ -2,7 +2,7 @@
 
 # `test/session-gate/recap.test.mjs`
 
-« Reprendre avec le récap du studio » on the server : the recap the studio writes without Claude, and the new session it opens.
+« Récap du studio » on the server : the recap the studio writes without Claude, and the new session it opens.
 Chapter : [README.md](README.md)
 
 ## `test/session-gate/recap.test.mjs`

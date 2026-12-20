@@ -15,7 +15,7 @@ Nothing can be typed, attached or dropped into a session whose cache expired unt
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — cache 59 min old (ttl 60) : box, Joindre and Envoyer open ; 72 min : reason `'cold'`, all three off, text « Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher. », buttons, text, class and hover title : « Reprendre avec le récap du studio » (`primary gate-go`, « Le studio écrit le récap lui-même, sans appel à Claude : … »), « Reprendre avec le résumé de Claude (≈ une relecture de la conversation) » (`gate-summary`, « Claude relit toute la conversation une fois pour écrire le résumé. »), « Continuer ici quand même » (`gate-stay`) ; `#composer` has `gated`, Joindre `aria-disabled="true"`, the gate sits just before `#prompt` ; a drop on `#messages` is prevented and never reaches the chat's listener ; at 85 % the red band shows and the reason stays `'cold'` ; « Continuer ici » opens the box with focus on `#prompt` ; a fresh 5-minute cache gives `'long'`, then 6 min old `'cold'`.
+- **Checks** — cache 59 min old (ttl 60) : box, Joindre and Envoyer open ; 72 min : reason `'cold'`, all three off, text « Cette session dort depuis 72 min. Continuer ici fait tout relire à Claude : environ 2× plus cher. », buttons, text, class, hover `title` and the hidden text named by `aria-describedby` (the same) : « Récap du studio » (`primary gate-go`, « Gratuit : le studio écrit le récap lui-même, sans appel à Claude — … »), « Résumé de Claude » (`gate-summary`, « ≈ une relecture de la conversation : Claude la relit toute une fois … »), « Continuer ici » (`gate-stay`, « … environ 2× plus cher. ») ; every `.gate-detail` is hidden ; `#composer` has `gated`, Joindre `aria-disabled="true"`, the gate sits just before `#prompt` ; a drop on `#messages` is prevented and never reaches the chat's listener ; at 85 % the red band shows and the reason stays `'cold'` ; « Continuer ici » opens the box with focus on `#prompt` ; a fresh 5-minute cache gives `'long'`, then 6 min old `'cold'`.
 - **Data** — `cache` and `context` messages, times relative to `Date.now()`.
 - **Limits** — `files.js` is not loaded, so the drop is checked against the chat's listener only ; Envoyer is read on `#send` only.
 </details>
@@ -42,18 +42,18 @@ A conversation that fills the context is stopped with words that say why, before
 - **Limits** — no cache message, so cold and long are not combined ; the 80 % band is not tried here.
 </details>
 
-### `« Reprendre avec le résumé de Claude » : the handoff, the summary then the draft in the new box unsent, Copier copies it`
+### `« Résumé de Claude » : the handoff, the summary then the draft in the new box unsent, Copier copies it`
 
 The paid way out of a long session puts Claude's summary in the new session's box with the person's unsent text after it, and sends neither by itself.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — at 65 % the draft shows cut as « « Ajoute un rebond sur le titre et un léger flou de mouvement… » » with the full text as `title` ; the recap button reads « Reprendre avec le récap du studio (ton brouillon suit) » ; « Copier » copies the full text and turns to « Copié » ; a click on « Reprendre avec le résumé » sends exactly `[{type:'handoff'}]`, the button « Claude écrit » and the recap button are disabled ; after the summary turn, the new session and its `compose` « Résumé : le titre est animé… », the box is open and holds that summary, a blank line, then the full draft ; focused, caret at the end ; no `send` went out ; A's draft is `''` ; a submit then sends exactly that text.
+- **Checks** — at 65 % the draft shows cut as « « Ajoute un rebond sur le titre et un léger flou de mouvement… » » with the full text as `title` ; the recap button reads « Récap du studio », its `title` and described text end « Ton brouillon suit. » ; « Copier » copies the full text and turns to « Copié » ; a click on « Résumé de Claude » sends exactly `[{type:'handoff'}]`, the button « Claude écrit » and the recap button are disabled ; after the summary turn, the new session and its `compose` « Résumé : le titre est animé… », the box is open and holds that summary, a blank line, then the full draft ; focused, caret at the end ; no `send` went out ; A's draft is `''` ; a submit then sends exactly that text.
 - **Data** — a typed French draft ; `context` 130 000 / 200 000 ; `navigator.clipboard.writeText` replaced by a recorder.
 - **Limits** — the summary turn is played by hand-sent messages, not by Claude ; the clipboard is a stub ; jsdom has no layout, so the box's growth to 10 lines is not measured.
 </details>
 
-### `« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the recap then the draft in the new box unsent`
+### `« Récap du studio » : one `recap` message, no handoff ; the recap then the draft in the new box unsent`
 
 The free way out asks nothing of Claude from the page ; the recap lands in the new session's box, the person's unsent text after it.
 
@@ -81,7 +81,7 @@ The price shown beside Claude's summary says the cheaper truth only when the pag
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — at 65 % with no `cache` message : « Reprendre avec le résumé de Claude (≈ une relecture de la conversation) » ; a `cache` 2 min old with ttl 5 : « … (≈ une relecture de la conversation, surtout lue depuis le cache) », hover title with « le cache est encore chaud » ; the same with ttl `null` : back to the plain wording.
+- **Checks** — at 65 % with no `cache` message : the label is « Résumé de Claude » alone, the `title` the plain wording « ≈ une relecture de la conversation : … » ; a `cache` 2 min old with ttl 5 : the `title` starts « ≈ une relecture de la conversation, surtout lue depuis le cache : » and holds « le cache est encore chaud », the described text the same ; « Continuer ici » says « Claude en oublie plus le début » (long) ; the same with ttl `null` : back to the plain wording.
 - **Data** — one `context`, two `cache` messages.
 - **Limits** — a cold session always gets the plain wording (asserted in the `cold` test only through its button list).
 </details>
@@ -92,7 +92,7 @@ When Claude cannot write the summary, the person can try again and the draft is 
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — after the click and an `error` (« Le résumé pour la nouvelle session n'a pas pu être écrit. »), « Reprendre avec le résumé » is enabled again ; a new session opens empty and A's draft is still « Change la couleur ».
+- **Checks** — after the click and an `error` (« Le résumé pour la nouvelle session n'a pas pu être écrit. »), « Résumé de Claude » is enabled again ; a new session opens empty and A's draft is still « Change la couleur ».
 - **Data** — inline text, context at 65 %.
 - **Limits** — the gate's visibility after the error is not asserted, only the button ; the error's text on screen is not read.
 </details>
@@ -103,7 +103,7 @@ A shipped example is replayed in a fresh session instead of being changed, with 
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — a 3-message history and a rail entry `example: true` give `'example'`, text « C’est un exemple livré avec le studio. Pour essayer, refais-le dans une nouvelle session : le prompt sera prêt, tu pourras le modifier. », buttons « Refaire cet exemple » / « Continuer ici quand même » ; the first sends exactly `[{type:'new'}]` ; the new box holds « Fais une ouverture typographique pour « Le sel », 9:16. », focused, nothing sent, A's draft `''` ; reopening A gates again ; « Continuer ici » opens it.
+- **Checks** — a 3-message history and a rail entry `example: true` give `'example'`, text « C’est un exemple livré avec le studio. Pour essayer, refais-le dans une nouvelle session : le prompt sera prêt, tu pourras le modifier. », buttons « Refaire cet exemple » / « Continuer ici » ; the first sends exactly `[{type:'new'}]` ; the new box holds « Fais une ouverture typographique pour « Le sel », 9:16. », focused, nothing sent, A's draft `''` ; reopening A gates again ; « Continuer ici » opens it.
 - **Data** — `show(A, [3 history messages])`, `rail([{ id: A, example: true, … }])`.
 - **Limits** — no case where the history has no user message ; the example flag comes from the rail only.
 </details>

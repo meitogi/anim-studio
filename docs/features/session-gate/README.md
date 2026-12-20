@@ -6,8 +6,7 @@
 
 When going on in a session costs more or answers worse, the prompt box gives way to a short
 notice : nothing is typed before one click. A new session takes a recap (the studio's, free,
-or Claude's, one reread) and your unsent prompt ; « Continuer ici quand même » gives the box
-back.
+or Claude's, one reread) and your unsent prompt ; « Continuer ici » gives the box back.
 
 ## How it fits
 
@@ -23,14 +22,20 @@ Three reasons, the first that holds wins :
 
 For cold and long, two ways resume in a new session, the free one first :
 
-- **« Reprendre avec le récap du studio »** — free, no Claude call : the studio writes the recap
+- **« Récap du studio »** — free, no Claude call : the studio writes the recap
   itself from the stored conversation (the files of /work the session wrote or edited, at most
   15, the last 3 prompts, the session's title). The new session opens with it in the box.
-- **« Reprendre avec le résumé de Claude »** — in orange, with « ≈ une relecture de la
+- **« Résumé de Claude »** — in orange, its cost on hover, « ≈ une relecture de la
   conversation » : the old session writes one paragraph (what is done, what is left), the new
   session opens with it in the box. On a cold cache Claude rereads the whole conversation once to write
-  it, the price of continuing ; on a long session whose cache the page knows is still warm, it
-  says « surtout lue depuis le cache ».
+  it, the price of continuing ; on a long session whose cache the page knows is still warm, the
+  hover says « surtout lue depuis le cache ».
+- **« Continuer ici »** — gives this session's box back ; on a cold session the hover says the
+  next message costs about twice as much.
+
+The three buttons fit on one line, short labels ; each one's detail is its `title` (hover) and a hidden text it names with
+`aria-describedby` (keyboard, screen readers) ; with a draft, the recap's detail ends « Ton
+brouillon suit. ».
 
 Either way the text is not sent : it waits in the new session's box, the caret at its end, for
 you to edit and send — nothing is asked of Claude until you do. The box grows with it, up to 10
@@ -65,7 +70,7 @@ What the rule reads, all in the page : `state` (the session shown, busy), `conte
 `cache` (last reply and its lifetime), `history` (the first user prompt, for a replay), and the
 rail's list (`anim:sessions`, sent by app.js : `example`, and `lastModified` when no `cache`
 message was seen, e.g. after a server restart). A running turn is never cold.
-« Continuer ici quand même » lasts for the page's life ; for a cold session, until the next
+« Continuer ici » lasts for the page's life ; for a cold session, until the next
 reply. The summary is app.js's existing `handoff`. The recap is the `recap` message : the
 server reads the session's messages and its title (`getSessionInfo()` : custom title, else
 summary), builds the text and opens the new session with it — the old session runs no turn.
