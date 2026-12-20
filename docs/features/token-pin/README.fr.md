@@ -29,8 +29,9 @@ Déverrouiller, à un démarrage où le serveur n'a pas de token et où ce navig
    `claude`, dont les commandes ne le voient jamais.
 
 « Code oublié ? Recolle ton accès. » ouvre Paramètres › Token ; un token gardé là remplace
-l'ancien, « Pas cette fois » l'efface. Paramètres › Token propose aussi « Changer le code » et
-« Oublier ». Qui peut lire quoi : [SECURITY.fr.md](SECURITY.fr.md).
+l'ancien, « Pas cette fois » l'efface. Avec un accès gardé, Paramètres › Token commence par lui
+(« Déverrouiller » tant que le serveur n'en a pas, « Changer le code », « Oublier ») ; les étapes
+pour coller se replient derrière « Coller un nouveau token ». Qui peut lire quoi : [SECURITY.fr.md](SECURITY.fr.md).
 
 ### Les pièces
 

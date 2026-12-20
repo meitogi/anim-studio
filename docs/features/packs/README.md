@@ -23,7 +23,9 @@ The numbers are the schema's arrows.
 4. **Last use** — when the preview resolves an import from a pack, the server writes the date
    in the store's stamps file (at most once a minute).
 5. **List** — « Stockage » shows one line per pack : name, size, « servi il y a N j ». A pack
-   unused for 30 days and over 20 MB comes first, with « Libérer N Mo ».
+   unused for 30 days and over 20 MB comes first, with « Libérer N Mo ». Under the packs,
+   greyed and without a button, what the studio ships and Stockage cannot remove (the app,
+   Claude Code, the toolkit, ffmpeg) with its size, measured once at the server's start.
 6. **« Retirer »** — removes the pack's folder. When an animation imports it, the studio asks
    first and names it : Claude installs it again the next time it works on that animation.
 

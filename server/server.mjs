@@ -37,7 +37,7 @@ import { handleParams } from './params.mjs'
 import { handlePagesList } from './pages.mjs'
 import { PAGE_HEADER, pageRefusal } from './page-guard.mjs'
 import { createSkills, NEW_DIR } from './skills.mjs'
-import { createPacks } from './packs.mjs'
+import { createPacks, fixedParts } from './packs.mjs'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 const WEB = join(ROOT, 'web')
@@ -580,7 +580,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 		return railSessions({ list, claudeDir: process.env.CLAUDE_CONFIG_DIR, delivered })
 	}
 	const deletion = createSessions({ chat, projects })
-	const packs = createPacks({ work: WORK })
+	// Stockage's « Livré avec le studio » : sizes measured once, from now, so the first look finds them ready.
+	const coreDir = process.env.ANIM_STUDIO_CORE_DIR || join(ROOT, 'core')
+	const packs = createPacks({
+		work: WORK,
+		fixed: fixedParts({ root: ROOT, version: VERSION, coreDir, toolkit: TOOLKIT }),
+	})
+	packs.fixedSizes()
 	createServer({ tokens, chat, sessions, deletion, projects, packs }).listen(PAGE_PORT, () =>
 		console.log(`anim-studio ${VERSION} on :${PAGE_PORT}`),
 	)

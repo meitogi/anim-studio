@@ -174,3 +174,14 @@ A reload must not throw away the tabs someone arranged.
 - **Data** — the first window's `anim-studio.tabs` string copied into the second window.
 - **Limits** — storage is a string copied between two jsdom windows : blocked storage or an old format is not tried here.
 </details>
+
+### `tab row cut : the fade covers what still shows of the tab cut at each edge (« lls × » of « Skills » showed past a fixed fade)`
+
+At 900 px the tab row showed « lls × », the end of a cut tab, past its fixed 1.5rem fade.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — with the row at x 100–400 and tabs placed by hand, `--cut-start` is `50px` and `--cut-end` `30px` (what still shows of each cut tab), `data-cut` is `start end`, « +2 » ; tabs.css's start mask uses `--cut-start`.
+- **Data** — stubbed `getBoundingClientRect` and scroll sizes on the real row.
+- **Limits** — jsdom draws nothing : that the mask hides those pixels is for the browser suite `layout` (narrow captures).
+</details>

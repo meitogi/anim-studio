@@ -65,3 +65,25 @@ Sizes and dates must read as the screen's French words, not raw numbers.
 - **Data** — inline dates, a fixed « now ».
 - **Limits** — the 24 h and 48 h edges are not tried.
 </details>
+
+### `stockage : what the studio ships, under the packs : greyed lines, no button, its total, what and where on hover`
+
+Kev asked to see the storage of what cannot be removed (the core…) : it must read as part of the studio, not as one more pack.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — three `fixed` lines under the packs, `[name, size]` only (`anim-studio 0.2.0` 2,6 Mo, `Boîte à outils` 360,4 Mo, `Claude Code` 711,3 Mo), class `fixed`, no button ; the first line's full hover text ; the head « Livré avec le studio, ne se retire pas · 1,07 Go » ; the packs and their total unchanged.
+- **Data** — a faked `/api/packs` answer with `fixed`.
+- **Limits** — the grey and the columns are CSS : a capture shows them.
+</details>
+
+### `stockage : a server that measures nothing (or an older one) shows no « Livré avec le studio »`
+
+An answer without `fixed` (an older server, nothing measured) must not leave an empty heading.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — the head stays hidden and `#storage-fixed` has no line.
+- **Data** — the faked answer with `packs` only.
+- **Limits** — an empty `fixed: []` takes the same path, not tried apart.
+</details>

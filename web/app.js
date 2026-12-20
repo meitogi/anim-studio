@@ -8,10 +8,12 @@ import { resultCard } from './layout.js'
 import { refreshProjects, setCurrent, setSessions, setStatus } from './projects.js'
 import './page-bridge.js'
 
+/** The element of id `id`. */
 const $ = (id) => document.getElementById(id)
 const DAY = 86_400_000
 const ISSUED_KEY = 'anim-studio.tokenIssued'
 
+/** A new `tag` element with its class and text. */
 function el(tag, cls, text) {
 	const e = document.createElement(tag)
 	if (cls) e.className = cls
@@ -19,8 +21,10 @@ function el(tag, cls, text) {
 	return e
 }
 
+/** A date as « 18/12/2026 ». */
 const dateFr = (d) => d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
+/** GETs `path`, or POSTs `body` as JSON ; the JSON answer, or throws. */
 async function api(path, body) {
 	const init =
 		body === undefined
@@ -36,6 +40,7 @@ async function api(path, body) {
 const ports = { page: Number(location.port) || 80 }
 $('network-link').href = `${location.protocol}//${location.hostname}:${ports.page + 2}/`
 
+/** The gateway's refusal count on « Sites autorisés » (polled every 10 s). */
 async function pollNetwork() {
 	try {
 		const res = await fetch('/_gateway/status')
@@ -56,6 +61,7 @@ setInterval(pollNetwork, 10_000)
 
 // ── token ────────────────────────────────────────────────────────────────
 
+/** The token's creation date this browser remembers, or null. */
 function issuedDate() {
 	let v = null
 	try {
@@ -99,8 +105,10 @@ let tokenStatus = { state: 'absent' }
 let tokenAsked = false
 // The token window is Paramètres › Token (settings.js opens it on anim:settings).
 const tokenWindow = $('settings')
+/** True when the server has no usable token. */
 const missing = (state) => state === 'absent' || state === 'refused' || state === 'expired'
 
+/** Draws the token badge and the window's detail from the server's state. */
 function renderToken() {
 	const [state, text, detail] = validity(tokenStatus)
 	const badge = $('token-badge')
@@ -110,6 +118,7 @@ function renderToken() {
 	return [state, detail]
 }
 
+/** Shows `text` under the token field ('' hides it). */
 function tokenError(text) {
 	$('token-error').textContent = text
 	$('token-error').hidden = !text
@@ -226,6 +235,7 @@ async function refreshSessions() {
 let listing = 0
 // The running sessions at the last status, as one string.
 let lastRunning = ''
+/** Re-reads the rail until every running session is listed (5 tries). */
 function listRunning(tries = 5) {
 	clearTimeout(listing)
 	let missing = false
@@ -245,6 +255,7 @@ let bubbleText = ''
 let stopping = false
 const cards = {}
 
+/** Appends `node` to the chat, scrolled down when it was at the bottom. */
 function add(node) {
 	const atBottom = messages.scrollHeight - messages.scrollTop - messages.clientHeight < 40
 	messages.append(node)
@@ -252,8 +263,12 @@ function add(node) {
 	if (atBottom) messages.scrollTop = messages.scrollHeight
 	return node
 }
+/** A quiet line in the chat (`cls` : another kind, e.g. an error). */
 const system = (text, cls = 'system') => add(el('div', `msg ${cls}`, text))
+/** The line Claude Code writes into a session's history when a turn is stopped. */
+const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
+/** Appends Markdown inline `nodes` to `parent` (text, code, links, bold…). */
 function mdInline(parent, nodes) {
 	for (const n of nodes) {
 		const type = n.type
@@ -269,6 +284,7 @@ function mdInline(parent, nodes) {
 	return parent
 }
 
+/** A Markdown list as `ul` or `ol`. */
 function mdList(list) {
 	const node = el(list.ordered ? 'ol' : 'ul')
 	if (list.ordered && list.start !== 1) node.start = list.start
@@ -280,6 +296,7 @@ function mdList(list) {
 	return node
 }
 
+/** One table row of `cells`, as `tag` cells aligned by `align`. */
 function mdRow(cells, tag, align) {
 	const tr = el('tr')
 	const n = cells.length
@@ -345,6 +362,7 @@ function appendText(text) {
 	messages.scrollTop = messages.scrollHeight
 }
 
+/** Claude works (`busy`) or not : Stop, the working line. */
 function setBusy(busy) {
 	$('stop').hidden = !busy
 	if (!busy) stopping = false
@@ -387,6 +405,7 @@ function workingDetail(text) {
 	if (working) working.querySelector('.working-detail').textContent = text
 }
 
+/** The card of an AskUserQuestion : its options, « Autre », Envoyer. */
 function askCard(msg) {
 	const card = el('div', 'ask')
 	card.dataset.id = msg.id
@@ -395,10 +414,12 @@ function askCard(msg) {
 	const submit = el('button', 'primary', 'Répondre')
 	submit.type = 'button'
 	submit.disabled = true
+	/** True when every question has an answer. */
 	const ready = () => {
 		for (const q of questions) if (!answers[q.question]) return false
 		return true
 	}
+	/** Sends the answers and locks the card. */
 	const finish = () => {
 		if (!ready()) return
 		send({ type: 'answer', id: msg.id, answers })
@@ -459,6 +480,7 @@ function askCard(msg) {
 	return card
 }
 
+/** The card of a plan to approve or send back. */
 function planCard(msg) {
 	const card = el('div', 'ask plan')
 	card.dataset.id = msg.id
@@ -482,11 +504,13 @@ function planCard(msg) {
 	return card
 }
 
+/** A card answered : its controls off. */
 function lock(card) {
 	card.classList.add('done')
 	for (const c of card.querySelectorAll('button, input')) c.disabled = true
 }
 
+/** Shows card `msg` once, made by `make`. */
 function showCard(msg, make) {
 	if (cards[msg.id]) return
 	endBubble()
@@ -586,6 +610,11 @@ const on = {
 	history(m) {
 		clearChat()
 		for (const h of m.messages) {
+			// Claude Code records a Stop as a user line « [Request interrupted by user…] » : the quiet line Stop shows live.
+			if (h.role === 'user' && INTERRUPTED.test(h.text.trim())) {
+				system('Interrompu.')
+				continue
+			}
 			const node = add(el('div', `msg ${h.role}`, h.text))
 			if (h.role === 'assistant') renderAssistant(node, h.text)
 		}
@@ -618,11 +647,13 @@ export const receive = (m) => {
 let ws = null
 const outbox = []
 
+/** Sends `msg` to the server now, or once the socket opens. */
 function send(msg) {
 	if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg))
 	else outbox.push(msg)
 }
 
+/** Opens the chat's WebSocket ; it reconnects 2 s after a drop. */
 function connect() {
 	ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`)
 	ws.addEventListener('open', () => {
@@ -711,6 +742,7 @@ document.addEventListener('anim:prompt', (e) => {
 export function newSession(project = null) {
 	send(project ? { type: 'new', project } : { type: 'new' })
 }
+/** Opens session `id` : its history, then its live stream. */
 export function resumeSession(id) {
 	send({ type: 'resume', sessionId: id })
 }
@@ -723,6 +755,7 @@ document.addEventListener('anim:compact', () => send({ type: 'compact' }))
 
 // Text for the composer from another part of the page (Réglages' « Demander à
 // Claude… ») : added after what is already typed, on its own line, not sent.
+/** Adds `text` to the message box, after what is typed, unsent. */
 export function compose(text) {
 	const prompt = $('prompt')
 	const before = prompt.value.replace(/\s+$/, '')

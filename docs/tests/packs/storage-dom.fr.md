@@ -67,3 +67,25 @@ Tailles et dates doivent se lire avec les mots français de l'écran, pas en nom
 - **Données** — des dates écrites dans le test, un « maintenant » fixe.
 - **Limites** — les bords de 24 h et 48 h ne sont pas essayés.
 </details>
+
+### `stockage : what the studio ships, under the packs : greyed lines, no button, its total, what and where on hover`
+
+Kev a demandé à voir le stockage de ce qu'on ne peut pas retirer (le core…) : il doit se lire comme une part du studio, pas comme un pack de plus.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — trois lignes `fixed` sous les packs, `[nom, taille]` seulement (`anim-studio 0.2.0` 2,6 Mo, `Boîte à outils` 360,4 Mo, `Claude Code` 711,3 Mo), classe `fixed`, sans bouton ; le texte de survol complet de la première ; l'en-tête « Livré avec le studio, ne se retire pas · 1,07 Go » ; les packs et leur total inchangés.
+- **Données** — une réponse `/api/packs` simulée avec `fixed`.
+- **Limites** — le gris et les colonnes sont du CSS : une capture les montre.
+</details>
+
+### `stockage : a server that measures nothing (or an older one) shows no « Livré avec le studio »`
+
+Une réponse sans `fixed` (un serveur plus ancien, rien de mesuré) ne doit pas laisser un en-tête vide.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — l'en-tête reste caché et `#storage-fixed` n'a aucune ligne.
+- **Données** — la réponse simulée avec `packs` seulement.
+- **Limites** — un `fixed: []` vide prend le même chemin, pas essayé à part.
+</details>

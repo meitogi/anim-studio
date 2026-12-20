@@ -1,7 +1,8 @@
 // Paramètres › Stockage : the packs installed in the store (runtime/packs.mjs),
 // their size and last use, and their removal.
 //
-//   GET    /api/packs          { packs: [{ name, label, size, files, installedAt, lastUse, packages, usedBy, propose }] }
+//   GET    /api/packs          { packs: [{ name, label, size, files, installedAt, lastUse, packages, usedBy, propose }],
+//                                fixed: [{ name, label, size, what, from }] }
 //   DELETE /api/packs/<name>   { removed, size, usedBy } ; 404 when it is not installed
 //
 // The server only reads the store's records and deletes a pack's folder : it
@@ -12,6 +13,11 @@
 // left there never makes the server write elsewhere ; read without following
 // a link either. A page (X-Anim-Page) cannot DELETE here : page-guard.mjs
 // refuses any write route it does not list.
+//
+// `fixed` : what the studio ships and Stockage cannot remove (the app, Claude
+// Code, the toolkit, ffmpeg) with its size on disk, measured once per server
+// start (a walk of those folders, links not followed) : they change only with
+// a new install or a new app.
 
 import {
 	closeSync,
@@ -24,7 +30,8 @@ import {
 	statSync,
 	writeSync,
 } from 'node:fs'
-import { join } from 'node:path'
+import { lstat, readdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { STORE, PACK_NAME, installedPacks, loadCatalogue, readJsonNoFollow, readRecord } from '../runtime/packs.mjs'
 
 /** Unused this long and bigger than PROPOSE_SIZE : put on top with « Libérer N Mo » (card pack-cleanup). */
@@ -151,16 +158,109 @@ export function animationsUsing(work, packs) {
 }
 
 /**
+ * The bytes under `path` : a file's size, a folder's files summed ; links are not followed, a missing path is null.
+ * @param {string} path
+ * @param {RegExp} [match] only the entries of the folder `path` whose name matches (its first level)
+ * @returns {Promise<number | null>}
+ */
+export async function diskSize(path, match) {
+	let st
+	try {
+		st = await lstat(path)
+	} catch {
+		return null
+	}
+	if (!st.isDirectory()) return st.isFile() ? st.size : 0
+	let entries = []
+	try {
+		entries = await readdir(path, { withFileTypes: true })
+	} catch {
+		return 0
+	}
+	let bytes = 0
+	for (const e of entries) {
+		if (match && !match.test(e.name)) continue
+		if (e.isDirectory()) bytes += (await diskSize(join(path, e.name))) || 0
+		else if (e.isFile()) bytes += (await lstat(join(path, e.name)).catch(() => ({ size: 0 }))).size
+	}
+	return bytes
+}
+
+/**
+ * What the studio ships and Stockage cannot remove, and where each size is read.
+ * @param {{ root: string, version: string, coreDir: string, toolkit: string }} where
+ *   root : the running app's folder ; coreDir : core's (ANIM_STUDIO_CORE_DIR), whose parent holds Claude Code's node_modules
+ * @returns {{ name: string, label: string, what: string, parts: { path: string, match?: RegExp }[] }[]}
+ */
+export function fixedParts({ root, version, coreDir, toolkit }) {
+	return [
+		{
+			name: 'app',
+			label: `anim-studio ${version}`,
+			what: 'L’app : la page, son serveur, les modèles de work/',
+			parts: ['server', 'web', 'template', 'runtime', 'package.json'].map((f) => ({ path: join(root, f) })),
+		},
+		{
+			name: 'claude-code',
+			label: 'Claude Code',
+			what: 'Claude Code, le SDK qui le pilote et les modules du serveur',
+			parts: [{ path: join(dirname(coreDir), 'node_modules') }],
+		},
+		{
+			name: 'toolkit',
+			label: 'Boîte à outils',
+			what: 'Les bibliothèques d’animation prêtes sans téléchargement (GSAP, three.js, PixiJS…)',
+			parts: [{ path: toolkit }],
+		},
+		{
+			name: 'ffmpeg',
+			label: 'ffmpeg',
+			what: 'L’encodeur des vidéos',
+			parts: [
+				{ path: '/usr/local/bin', match: /^ff(mpeg|probe)$/ },
+				{ path: '/usr/local/lib', match: /^lib(av|sw|postproc)/ },
+			],
+		},
+	]
+}
+
+/**
  * The Storage view's API and the preview's last-use stamp.
- * @param {{ store?: string, work?: string, catalogue?: Record<string, { label: string }>, now?: () => number }} [options]
+ * @param {{ store?: string, work?: string, catalogue?: Record<string, { label: string }>, now?: () => number,
+ *   fixed?: ReturnType<typeof fixedParts> }} [options]
  */
 export function createPacks({
 	store = STORE,
 	work = process.env.WORK_DIR || '/work',
 	catalogue = loadCatalogue(),
 	now = Date.now,
+	fixed = [],
 } = {}) {
 	const stamped = {}
+	let measured = null
+	/**
+	 * The fixed parts with their size, measured once (a part none of whose paths exists is left out).
+	 * @returns {Promise<{ name: string, label: string, size: number, what: string, from: string }[]>}
+	 */
+	const fixedSizes = () =>
+		(measured ||= (async () => {
+			const out = []
+			for (const f of fixed) {
+				let size = null
+				for (const part of f.parts) {
+					const bytes = part.match ? await matchedSize(part) : await diskSize(part.path)
+					if (bytes !== null) size = (size || 0) + bytes
+				}
+				if (size !== null)
+					out.push({ name: f.name, label: f.label, size, what: f.what, from: f.parts.map((p) => p.path).join(', ') })
+			}
+			return out
+		})().catch(() => []))
+	/** A folder's matching entries, or null when it holds none. */
+	const matchedSize = async ({ path, match }) => {
+		const names = await readdir(path).catch(() => [])
+		return names.some((n) => match.test(n)) ? diskSize(path, match) : null
+	}
 	/** The packages to look for in the animations : the catalogue's, the record's only for a pack it does not name. */
 	const withPackages = (packs) => {
 		const out = {}
@@ -216,7 +316,8 @@ export function createPacks({
 	/** Routes /api/packs ; true when it answered. */
 	const handle = (req, res, path) => {
 		if (path === '/api/packs' && req.method === 'GET') {
-			json(res, 200, { packs: list() })
+			const packs = list()
+			fixedSizes().then((sizes) => json(res, 200, { packs, fixed: sizes }))
 			return true
 		}
 		const m = /^\/api\/packs\/([^/]+)$/.exec(path)
@@ -241,5 +342,5 @@ export function createPacks({
 		return true
 	}
 
-	return { handle, list, used }
+	return { handle, list, used, fixedSizes }
 }

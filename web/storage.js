@@ -3,6 +3,9 @@
 // for 30 days and over 20 MB comes first with « Libérer N Mo » (the server
 // sorts and flags it). Removing a pack an animation imports asks first and
 // names that animation. Details (installed at, packages, animations) on hover.
+// Under them, greyed and without a button, what the studio ships and cannot
+// remove (the app, Claude Code, the toolkit, ffmpeg), with the size the server
+// measured at its start ; what each is and where it was measured on hover.
 // Loaded each time the tab is shown.
 
 import { confirmBox } from './confirm.js'
@@ -11,6 +14,10 @@ const DAY = 24 * 3600 * 1000
 
 /** « 27,4 Mo » from bytes. */
 export const megabytes = (bytes) => `${(bytes / 1e6).toFixed(1).replace('.', ',')} Mo`
+
+/** « 1,03 Go » from 1 GB up, else megabytes(). */
+export const sizeText = (bytes) =>
+	bytes >= 1e9 ? `${(bytes / 1e9).toFixed(2).replace('.', ',')} Go` : megabytes(bytes)
 
 /** When a pack last served, in words : « aujourd'hui », « hier », « il y a 41 j ». */
 export function lastUseText(iso, now = Date.now()) {
@@ -33,6 +40,7 @@ function detailText(p) {
 	return parts.join('\n')
 }
 
+/** A new `tag` element with its class and text. */
 function el(tag, cls, text) {
 	const e = document.createElement(tag)
 	if (cls) e.className = cls
@@ -43,6 +51,8 @@ function el(tag, cls, text) {
 let list = null
 let note = null
 let total = null
+let fixedList = null
+let fixedHead = null
 
 /** Says `text` under the list ('' hides it). */
 function say(text) {
@@ -84,14 +94,34 @@ function line(p) {
 	return li
 }
 
+/** One line of what the studio ships : name, size, no button ; what it is on hover. */
+function fixedLine(f) {
+	const li = el('li', 'pack-line fixed')
+	li.dataset.name = f.name
+	li.title = `${f.what}.\nFait partie du studio : change avec une nouvelle installation ou une nouvelle app.\nMesuré au démarrage : ${f.from}`
+	li.append(el('span', 'pack-name', f.label), el('span', 'pack-size', sizeText(f.size)))
+	return li
+}
+
+/** « Livré avec le studio » under the packs ; nothing when none was measured. */
+function drawFixed(fixed) {
+	fixedList.replaceChildren(...fixed.map(fixedLine))
+	let bytes = 0
+	for (const f of fixed) bytes += f.size
+	fixedHead.hidden = !fixed.length
+	fixedHead.textContent = `Livré avec le studio, ne se retire pas · ${sizeText(bytes)}`
+}
+
 /** Reads the packs and draws the list. */
 export async function load() {
 	say('')
 	let packs = null
+	let fixed = []
 	try {
 		const res = await fetch('/api/packs')
-		if (res.ok) packs = (await res.json()).packs
+		if (res.ok) ({ packs, fixed = [] } = await res.json())
 	} catch {}
+	drawFixed(packs ? fixed : [])
 	if (!packs) {
 		list.replaceChildren()
 		total.textContent = ''
@@ -105,10 +135,13 @@ export async function load() {
 		: 'Aucun pack installé. Claude en installe un quand une animation en a besoin.'
 }
 
+/** Finds the tab's parts ; reads the packs each time the tab shows. */
 function start() {
 	list = document.getElementById('storage-list')
 	note = document.getElementById('storage-note')
 	total = document.getElementById('storage-total')
+	fixedList = document.getElementById('storage-fixed')
+	fixedHead = document.getElementById('storage-fixed-head')
 	const panel = list.closest('[role="tabpanel"]')
 	// Shown by Paramètres' tabs (settings.js) : read again each time it appears.
 	new MutationObserver(() => {

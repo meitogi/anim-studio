@@ -97,3 +97,14 @@ La ligne de travail dit à la personne que Claude est encore dessus, et avec que
 - **Données** — des messages `state`, `tool` et `delta` écrits dans le test.
 - **Limites** — le verbe lui-même n'est pas vérifié, seulement ses points de suspension.
 </details>
+
+### `history : a stopped turn (« [Request interrupted by user] ») is the quiet « Interrompu. » line, never a user bubble`
+
+Claude Code écrit un tour arrêté dans la session comme un message de la personne ; dessiné en bulle, il se lisait comme un texte tapé par elle.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — un historique avec `[Request interrupted by user]` et `[Request interrupted by user for tool use]` entre de vrais messages affiche `msg system` « Interrompu. » pour les deux, les vraies lignes inchangées, dans l'ordre.
+- **Données** — des objets d'historique écrits dans le test.
+- **Limites** — ces deux formes seulement ; une ligne reformulée par une future CLI redeviendrait une bulle.
+</details>

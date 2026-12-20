@@ -329,6 +329,42 @@ test('Paramètres › Token : the kept line, change the code (old one spends a t
 	assert.match(p.$('token-memory').textContent, /il faudra recoller ton accès/)
 })
 
+test('Paramètres › Token with an access kept : the kept line first, the paste steps folded behind « Coller un nouveau token »', async () => {
+	const p = await page({ store: await sealed(), state: 'valid' })
+	p.$('token-badge').click()
+	await settle()
+	assert.equal(p.settingsOpen(), true)
+	const section = p.$('keep').parentElement
+	assert.equal(section.firstElementChild, p.$('keep'), 'the kept line is the first thing of the tab')
+	assert.equal(p.$('keep').hidden, false)
+	assert.equal(p.$('token-paste').hidden, true)
+	const open = p.role('paste')
+	assert.equal(open.textContent, 'Coller un nouveau token')
+	open.click()
+	assert.equal(p.$('token-paste').hidden, false)
+	assert.equal(p.role('paste'), null)
+	assert.equal(p.w.document.activeElement, p.$('token-input'))
+	await paste(p, OTHER)
+	assert.equal(p.$('token-paste').hidden, true, 'once accepted, the window is about keeping it')
+	assert.match(p.$('keep').textContent, /Il remplace l’accès gardé avant/)
+	p.$('settings').close()
+	await settle()
+	assert.equal(p.$('token-paste').hidden, true, 'closed and reopened : folded again')
+	assert.ok(p.role('paste'))
+	assert.deepEqual(p.posted, [OTHER])
+})
+
+test('no access kept, or « Code oublié » : the paste steps shown, no « Coller un nouveau token »', async () => {
+	const none = await page()
+	assert.equal(none.$('keep').hidden, true)
+	assert.equal(none.$('token-paste').hidden, false)
+	const p = await page({ store: await sealed() })
+	p.$('unlock-forgot').click()
+	await settle()
+	assert.equal(p.$('token-paste').hidden, false)
+	assert.equal(p.role('paste'), null)
+})
+
 test('the unlock screen never says « token »', async () => {
 	const p = await page({ store: await sealed() })
 	const dialog = p.$('unlock')

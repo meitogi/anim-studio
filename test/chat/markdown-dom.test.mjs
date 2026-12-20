@@ -231,6 +231,31 @@ test('history : « Session reprise » after an idle session, none when it is ope
 	w.close()
 })
 
+test('history : a stopped turn (« [Request interrupted by user] ») is the quiet « Interrompu. » line, never a user bubble', () => {
+	const { w, receive, messages } = page()
+	receive({
+		type: 'history',
+		messages: [
+			{ role: 'user', text: 'Fais rebondir le logo' },
+			{ role: 'assistant', text: 'Je commence' },
+			{ role: 'user', text: '[Request interrupted by user]' },
+			{ role: 'user', text: '[Request interrupted by user for tool use]' },
+			{ role: 'user', text: 'Reprends' },
+		],
+		streaming: '',
+		running: true,
+	})
+	const lines = [...messages.children].map((n) => [n.className, n.textContent])
+	assert.deepEqual(lines, [
+		['msg user', 'Fais rebondir le logo'],
+		['msg assistant', 'Je commence'],
+		['msg system', 'Interrompu.'],
+		['msg system', 'Interrompu.'],
+		['msg user', 'Reprends'],
+	])
+	w.close()
+})
+
 test('markdown dom : a 20 KB reply renders fast enough to re-render on every delta', (t) => {
 	const { w, receive, messages } = page()
 	let reply = ''

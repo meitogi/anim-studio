@@ -29,8 +29,9 @@ arrows) :
    whose commands never see it.
 
 « Code oublié ? Recolle ton accès. » opens Paramètres › Token ; a token kept there replaces the
-old one, « Pas cette fois » erases it. Paramètres › Token also offers « Changer le code » and
-« Oublier ». Who can read what : [SECURITY.md](SECURITY.md).
+old one, « Pas cette fois » erases it. With an access kept, Paramètres › Token starts with it
+(« Déverrouiller » while the server has none, « Changer le code », « Oublier ») ; the paste steps
+fold behind « Coller un nouveau token ». Who can read what : [SECURITY.md](SECURITY.md).
 
 ### The parts
 

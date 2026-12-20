@@ -50,6 +50,20 @@
 .storage-note {
 	margin: 0.3rem 0;
 }
+/* « Livré avec le studio » : the same columns, greyed, no button, no hover fill (nothing to do there). */
+.storage-fixed-head {
+	margin: 0.9rem 0 0;
+	color: var(--muted);
+}
+.storage-list.storage-fixed {
+	margin-top: 0.2rem;
+}
+.pack-line.fixed {
+	color: var(--muted);
+}
+.pack-line.fixed:hover {
+	background: none;
+}
 @media (max-width: 640px) {
 	.storage-list {
 		grid-template-columns: minmax(0, 1fr) auto;

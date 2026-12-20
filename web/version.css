@@ -6,8 +6,8 @@
 .help-launch p { margin: .4rem 0; font-size: var(--fs-ui); }
 .help-launch a { color: var(--accent); font-size: var(--fs-ui); }
 .launch-note { color: var(--warn); }
-.launch-commands { list-style: none; margin: .6rem 0; padding: 0; display: grid; gap: .4rem; }
-/* Each command on one line with its label at its left : the list fits a 1280×720 window. */
+.launch-commands { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .3rem; }
+/* Each command on one line with its label at its left, the rows close : the tab fits a 1280×720 window. */
 .launch-commands li { display: grid; grid-template-columns: 11rem minmax(0, 1fr); align-items: center; gap: .6rem; }
 .launch-label { display: block; font-size: var(--fs-small); color: var(--muted); }
 @media (max-width: 640px) {
@@ -23,13 +23,13 @@
 .launch-token { border-top: 1px solid var(--line); padding-top: .5rem; }
 .launch-token h3 { font-size: var(--fs-ui); margin: 0; }
 
-/* « anim-studio 0.2.0 » : the number is a button with no box of its own, so the
-   header line keeps its height ; core's number is its hover title. */
-.version-link { border: none; background: none; padding: 0; min-height: 0; height: auto; font: inherit; color: var(--muted); cursor: pointer; }
+/* « anim-studio 0.2.0 » : the number is a button with no box of its own, as tall
+   as the header's controls ; core's number is its hover title. */
+.version-link { border: none; background: none; padding: 0; height: var(--ctl-h); display: inline-flex; align-items: center; font: inherit; color: var(--muted); cursor: pointer; }
 .version-link:hover { background: none; color: var(--fg); text-decoration: underline; }
 .version-link.version-warn { color: var(--warn); }
 /* Aide › Lancer / mettre à jour : both numbers, one Copier, above the install line. */
-.launch-versions { display: flex; align-items: center; gap: .6rem; font-size: var(--fs-ui); margin-bottom: .6rem; }
+.launch-versions { display: flex; align-items: center; gap: .6rem; font-size: var(--fs-ui); margin-bottom: .4rem; }
 .launch-versions span { flex: 1; min-width: 0; user-select: all; }
 
 /* The « Mettre à jour » panel (update.js). */

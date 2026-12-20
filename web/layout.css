@@ -3,8 +3,9 @@
    confirmation, and the narrow window (sheet + drawer). */
 
 .only-narrow { display: none; }
-.top .brand { margin-right: .5rem; font-size: 14px; display: flex; flex-direction: column; line-height: 1.1; }
-.top .brand #version { font-weight: 400; font-size: 10.5px; cursor: default; }
+/* « anim-studio 0.2.0 » on one line : the number is a control as tall as the header's buttons, text on their middle line. */
+.top .brand { margin-right: .5rem; font-size: 14px; display: flex; align-items: center; gap: .3rem; white-space: nowrap; }
+.top .brand #version { font-weight: 400; font-size: var(--fs-small); cursor: default; }
 .menu { display: flex; align-items: center; gap: .1rem; flex-wrap: wrap; }
 /* The header menu : quiet buttons, a background on hover. */
 .menu > button { border-color: transparent; background: transparent; }
@@ -125,6 +126,24 @@ dialog, .exports-pop, .pages-pop, .activity-list, .proj-menu, .mention-list, .po
 .confirm-dialog h2 { font-size: 14px; margin: 0 0 .4rem; overflow-wrap: anywhere; }
 .confirm-dialog p { margin: 0 0 .8rem; font-size: var(--fs-ui); }
 .confirm-dialog .row { display: flex; justify-content: flex-end; gap: .5rem; }
+
+/* ── a middle-width window (821–1100 px) : the header stays one line ──
+   At 900 px « Pas de token » dropped to a second header line. The menu's
+   buttons get thinner sides ; under 1000 px the version number leaves the
+   header (it stays in Aide › Lancer / mettre à jour) ; and the token badge
+   shortens with « … » rather than wrapping, as on a narrow window. */
+@media (min-width: 821px) and (max-width: 1100px) {
+  .top { flex-wrap: nowrap; min-width: 0; }
+  .top .brand { margin-right: .2rem; }
+  .menu { gap: 0; flex-wrap: nowrap; }
+  .menu > button, .pages-menu > button, .menu > .network { padding-inline: .35rem; }
+  .menu-sep { margin-inline: .15rem; }
+  #exports-toggle { padding-inline: .45rem; }
+  .top .badge { flex: 0 1 auto; min-width: 0; padding-inline: .45rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+@media (min-width: 821px) and (max-width: 999px) {
+  .top .brand #version { display: none; }
+}
 
 /* ── narrow window : drawer for the rail, sheet for the panel ── */
 @media (max-width: 820px) {
