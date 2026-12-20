@@ -2,7 +2,7 @@
 // in this browser (localStorage, survives a reload), cleared on send. Opening
 // a session puts its draft back in the box ; a new session opens empty, unless
 // something hands it a text first (`anim:carry` : the gate's two ways out, the
-// cache's « Reprendre en nouvelle session »). The server's `compose` (the
+// cache's « Reprendre en nouvelle session », a page's startSession). The server's `compose` (the
 // studio's recap, Claude's summary) goes in the new session's box before that
 // draft, a blank line between, unsent.
 // Reads every server message through app.js's `anim:server`.
@@ -58,7 +58,8 @@ function startDrafts() {
 	const prompt = document.getElementById('prompt')
 	// The session the box belongs to : undefined before the first state, null for a new one.
 	let current
-	// The text the next session opens with : { text, from } (`from` : the session it leaves, its draft moves).
+	// The text the next session opens with : { text, from, append? } (`from` : the session it leaves, its
+	// draft moves ; `append` : after the text typed in a new session, instead of it).
 	let carried = null
 
 	/** Saves the box as the current session's draft. */
@@ -70,7 +71,9 @@ function startDrafts() {
 		if (prev === next && !(carried && next === null)) return
 		current = next
 		if (carried) {
-			prompt.value = carried.text
+			// Text typed in a new session, unsent, stays first (a page's « Lancer » from there).
+			const typed = carried.append && prev === null ? prompt.value.replace(/\s+$/, '') : ''
+			prompt.value = typed ? `${typed}\n${carried.text}` : carried.text
 			if (carried.from) saveDraft(carried.from, '')
 			carried = null
 			// Once every listener of this message ran : gate.js shows the box again first.
@@ -87,7 +90,10 @@ function startDrafts() {
 		keep()
 	}
 
-	/** `text` at the start of the box, before what it holds (the carried draft) ; focused, caret at the end. */
+	/**
+	 * `text` at the start of the box, before what it holds (the carried draft).
+	 * Focused, caret at the end.
+	 */
 	function composeFirst(text) {
 		const rest = prompt.value.trim() ? `\n\n${prompt.value}` : ''
 		prompt.value = text + rest

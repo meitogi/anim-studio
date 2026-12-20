@@ -71,10 +71,10 @@ Garde une page de plan capable de lancer une session : son « Lancer » remplit 
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Pilote** — `/page/lanceur` : de vrais événements souris sur le « Lancer » de la page dans son cadre, à un point fixe ; la page appelle `startSession(prompt)`.
-- **Vérifie** — la zone de saisie commence par « Décris en une phrase » ; aucun message envoyé ; Stop caché.
+- **Pilote** — `/page/lanceur` : de vrais événements souris sur le « Lancer » de la page dans son cadre, à un point fixe ; la page appelle `startSession(prompt)`. L1 depuis une nouvelle session ; L2 après avoir vidé la zone et ouvert la première session du rail (une session avec un id).
+- **Vérifie** — la zone de saisie commence par « Décris en une phrase » ; aucun message envoyé ; Stop caché. L2 : toujours vrai 1,5 s après l'affichage de la nouvelle session (le `reset` du serveur est arrivé), sans le brouillon de l'ancienne session.
 - **Données** — `work/pages/lanceur/index.html`, écrite pour ce contrôle, non vérifiée par la suite ; sans token.
-- **Limites** — le clic est un point fixe en pixels : un changement de mise en page de la page clique ailleurs ; le focus est affiché, pas vérifié ; le commentaire dit vérifier que la page liste les animations, ce n'est pas fait.
+- **Limites** — le clic est un point fixe en pixels : un changement de mise en page de la page clique ailleurs ; le focus est affiché, pas vérifié ; L2 échoue quand le rail n'a aucune session ; le commentaire dit vérifier que la page liste les animations, ce n'est pas fait.
 </details>
 
 ## `test/browser/release-walk.mjs`

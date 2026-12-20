@@ -7,7 +7,7 @@ A page's calls to the studio, through `web/page-bridge.js`. Chapter : [README.md
 ## `test/pages/page-bridge.test.mjs`
 
 Screen in jsdom : the real `index.html` with `copy.js`, `app.js`, `layout.js`, `pages.js`,
-`messages.js` and `page-bridge.js` (tabs from `test/tabs-dom.mjs`) ; `fetch`, the WebSocket, the
+`messages.js`, `drafts.js` and `page-bridge.js` (tabs from `test/tabs-dom.mjs`) ; `fetch`, the WebSocket, the
 exports queue and the confirmation box are stand-ins that record what they get.
 
 ### `bridge : a call from another frame, another origin or an unmarked frame is ignored`
@@ -54,6 +54,33 @@ A page may prepare a session for you, but must never send a prompt itself, nor s
   `Claude travaille déjà dans 3 sessions : réessaie quand l'une d'elles a fini.` and nothing is sent.
 - **Data** — status messages with `running: true`, fed through the page's own receive.
 - **Limits** — only 2 and 3 running sessions are tried ; waiting sessions are not.
+</details>
+
+### `bridge : startSession from a session with an id — the prompt survives the server’s reset, that session keeps its draft`
+
+A page's « Lancer » while the chat shows a saved session : the prompt must still be in the box once
+the new session is shown, and the old session's draft must not be touched.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — session A shown, `Brouillon de A` typed ; `startSession('TEST-LANCER')` sends exactly
+  `[{ type: 'new' }]` ; after the server's `reset` and `state` (no id), the box holds exactly
+  `TEST-LANCER`, `draftOf(A)` is still `Brouillon de A`, the box is focused with the caret at the end.
+- **Data** — a fixed session id ; the server's answers fed through the page's own receive.
+- **Limits** — the server's messages come right after the call, not 1.5 s later as on a real stack
+  (the order is what matters, and it is the same).
+</details>
+
+### `bridge : startSession from a new session — the text typed there stays, the prompt after it`
+
+Text you typed in a new session and did not send is not lost when a page starts another one.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — a new session shown, `Pas encore envoyé` typed ; after `startSession('TEST-LANCER')`
+  and the server's `reset` and `state`, the box holds exactly `Pas encore envoyé\nTEST-LANCER`.
+- **Data** — the server's answers fed through the page's own receive.
+- **Limits** — trailing blank lines of the typed text are dropped, not checked here.
 </details>
 
 ### `bridge : a deletion waits for the person's confirmation, naming the page and the path`

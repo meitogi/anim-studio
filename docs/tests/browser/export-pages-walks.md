@@ -71,10 +71,10 @@ Keeps a plan page able to start a session : its « Lancer » fills the prompt bo
 
 <details><summary>Checks, data, limits</summary>
 
-- **Drives** — `/page/lanceur` : real mouse events on the page's « Lancer » inside its frame, at a fixed point ; the page calls `startSession(prompt)`.
-- **Checks** — the prompt box starts with « Décris en une phrase » ; no message sent ; Stop hidden.
+- **Drives** — `/page/lanceur` : real mouse events on the page's « Lancer » inside its frame, at a fixed point ; the page calls `startSession(prompt)`. L1 from a new session ; L2 after the box is emptied and the rail's first session (one with an id) opened.
+- **Checks** — the prompt box starts with « Décris en une phrase » ; no message sent ; Stop hidden. L2 : still so 1.5 s after the new session is shown (the server's `reset` has arrived), without the old session's draft.
 - **Data** — `work/pages/lanceur/index.html`, written for this check, not verified by the suite ; no token.
-- **Limits** — the click is a fixed pixel point : a change in the page's layout clicks elsewhere ; the focus is printed, not asserted ; the comment says it checks the page lists the animations, it does not.
+- **Limits** — the click is a fixed pixel point : a change in the page's layout clicks elsewhere ; the focus is printed, not asserted ; L2 fails when the rail has no session ; the comment says it checks the page lists the animations, it does not.
 </details>
 
 ## `test/browser/release-walk.mjs`

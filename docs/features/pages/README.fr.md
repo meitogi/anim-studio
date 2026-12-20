@@ -67,7 +67,8 @@ Les données d'une page sont les fichiers de son dossier. Le studio ne garde auc
   `listWork`, et une fonction par appel du pont (par son `ask()` privé) ; première ligne `pages-runtime 3`.
 - `template/pages/exemple/` — « Carnet de notes », la page d'exemple.
 - Hors de la fonctionnalité : `startPreview()` et sa politique dans `server/gallery.mjs`,
-  `confirmBox()` dans `web/confirm.js`, `newSession()` et `compose()` dans `web/app.js`.
+  `confirmBox()` dans `web/confirm.js`, `newSession()` et `compose()` dans `web/app.js`, `anim:carry`
+  dans `web/drafts.js` (le prompt de `startSession` attend que la nouvelle session soit affichée, puis va dans sa zone).
 
 ### Formats
 
