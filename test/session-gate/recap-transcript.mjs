@@ -6,7 +6,9 @@
 
 import { HANDOFF_PROMPT } from '../../server/chat.mjs'
 
+/** A stored prompt (or tool result) of the main thread. */
 const user = (content) => ({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null })
+/** A stored assistant message of tool calls, each `[name, input]`. */
 const tools = (...uses) => ({
 	type: 'assistant',
 	message: {

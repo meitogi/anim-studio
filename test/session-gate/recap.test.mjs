@@ -9,6 +9,7 @@ import { HANDOFF_PROMPT, createChat, studioRecap } from '../../server/chat.mjs'
 import { LONG, RECAP, TRANSCRIPT } from './recap-transcript.mjs'
 
 const SID = '11111111-2222-3333-4444-555555555555'
+/** Lets the scripted runs play. */
 const settle = () => new Promise((r) => setTimeout(r, 10))
 const init = { type: 'system', subtype: 'init', session_id: SID }
 const result = { type: 'result', subtype: 'success', is_error: false }
@@ -20,9 +21,11 @@ const result = { type: 'result', subtype: 'success', is_error: false }
 function chatWith({ stored = TRANSCRIPT, info = { summary: 'Le sel' } } = {}) {
 	const runs = []
 	const asked = []
+	/** The SDK's `query()` double : one run per call. */
 	const query = ({ prompt, options }) => {
 		const run = { options, prompts: [], closed: false }
 		runs.push(run)
+		/** Each prompt read : the run records it and answers init + result. */
 		async function* play() {
 			for await (const msg of prompt) {
 				run.prompts.push(msg.message.content)
