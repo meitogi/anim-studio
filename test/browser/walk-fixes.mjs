@@ -14,7 +14,9 @@
 //     --suite test/browser/walk-fixes.mjs \
 //     --proofs .tmp/proofs/walk-fixes
 
-const BASE = 'http://localhost:26300'
+import { STUDIO } from './env.mjs'
+
+const BASE = STUDIO
 
 export const meta = {
 	url: `${BASE}/`,
@@ -254,6 +256,11 @@ export default async (ctx) => {
 		const fmt = await top('#export-format')
 		const exp = await top('#export-start')
 		if (Math.abs(fmt - exp) > 4) throw new Error(`« Exporter » under the selects : ${fmt} / ${exp}`)
+		// A reopened tab keeps its play state (preview.js resume) : playing first, if an earlier run left it paused.
+		if (await js("return document.getElementById('preview-play').dataset.paused === 'true'")) {
+			await click('#preview-play')
+			await pause(300)
+		}
 		// The play button pauses ; the clock stops.
 		await click('#preview-play')
 		await pause(300)
@@ -312,6 +319,9 @@ export default async (ctx) => {
 		await shot('wide-light-gallery-add-focused')
 		// From the prompt, Tab goes to « Joindre » (the prompt keeps Tab only while the @ list is open).
 		await go('/')
+		// A new session : the session shown may be gated (a shipped example, a cold one), its box hidden (gate.js).
+		await js("document.getElementById('new-session').click(); return true")
+		await pause(800)
 		await js("document.getElementById('prompt').focus(); return true")
 		await key('Tab', 'Tab', 9)
 		const joindre = await js('return document.activeElement.textContent.trim()')

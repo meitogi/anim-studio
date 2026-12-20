@@ -9,8 +9,10 @@
 //     --suite test/browser/fresh-examples.mjs --proofs .tmp/proofs/fresh-examples
 //   --set sessions=9 --set animations=14   (what to expect)
 
+import { STUDIO } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true'",
 	player: {},
@@ -78,9 +80,11 @@ export default async (ctx) => {
 	await scenario('GALLERY', async () => {
 		await js("document.querySelector('header [data-open=gallery]').click(); return true")
 		await wait('cards', `document.querySelectorAll('#gallery-list .anim-card').length >= ${wantAnims}`)
+		// Thumbnails are made only for the cards shown (gallery.js, IntersectionObserver) : each poll
+		// scrolls the first card without a decoded one into view.
 		await wait(
 			'thumbnails decoded',
-			`[...document.querySelectorAll('#gallery-list .anim-card img')].filter(i => i.naturalWidth > 0).length >= ${wantAnims}`,
+			`(() => { const c = [...document.querySelectorAll('#gallery-list .anim-card')].find(c => !(c.querySelector('img')?.naturalWidth > 0)); c?.scrollIntoView({ block: 'center' }); return !c && document.querySelectorAll('#gallery-list .anim-card').length >= ${wantAnims} })()`,
 			120_000,
 		)
 		const n = await js(
@@ -93,6 +97,8 @@ export default async (ctx) => {
 		await view(400)
 		await shot('gallery-400')
 		await view(1440)
+		// « En grand » is remembered (layout.js) : put back beside, for the suites run after this one.
+		await js("document.getElementById('panel-wide').click(); return true")
 		if (n[0] !== wantAnims) throw new Error(`cards ${n[0]}, expected ${wantAnims}`)
 		return `${n[0]} cards, ${n[1]} thumbnails decoded`
 	})

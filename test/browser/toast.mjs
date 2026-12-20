@@ -11,10 +11,10 @@
 //     wide 1440 + narrow 400, light + dark ; a second export of the same is saved as exemple-2.webm
 // T3  « Voir dans Exports » opens the popover, the toast goes ; the switch reads on
 
-import { WORK } from './env.mjs'
+import { WORK, STUDIO } from './env.mjs'
 import { readdirSync, rmSync } from 'node:fs'
 
-const PAGE = process.env.URL || 'http://localhost:26300'
+const PAGE = STUDIO
 
 export const meta = {
 	url: `${PAGE}/`,

@@ -20,7 +20,9 @@
 // anim-studio.tabs and the steps in sessionStorage are cleared). Every wait
 // prints what it waits for and fails within its timeout.
 
-const BASE = 'http://localhost:26300'
+import { STUDIO } from './env.mjs'
+
+const BASE = STUDIO
 const A = 'nitrites-s01-titre'
 const B = 'exemple'
 const C = 'nitrites-style-a'
@@ -318,7 +320,8 @@ export default async (ctx) => {
 			`const m = await import('/layout.js'); m.openAnimation(${JSON.stringify(B)}); m.openPage('exemple'); return true`,
 		)
 		await js(`${tabOf('animation', A)}.querySelector('[role=tab]').click(); return true`)
-		await click('#panel-wide')
+		// « En grand » is remembered (layout.js) : an earlier run may have left it on already.
+		if (await js("return document.getElementById('app').dataset.panel !== 'wide'")) await click('#panel-wide')
 		await wait('en grand', "document.getElementById('app').dataset.panel === 'wide'")
 		await pause(1200)
 		await shoot4('en-grand')

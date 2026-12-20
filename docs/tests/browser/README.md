@@ -4,7 +4,8 @@
 
 A real Chromium, the agent browser, drives the running studio : what jsdom cannot see — layout,
 colours, the preview's frame, real encoding. `npm run test:browser`, never in `npm test` ; the
-suites change `work/`. Not run in 0.2 : the agent browser does not open the studio's address yet.
+suites change `work/` (a throwaway stack). The studio's address is `STUDIO_URL` ; on the agent
+browser's pool, `STUDIO_URL=http://localhost:25003`.
 
 The book : [README.md](../README.md) · How to run them : [TESTING.md](../../TESTING.md#the-browser-suites)
 

@@ -14,7 +14,7 @@ Measures what the motion blur and « Comme la vidéo » really do to a real expo
 - **Drives** — `nitrites-s01-titre` (8 s) in Aperçu : WebM, 30 i/s, blur ×4 in the bar ; « Comme la vidéo » on, blur ×8, off ; five WebM exports (30 i/s none, ×4, ×8 ; 60 i/s none) and a 240 i/s reference ; ffmpeg on the files.
 - **Checks** — the line `Flou de mouvement ×4 : l'export prend environ 4 fois plus de temps.` ; 10 frames or more in 2 s, all on the 1/30 grid ; with ×8 the stage is `data-blurred`, 16 sub-frames or more ; off, opacity back to `1` ; every job `done` ; frame counts 240, 240, 240, 480, 1920 ; 60 i/s steps between 15.9 and 17.1 ms.
 - **Data** — the running studio ; overwrites `work/exports/nitrites-s01-titre.webm` ; proofs and `measure.json` under `.tmp/proofs/export-look/` ; ffmpeg on the host ; up to 15 min per job.
-- **Limits** — the band widths are measured and written, never asserted ; the SSIM of each blurred frame against the reference is asserted only as « ×8 closer than no blur » at each of the three moments (not run since : the agent browser cannot open the studio origin).
+- **Limits** — at each of the three moments the ×8 band must be 70–115 % of the reference's and the sharp one ≤ 2 px (measured 2026-12-20 : 87, 90, 88 % ; sharp 0–1 px) ; ×4 is measured, not asserted ; SSIM is printed only (at t = 0.2 s the sharp frame scored closer to the reference, 0.9604 against 0.9536, with a 1 px band against 75).
 </details>
 
 ## `test/browser/queue.mjs`
@@ -55,14 +55,14 @@ Exports every « Vitrine » animation through the page's own queue, as a person 
 
 ## `test/browser/pages-page.mjs`
 
-Keeps the plan pages reachable : the « Pages » menu opens a page in its own tab, a « Page prête » reply gives a card, the gauge's bubble opens and closes.
+Keeps the plan pages reachable : the « Pages » menu opens a page in its own tab, a « Page prête » reply gives a card, a click on the gauge opens Aide at its section.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Drives** — `/` : « Pages » › « Toutes les pages » › `exemple` ; a reply `Page prête : [Carnet de notes](/pages/exemple/)` fed through `receive` ; context at 46 %, the gauge clicked, then a click outside.
-- **Checks** — a visible page frame for `exemple` whose address holds `/pages/exemple/` ; a result card exists ; the gauge is `open` after the click and not after the click outside.
+- **Drives** — `/` : « Pages » › « Toutes les pages » › `exemple` ; a reply `Page prête : [Carnet de notes](/pages/exemple/)` fed through `receive` ; context at 46 %, the gauge clicked, Aide closed.
+- **Checks** — a visible page frame for `exemple` whose address holds `/pages/exemple/` ; a result card exists ; after the click Aide is open on its « usage » tab with `help-context` shown.
 - **Data** — `work/pages/exemple` ; fake messages only.
-- **Limits** — the card's button labels are only printed, not compared, and the bubble's 46 % is not read ; the list of pages is not compared.
+- **Limits** — the card's button labels are only printed, not compared, and the gauge's 46 % is not read ; the list of pages is not compared.
 </details>
 
 ## `test/browser/page-launch.mjs`

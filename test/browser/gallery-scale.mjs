@@ -22,8 +22,10 @@
 // what it waits for and fails within its timeout. Measurements are returned
 // as each scenario's result line.
 
+import { STUDIO } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true'",
 	player: {},

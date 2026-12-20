@@ -27,8 +27,10 @@
 // ignores it and shows its own) ; the D-* steps measure the boxes and do not
 // depend on how a scrollbar is drawn.
 
+import { STUDIO } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true' && !!document.getElementById('settings')",
 	player: {},
@@ -269,6 +271,9 @@ export default async (ctx) => {
 			"(document.querySelector('.tabs [aria-selected=true]')?.closest('.tab-item')?.dataset.kind === 'animation' ? document.querySelector('.tabs [aria-selected=true]').closest('.tab-item').dataset.key : '') === 'exemple' && !document.getElementById('export-start').disabled",
 		)
 		await pause(500)
+		// WebM : the agent browser's Chromium has no H.264 encoder (an MP4 job ends in error there) ;
+		// the flight and the queue are the same for both formats.
+		await js("document.getElementById('export-format').value = 'webm'; return true")
 		// The flight is a Web Animation : paused at 0, 200 and 440 ms for the pictures.
 		await js("document.getElementById('export-start').click(); return true")
 		await wait('the flight starts', "document.getAnimations().some(a => a.id === 'export-flight')", 3000)

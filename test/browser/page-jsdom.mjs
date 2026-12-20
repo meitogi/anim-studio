@@ -13,11 +13,11 @@
 //
 // Every wait prints what it waits for and fails after a few seconds.
 
-import { REPO } from './env.mjs'
+import { REPO, STUDIO, NETWORK } from './env.mjs'
 const { JSDOM } = await import(process.env.JSDOM || 'jsdom')
 import { execFileSync } from 'node:child_process'
 
-const BASE = process.env.URL || 'http://localhost:26300'
+const BASE = STUDIO
 const FAKE = 'sk-ant-oat01-FAKEanimstudioTEST0000000000000000'
 let failed = 0
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -71,7 +71,7 @@ await step('page loads : version, Network link on port + 2, connected', async ()
 	await until('version filled', () => $('version').textContent)
 	await until('WebSocket up', () => $('link-state').dataset.up === 'true')
 	const href = $('network-link').href
-	if (!href.endsWith(':26302/')) throw new Error(href)
+	if (href !== `${NETWORK}/`) throw new Error(href)
 	return `${$('version').textContent} · ${href}`
 })
 

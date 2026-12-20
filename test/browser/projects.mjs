@@ -26,7 +26,7 @@
 // /work : the conflict scenario rewrites the CLAUDE.md there behind the
 // editor's back. Every wait prints what it waits for and fails within its timeout.
 
-import { WORK } from './env.mjs'
+import { WORK, STUDIO } from './env.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -40,7 +40,7 @@ const CLAUDE_MD = `# Projet Nitrites (YouTube)
 `
 
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready:
 		"document.getElementById('link-state')?.dataset.up === 'true' && document.querySelectorAll('#session-list .session-open').length > 2",
@@ -107,8 +107,14 @@ export default async (ctx) => {
       const sessions = await j('/api/sessions')
       const owned = {}
       for (const p of list) for (const id of p.sessions) owned[id] = p.nom
-      const plan = [nitrites, nitrites, ultra]
-      for (let i = 0; i < 3 && i < sessions.length; i++) if (!owned[sessions[i].id]) await send('PUT', '/api/projects/' + plan[i] + '/sessions/' + sessions[i].id)
+      // Nitrites gets 2 sessions, Ultra-transformés 1, taken from those of no project (the shipped
+      // « Exemples » owns its own) ; a second run finds them there and moves nothing.
+      const free = sessions.filter(s => !owned[s.id])
+      for (const [nom, want] of [[nitrites, 2], [ultra, 1]]) {
+        let have = 0
+        for (const id in owned) if (owned[id] === nom) have++
+        while (have < want && free.length) { await send('PUT', '/api/projects/' + nom + '/sessions/' + free.shift().id); have++ }
+      }
       await send('PUT', '/api/projects/' + nitrites + '/animations/nitrites-s01-titre')
       const t = await j('/api/files/text?path=' + encodeURIComponent('projects/' + nitrites + '/CLAUDE.md'))
       await fetch('/api/files/text?path=' + encodeURIComponent('projects/' + nitrites + '/CLAUDE.md') + '&mtime=' + t.mtime + '&force=1', { method: 'PUT', body: ${JSON.stringify(CLAUDE_MD)} })
@@ -119,7 +125,10 @@ export default async (ctx) => {
 		await js(
 			"const p = document.getElementById('settings'); if (p?.open) document.getElementById('token-later').click(); return true",
 		)
-		await wait('the rail grouped', "document.querySelectorAll('#session-list > li.project').length === 3")
+		await wait(
+			'the rail grouped',
+			"document.querySelectorAll('#session-list > li.project:not([data-nom=exemples])').length === 3",
+		)
 		return JSON.stringify(seeded)
 	})
 
@@ -132,7 +141,7 @@ export default async (ctx) => {
 		)
 		await pause(600)
 		const groups = await js(
-			"return [...document.querySelectorAll('#session-list > li.project')].map(g => g.querySelector('.project-title').textContent + ' (' + g.querySelectorAll('.session-open').length + ')').join(' | ')",
+			"return [...document.querySelectorAll('#session-list > li.project:not([data-nom=exemples])')].map(g => g.querySelector('.project-title').textContent + ' (' + g.querySelectorAll('.session-open').length + ')').join(' | ')",
 		)
 		if (!/^Nitrites \(2\) \| Ultra-transformés \(1\) \| Sans projet/.test(groups)) throw new Error(`groups : ${groups}`)
 		const band = await js("return document.getElementById('project-band').textContent")
@@ -221,11 +230,14 @@ export default async (ctx) => {
 		await click('li.project[data-nom="nitrites"] .project-claude')
 		await wait(
 			'the editor with its ×',
-			"document.querySelector('.tabs [data-tab=\"editor\"]').getAttribute('aria-selected') === 'true' && !!document.querySelector('.tab-item[data-kind=\"editor\"] .tab-close')?.getClientRects().length && /vert sapin/.test(document.querySelector('[data-panel=\"editor\"] .editor-text')?.value || '')",
+			// The selected tab : tabs are kept across visits, an earlier run may have left other editor tabs.
+			"(() => { const t = document.querySelector('.tabs [role=tab][aria-selected=true]'); return t?.dataset.tab === 'editor' && !!t.closest('.tab-item').querySelector('.tab-close')?.getClientRects().length && /vert sapin/.test(document.querySelector('[data-panel=\"editor\"] .editor-text')?.value || '') })()",
 		)
 		await shot('wide-light-editor-tab-close')
 		await type('[data-panel="editor"] .editor-text', `${CLAUDE_MD}- Musique : aucune\n`)
-		await click('.tab-item[data-kind="editor"] .tab-close')
+		await js(
+			"document.querySelector('.tabs [role=tab][aria-selected=true]').closest('.tab-item').querySelector('.tab-close').click(); return true",
+		)
 		await wait(
 			'« Fermer sans enregistrer ? »',
 			"!!document.querySelector('dialog.confirm-dialog[open]') && /Fermer sans enregistrer/.test(document.querySelector('dialog.confirm-dialog[open]').textContent)",

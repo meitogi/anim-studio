@@ -20,8 +20,10 @@
 // fed with receive() (nothing is sent to Claude) and cleared at the end.
 // Every wait prints what it waits for and fails within its timeout.
 
+import { STUDIO } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true' && !!document.getElementById('mention-list')",
 	player: {},
@@ -116,7 +118,10 @@ export default async (ctx) => {
 		await view(1440, 900, false)
 		await typeInPrompt('Reprends le titre de @nitr')
 		await wait('the list on « @nitr »', listOpen)
-		await js('document.querySelector(\'#mention-list .mention-row[data-type="animation"]\').click(); return true')
+		// By its path : the shipped example nitrite-ion-3d also matches « nitr », and comes first.
+		await js(
+			"[...document.querySelectorAll('#mention-list .mention-row')].find(r => r.querySelector('.mention-path')?.textContent === 'animations/nitrites-s01-titre/').click(); return true",
+		)
 		await wait(
 			'the folder drilled',
 			"document.getElementById('prompt').value.endsWith('@animations/nitrites-s01-titre/') && [...document.querySelectorAll('#mention-list .mention-path')].some(r => r.textContent.startsWith('animations/nitrites-s01-titre/index'))",

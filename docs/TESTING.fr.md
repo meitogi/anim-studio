@@ -89,12 +89,20 @@ visual-loop dans le navigateur de test, instance `b` (`CDP_INSTANCE` pour une au
 API ; `gen-animations.mjs` est le générateur que `gallery-scale` demande d'abord. Les
 preuves vont dans `.tmp/proofs/<suite>/`.
 
-Une suite ne tourne que si le navigateur de test ouvre l'adresse du studio : sa ligne
-`origins` (`agent-browser -i b status`) doit contenir `http://localhost:26300`. Ce
-n'est pas le cas aujourd'hui : chaque suite est listée « non lancée », avec cette
-raison ; le script n'élargit jamais la liste. `-- --check` prouve quand même que
-chacune se charge. `test/shared/browser-suites.test.mjs`, dans `npm test`, fait ce
-contrôle.
+L'adresse du studio est `STUDIO_URL` (par défaut `http://localhost:26300`) ; l'aperçu
+est sur son port + 1, Sites autorisés sur + 2 (`test/browser/env.mjs`). Une suite ne
+tourne que si le navigateur de test ouvre cette adresse : sa ligne `origins`
+(`agent-browser -i b status`) doit la contenir — les ports du pool du navigateur la
+contiennent (25003–25005, la pile lancée avec `ANIM_STUDIO_PORTS=25003-25005`, voir le
+`CLAUDE.md` de l'app) :
+
+```
+STUDIO_URL=http://localhost:25003 CDP_INSTANCE=a npm run test:browser
+```
+
+Sinon la suite est listée « non lancée », avec la raison ; le script n'élargit jamais
+la liste. `-- --check` prouve quand même que chacune se charge.
+`test/shared/browser-suites.test.mjs`, dans `npm test`, fait ce contrôle.
 
 ## Le test instable, réparé
 

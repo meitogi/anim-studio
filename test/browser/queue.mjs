@@ -25,14 +25,14 @@
 //
 // Every wait prints what it waits for and fails within its timeout.
 
-import { WORK, proofsOf } from './env.mjs'
+import { WORK, proofsOf, STUDIO } from './env.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const PROOFS = proofsOf('queue')
-const ORIGIN = 'http://localhost:26300'
+const ORIGIN = STUDIO
 
 export const meta = {
 	url: `${ORIGIN}/`,
@@ -234,6 +234,8 @@ export default async (ctx) => {
 		await view(1440, 900, false)
 		await js("try { localStorage.setItem('anim-studio.notify', 'off') } catch {} ; return true")
 		if (await js("return document.getElementById('settings').open")) await click('#token-later')
+		// The studio never overwrites an export (a taken name gets -2, -3…) : the earlier files go first.
+		for (const name of ['nitrites-s01-titre', 'exemple']) rmSync(join(WORK, 'exports', `${name}.webm`), { force: true })
 		const since = Date.now() - 2000
 		await openAnim('nitrites-s01-titre', '8.00')
 		await queueWebm()

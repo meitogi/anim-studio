@@ -31,11 +31,11 @@
 // page's origin (default http://localhost:26300). It starts from no saved
 // tabs ; every wait prints what it waits for and fails within its timeout.
 
-import { WORK } from './env.mjs'
+import { WORK, STUDIO } from './env.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const BASE = process.env.BASE || 'http://localhost:26300'
+const BASE = STUDIO
 const A = 'nitrites-s01-titre'
 const B = 'exemple'
 const CLAUDE_MD = 'projects/nitrites/CLAUDE.md'
@@ -422,19 +422,25 @@ export default async (ctx) => {
 		}
 		await open()
 		const first = await js(
-			"const box = document.getElementById('help-launch'); const f = box.firstElementChild; const code = f.querySelector('code'); const b = f.querySelector('button'); const top = box.getBoundingClientRect().top; return { cls: f.className, title: f.querySelector('h3')?.textContent, code: code?.textContent, copy: b?.textContent, sentence: f.querySelector('p')?.textContent, codeTop: Math.round(code.getBoundingClientRect().top - top), visible: code.getClientRects().length > 0 }",
+			"const box = document.getElementById('help-launch'); const f = box.querySelector('.launch-install'); const code = f.querySelector('code'); const b = f.querySelector('button'); const top = box.getBoundingClientRect().top; return { cls: f.className, title: f.querySelector('h3')?.textContent, code: code?.textContent, copy: b?.textContent, sentence: f.querySelector('p')?.textContent, codeTop: Math.round(code.getBoundingClientRect().top - top), visible: code.getClientRects().length > 0 }",
 		)
 		if (first.cls !== 'launch-install' || first.copy !== 'Copier' || !first.visible)
 			throw new Error(`the first block : ${JSON.stringify(first)}`)
+		// The line follows the browser's system : PowerShell on Windows, a terminal on macOS / Linux.
 		if (
-			!/^irm https:\/\/raw\.githubusercontent\.com\/meitogi\/anim-studio\/main\/install\.ps1 \| iex$/.test(first.code)
+			!/^(irm https:\/\/raw\.githubusercontent\.com\/meitogi\/anim-studio\/main\/install\.ps1 \| iex|curl -fsSL https:\/\/raw\.githubusercontent\.com\/meitogi\/anim-studio\/main\/install\.sh \| bash)$/.test(
+				first.code,
+			)
 		)
 			throw new Error(`the install line : ${first.code}`)
 		if (
-			!/^Colle-la dans PowerShell : elle installe le studio ou le met à jour, puis ouvre la page/.test(first.sentence)
+			!/^Colle-la dans (PowerShell|un terminal) : elle installe le studio ou le met à jour, puis ouvre la page/.test(
+				first.sentence,
+			)
 		)
 			throw new Error(`the sentence : ${first.sentence}`)
-		if (first.codeTop > 60)
+		// 0.2 puts the two version numbers above it (one line) : the install line comes right after.
+		if (first.codeTop > 100)
 			throw new Error(`the install line starts ${first.codeTop} px down the tab : not the first thing`)
 		await shoot3('help-install', open)
 		await closeDialogs()

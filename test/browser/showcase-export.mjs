@@ -8,7 +8,7 @@
 //   node /opt/devcontainer/base/skills/visual-loop/scripts/e2e.mjs \
 //     --suite test/browser/showcase-export.mjs --proofs .tmp/proofs/showcase-export
 
-import { WORK } from './env.mjs'
+import { WORK, STUDIO } from './env.mjs'
 import { execFileSync } from 'node:child_process'
 import { existsSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -29,7 +29,7 @@ const ALL = [
 	'ouverture-finale',
 ]
 export const meta = {
-	url: 'http://localhost:26300/galerie',
+	url: `${STUDIO}/galerie`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true'",
 	player: {},

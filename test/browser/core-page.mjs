@@ -22,9 +22,10 @@
 // for and fails within its timeout.
 
 import { ALIGN, alignTable } from './layout.mjs'
+import { STUDIO, NETWORK } from './env.mjs'
 
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready:
 		"document.getElementById('link-state')?.dataset.up === 'true' && document.getElementById('token-badge').dataset.state !== 'absent' || document.getElementById('settings').open",
@@ -133,7 +134,7 @@ export default async (ctx) => {
 		await view(1440, 900, false)
 		await wait('the sessions list filled', "document.querySelectorAll('#session-list li').length > 0")
 		const sessions = await js(
-			"return [...document.querySelectorAll('#session-list button')].map(b => ({ title: b.querySelector('.title').textContent, when: b.querySelector('.when').textContent, current: b.getAttribute('aria-current') === 'true' }))",
+			"return [...document.querySelectorAll('#session-list .session-open')].map(b => ({ title: b.querySelector('.title').textContent, when: b.querySelector('.when').textContent, current: b.getAttribute('aria-current') === 'true' }))",
 		)
 		const state = await js("return document.getElementById('app').dataset.rail")
 		if (state === 'collapsed') await click('#rail-collapse')
@@ -170,7 +171,7 @@ export default async (ctx) => {
 		const link = await js(
 			"const a = document.getElementById('network-link'); return { href: a.href, target: a.target, count: document.getElementById('network-count').hidden ? 0 : Number(document.getElementById('network-count').textContent), title: a.title }",
 		)
-		if (link.href !== 'http://localhost:26302/') throw new Error(`link href ${link.href}`)
+		if (link.href !== `${NETWORK}/`) throw new Error(`link href ${link.href}`)
 		if (link.target !== '_blank') throw new Error(`link target ${link.target}`)
 		await shot('wide-light-header-sites-link')
 		// Same tab rather than target=_blank : a second tab would come to the front.
@@ -178,7 +179,7 @@ export default async (ctx) => {
 		await pause(1000)
 		await wait(
 			'the Sites autorisés page',
-			"location.port === '26302' && document.readyState === 'complete' && !!document.querySelector('#refusals')",
+			`location.origin === ${JSON.stringify(NETWORK)} && document.readyState === 'complete' && !!document.querySelector('#refusals')`,
 		)
 		await wait('the lists filled', "document.querySelectorAll('#allowed li').length > 0", 10_000)
 		const page = await js(
@@ -188,7 +189,7 @@ export default async (ctx) => {
 		if (link.count && page.refused !== link.count)
 			say(`counter ${link.count} vs ${page.refused} rows (polled 10 s apart, not a failure)`)
 		const back = await js("const a = document.getElementById('back'); return { href: a.href, text: a.textContent }")
-		if (back.href !== 'http://localhost:26300/' || !/Retour au studio/.test(back.text))
+		if (back.href !== `${STUDIO}/` || !/Retour au studio/.test(back.text))
 			throw new Error(`back link ${JSON.stringify(back)}`)
 		await pause(400)
 		// Each site on one line : its buttons the same height as each other, never under the name.

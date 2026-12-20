@@ -20,14 +20,14 @@
 // sample page to pages/sources-test (title « Sources ») and removes it at the
 // end. Every wait prints what it waits for and fails within its timeout.
 
-import { WORK } from './env.mjs'
+import { WORK, STUDIO } from './env.mjs'
 import { cpSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const SECOND = 'sources-test'
 
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready:
 		"document.getElementById('link-state')?.dataset.up === 'true' && document.querySelectorAll('#gallery-list .anim-card').length > 0",

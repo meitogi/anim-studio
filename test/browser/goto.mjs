@@ -27,11 +27,11 @@
 // http://localhost:26300). It starts from no saved tabs ; every wait prints
 // what it waits for and fails within its timeout.
 
-import { WORK } from './env.mjs'
+import { WORK, STUDIO } from './env.mjs'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 
-const BASE = process.env.BASE || 'http://localhost:26300'
+const BASE = STUDIO
 const NAME = 'exemple'
 
 export const meta = {

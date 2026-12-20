@@ -18,8 +18,10 @@
 // and claude/memory/couleurs.md, two sample memory notes. They stay.
 // Every wait prints what it waits for and fails within its timeout.
 
+import { STUDIO } from './env.mjs'
+
 export const meta = {
-	url: 'http://localhost:26300/',
+	url: `${STUDIO}/`,
 	login: false,
 	ready: "document.getElementById('link-state')?.dataset.up === 'true' && !!document.getElementById('root-claude')",
 	player: {},

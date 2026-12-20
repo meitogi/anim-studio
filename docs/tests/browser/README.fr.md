@@ -4,8 +4,9 @@
 
 Un vrai Chromium, le navigateur de l'agent, pilote le studio qui tourne : ce que jsdom ne voit
 pas — la mise en page, les couleurs, le cadre de l'aperçu, le vrai encodage.
-`npm run test:browser`, jamais dans `npm test` ; les suites modifient `work/`. Pas lancées en
-0.2 : le navigateur de l'agent n'ouvre pas encore l'adresse du studio.
+`npm run test:browser`, jamais dans `npm test` ; les suites modifient `work/` (une pile jetable).
+L'adresse du studio est `STUDIO_URL` ; sur le pool du navigateur de l'agent,
+`STUDIO_URL=http://localhost:25003`.
 
 Le cahier : [README.fr.md](../README.fr.md) · Comment les lancer : [TESTING.fr.md](../../TESTING.fr.md#les-suites-navigateur)
 

@@ -12,7 +12,9 @@
 //     --suite test/browser/walk.mjs \
 //     --proofs .tmp/proofs/walk
 
-const BASE = 'http://localhost:26300'
+import { STUDIO } from './env.mjs'
+
+const BASE = STUDIO
 
 export const meta = {
 	url: `${BASE}/`,
