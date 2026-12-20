@@ -11,6 +11,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { RECORD, STORE, folderSize, isBundled, loadCatalogue, readRecord } from './packs.mjs'
@@ -84,6 +85,8 @@ export function run(
 		{
 			cwd: tmp,
 			stdio: 'inherit',
+			// The container's root is read-only : npm's default cache (~/.npm) cannot be created there.
+			env: { ...process.env, npm_config_cache: join(tmpdir(), 'anim-pack-npm-cache') },
 		},
 	)
 	const missing = pkgs.filter((p) => !existsSync(join(tmp, 'node_modules', p, 'package.json')))
