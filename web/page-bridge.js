@@ -25,10 +25,12 @@ const FORMATS = { mp4: true, webm: true }
 /** tagItem's kinds → project.json's arrays. */
 const TAG_KINDS = { animation: 'animations', page: 'pages', plan: 'plans' }
 const NOM_RE = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/
+/** `v` when it is a valid project folder name, else refused. */
 const nomOf = (v) => {
 	if (typeof v !== 'string' || !NOM_RE.test(v)) throw new Refused(`projet invalide : ${v}`)
 	return v
 }
+/** The /api path of project `nom`, or of its `item` of `kind` when given. */
 const projectPath = (nom, kind, item) =>
 	`/api/projects/${encodeURIComponent(nom)}${kind ? `/${kind}/${encodeURIComponent(item)}` : ''}`
 
@@ -42,11 +44,13 @@ export const PROTECTED = [
 	'/home/node/.claude/**',
 ]
 
+/** A path segment as Windows compares it : lower case, no stream, no end dots. */
 const fold = (segment) =>
 	segment
 		.toLowerCase()
 		.split(':')[0]
 		.replace(/[. ]+$/, '')
+/** A regular expression for one glob segment, `*` matching within it. */
 const globSegment = (pattern) =>
 	new RegExp(
 		`^${pattern
@@ -62,7 +66,10 @@ const RULES = PROTECTED.map((p) =>
 		.map((s) => (s === '**' ? s : globSegment(s))),
 )
 
-/** True when the /work-relative `rel` is protected or holds a protected path (lexical : the server also follows links). */
+/**
+ * True when the /work-relative `rel` is protected or holds a protected path.
+ * Lexical only : the server also follows links.
+ */
 export function isProtected(rel) {
 	const parts = []
 	for (const s of `work/${rel}`.split('/')) {
@@ -83,25 +90,32 @@ export function isProtected(rel) {
 
 // ── helpers ───────────────────────────────────────────────────────────────
 
+/** A call refused : its message goes back to the page as is. */
 class Refused extends Error {}
 
+/** `v` when it is a string of `max` characters at most, no NUL, else refused. */
 const text = (v, what, max = 4096) => {
 	if (typeof v !== 'string' || v.length > max || v.includes('\0'))
 		throw new Refused(`${what} : une chaîne de ${max} caractères au plus`)
 	return v
 }
+/** `v` when it is a file name : no slash, not `.` or `..`, else refused. */
 const name = (v, what = 'nom') => {
 	text(v, what, 255)
 	if (!v || v === '.' || v === '..' || /[/\\]/.test(v)) throw new Refused(`${what} invalide : ${v}`)
 	return v
 }
+/** `rel` when a page may write it, else refused. */
 const writable = (rel) => {
 	if (isProtected(rel))
 		throw new Refused(`Une page ne peut pas modifier ${rel} : ce fichier règle ce que Claude a le droit de faire.`)
 	return rel
 }
 
-/** A same-origin /api call marked with the page's name ; the JSON answer, or an Error with the server's message. */
+/**
+ * A same-origin /api call marked with the page's name.
+ * Resolves to the JSON answer ; throws an Error with the server's message.
+ */
 async function api(page, path, init = {}) {
 	const res = await fetch(path, { ...init, headers: { ...init.headers, 'x-anim-page': encodeURIComponent(page) } })
 	let body = null
@@ -112,8 +126,10 @@ async function api(page, path, init = {}) {
 	return body
 }
 
+/** `params` as a query string. */
 const q = (params) => new URLSearchParams(params).toString()
 
+/** Downloads `href` through a temporary link. */
 function download(href) {
 	const a = document.createElement('a')
 	a.href = href
@@ -130,11 +146,13 @@ async function savedValues(page, anim) {
 	}
 }
 
+/** Resolves once the person confirms, naming `page` ; refused when they cancel. */
 async function confirmed(page, title, detail) {
 	if (!(await confirmBox(title, `La page « ${page} » le demande. ${detail}`)))
 		throw new Refused('La personne a annulé.')
 }
 
+/** Refused when 3 sessions already run. */
 function startable() {
 	// Opening a session stops none : the others keep running, up to the cap.
 	if (capReached()) throw new Refused("Claude travaille déjà dans 3 sessions : réessaie quand l'une d'elles a fini.")
@@ -145,6 +163,7 @@ const jobs = {}
 /** Text into the message box, after what is typed ; never sent (app.js). */
 const compose = (value) => void document.dispatchEvent(new CustomEvent('anim:compose', { detail: { text: value } }))
 
+/** What a page sees of export job `j`. */
 const jobState = (j) => ({
 	id: j.id,
 	name: j.name,
@@ -327,6 +346,7 @@ function pageOf(source) {
 	return null
 }
 
+/** Runs call `m` of `page` and posts the result back to its frame `source`. */
 async function answer(source, page, m) {
 	const reply = { type: 'pages:result', id: m.id }
 	try {

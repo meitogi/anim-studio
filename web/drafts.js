@@ -90,7 +90,10 @@ function startDrafts() {
 		keep()
 	}
 
-	/** `text` at the start of the box, before what it holds (the carried draft) ; focused, caret at the end. */
+	/**
+	 * `text` at the start of the box, before what it holds (the carried draft).
+	 * Focused, caret at the end.
+	 */
 	function composeFirst(text) {
 		const rest = prompt.value.trim() ? `\n\n${prompt.value}` : ''
 		prompt.value = text + rest

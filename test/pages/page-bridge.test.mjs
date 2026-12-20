@@ -18,6 +18,7 @@ after(() => {
 	for (const w of windows) w.close()
 })
 
+/** A web/ file's source, its imports and exports stripped. */
 const source = (file) =>
 	readFileSync(new URL(file, web), 'utf8')
 		.replace(/^import\b[^'"]*['"][^'"]*['"]/gm, '')
@@ -35,6 +36,7 @@ const ANSWERS = {
 	'/api/projects': [{ nom: 'nitrites', title: 'Nitrites', sessions: ['s1'], animations: [], pages: [], plans: [] }],
 }
 
+/** The studio in jsdom with the bridge ; `confirm` answers the box. */
 function studio({ confirm = async () => true } = {}) {
 	const dom = new JSDOM(readFileSync(new URL('index.html', web), 'utf8'), {
 		url: 'http://127.0.0.1:26300/',
@@ -70,7 +72,9 @@ function studio({ confirm = async () => true } = {}) {
 	w.WebSocket = class {
 		static OPEN = 1
 		readyState = 1
+		/** The socket's events : none here. */
 		addEventListener() {}
+		/** Records what app.js sends. */
 		send(data) {
 			sent.push(JSON.parse(data))
 		}
@@ -125,7 +129,9 @@ function studio({ confirm = async () => true } = {}) {
 	return { w, bridge, frame, replies, sent, calls, opened, queued, cancelled, asked, composed, mentioned }
 }
 
+/** A message event on the studio window, from `source` at `origin`. */
 const post = (w, data, origin, source) => w.dispatchEvent(new w.MessageEvent('message', { data, origin, source }))
+/** One turn of the event loop. */
 const tick = () => new Promise((r) => setTimeout(r, 0))
 
 /** One call from the page frame ; resolves to the reply's data. */
@@ -166,6 +172,7 @@ test('bridge : a call from another frame, another origin or an unmarked frame is
 
 test('bridge : each family answered — animations, files, plans and sessions, pages and views, info', async () => {
 	const s = studio()
+	/** Call `fn`, asserted ok ; its value. */
 	const ok = async (fn, ...args) => {
 		const r = await call(s, fn, ...args)
 		assert.equal(r.ok, true, `${fn} : ${r.error}`)
@@ -265,6 +272,7 @@ test('bridge : startSession opens a new session and puts the prompt in the box, 
 
 	// Claude answers in the session shown : opening another one cuts nothing, so it is allowed.
 	s.w.document.getElementById('stop').hidden = false
+	/** `n` sessions running, as the server's status says. */
 	const running = (n) =>
 		s.w.receive({
 			type: 'status',
@@ -409,6 +417,7 @@ test("bridge : pages-runtime 1's two messages still work, from a page frame only
 
 test("bridge : projects — list, create, move a session (in, out), tag, untag, delete after the person's « Supprimer », startSession in a project", async () => {
 	const s = studio()
+	/** Call `fn`, asserted ok ; its value. */
 	const ok = async (fn, ...args) => {
 		const r = await call(s, fn, ...args)
 		assert.equal(r.ok, true, `${fn} : ${r.error}`)

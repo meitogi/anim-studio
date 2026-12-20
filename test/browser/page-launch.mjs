@@ -17,11 +17,14 @@ export const meta = {
 
 export default async (ctx) => {
 	const { js, scenario, shot, conn, sid } = ctx
+	/** Waits `ms`. */
 	const pause = (ms) => new Promise((r) => setTimeout(r, ms))
+	/** Waits until `expr` is true in the page, `label` printed. */
 	const wait = (label, expr, ms = 30_000) => {
 		console.log(`   … waiting : ${label}`)
 		return ctx.until(label, expr, ms)
 	}
+	/** A `w`×`h` window, dark or light. */
 	const view = async (w, h, dark) => {
 		await conn.send(
 			'Emulation.setDeviceMetricsOverride',
