@@ -27,19 +27,23 @@ la gratuite d'abord :
 - **« Reprendre avec le récap du studio »** — gratuit, aucun appel à Claude : le studio écrit
   le récap lui-même d'après la conversation enregistrée (les fichiers de /work que la session a
   écrits ou modifiés, 15 au plus, les 3 derniers prompts, le titre de la session). La nouvelle
-  session démarre avec.
+  session s'ouvre avec lui dans la zone.
 - **« Reprendre avec le résumé de Claude »** — en orange, avec « ≈ une relecture de la
   conversation » : l'ancienne session écrit un paragraphe (ce qui est fait, ce qu'il reste), la
-  nouvelle démarre avec. Sur un cache froid, Claude relit toute la conversation une fois pour
+  nouvelle s'ouvre avec lui dans la zone. Sur un cache froid, Claude relit toute la conversation une fois pour
   l'écrire, le prix de continuer ; sur une session longue dont la page sait le cache encore
   chaud, il dit « surtout lue depuis le cache ».
+
+Dans les deux cas le texte n'est pas envoyé : il attend dans la zone de la nouvelle session, le
+curseur à la fin, pour que tu le modifies et l'envoies — rien n'est demandé à Claude avant. La
+zone grandit avec lui, jusqu'à 10 lignes.
 
 Tant que l'encart est là, « Joindre », le glisser-déposer et « Envoyer » sont éteints.
 
 **Brouillons.** Chaque session garde le prompt commencé et pas envoyé, dans ce navigateur : il
 revient quand tu rouvres la session ou recharges la page, et part une fois envoyé. L'encart le
 montre avec un petit « Copier », et la nouvelle session s'ouvre avec lui dans la zone, pas
-envoyé.
+envoyé, après le récap ou le résumé (une ligne vide entre les deux).
 
 **Les pastilles** sous la zone (contexte, 5 h, semaine, cache) : le survol montre les nombres,
 un clic ouvre Aide › « Contexte, limites, cache » à la section de la pastille.

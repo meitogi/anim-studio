@@ -31,15 +31,15 @@ Une longue session donne un récap court : les fichiers les plus récents, une l
 - **Limites** — la coupe compte des unités UTF-16, pas des graphèmes.
 </details>
 
-### `recap : a new session opens with the recap as its first message ; the old one is asked nothing`
+### `recap : a new empty session gets the recap in its box, unsent ; nothing is asked of Claude`
 
-La sortie gratuite l'est vraiment : l'ancienne session ne fait aucun tour, la nouvelle commence par le récap.
+La sortie gratuite l'est vraiment : l'ancienne session ne fait aucun tour, et la nouvelle non plus tant que la personne n'a pas envoyé le récap, modifié ou non.
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — après `send 'avant'` puis `recap` : les prompts de l'ancienne requête restent `['avant']` (aucun appel à Claude), `getSessionMessages` et `getSessionInfo` ont été lus pour l'id de la session dans `/work`, l'ancienne requête est fermée, une deuxième requête sans `resume` a `[RECAP]` comme prompts, un seul `reset`, les messages `user` sont `['avant', RECAP]`, aucune requête n'a reçu `HANDOFF_PROMPT`.
+- **Vérifie** — après `send 'avant'` puis `recap` : les prompts de l'ancienne requête restent `['avant']` (aucun appel à Claude), `getSessionMessages` et `getSessionInfo` ont été lus pour l'id de la session dans `/work`, l'ancienne requête est fermée, toujours une seule requête (aucune ne reçoit le récap), après le `reset` viennent `state` (id `null`), `activity`, puis `{ type: 'compose', text: RECAP }` — le seul `compose` — les messages `user` sont `['avant']`, aucune requête n'a reçu `HANDOFF_PROMPT`.
 - **Données** — la transcription témoin, `getSessionInfo` qui répond `{ summary: 'Le sel' }`.
-- **Limites** — le SDK est une doublure ; la première réponse de la nouvelle session est un tour de Claude, comme avec le paragraphe de relais ; le brouillon qui suit est le fait de la page (`gate-page.test.mjs`).
+- **Limites** — le SDK est une doublure ; la zone remplie par `compose`, et le brouillon après, sont le fait de la page (`gate-page.test.mjs`).
 </details>
 
 ### `recap : the custom title wins ; a new session with no id yet : nothing opens`
@@ -48,7 +48,7 @@ Le récap nomme la session comme le rail, et une session sans rien d'enregistré
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — `recap` sur une nouvelle session ne lance aucune requête ; après un premier message le récap commence par « … la session « Mon titre ». » quand `customTitle` et `summary` sont tous deux là.
+- **Vérifie** — `recap` sur une nouvelle session ne lance aucune requête ; après un premier message le texte du `compose` commence par « … la session « Mon titre ». » quand `customTitle` et `summary` sont tous deux là.
 - **Données** — `getSessionInfo` qui répond `{ customTitle: 'Mon titre', summary: 'Le sel' }`.
 - **Limites** — les refus (réponse en cours, pas de jeton, 3 sessions en cours) sont le même code que pour le relais, pas rejoués ici.
 </details>

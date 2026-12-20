@@ -2,7 +2,9 @@
 // in this browser (localStorage, survives a reload), cleared on send. Opening
 // a session puts its draft back in the box ; a new session opens empty, unless
 // something hands it a text first (`anim:carry` : the gate's two ways out, the
-// cache's « Reprendre en nouvelle session »).
+// cache's « Reprendre en nouvelle session »). The server's `compose` (the
+// studio's recap, Claude's summary) goes in the new session's box before that
+// draft, a blank line between, unsent.
 // Reads every server message through app.js's `anim:server`.
 
 /** The localStorage key : { [sessionId]: { text, at } }, see DATA.md. */
@@ -85,10 +87,19 @@ function startDrafts() {
 		keep()
 	}
 
+	/** `text` at the start of the box, before what it holds (the carried draft) ; focused, caret at the end. */
+	function composeFirst(text) {
+		const rest = prompt.value.trim() ? `\n\n${prompt.value}` : ''
+		prompt.value = text + rest
+		prompt.focus()
+		prompt.setSelectionRange(prompt.value.length, prompt.value.length)
+	}
+
 	document.addEventListener('anim:server', (e) => {
 		const m = e.detail
 		if (m.type === 'reset') switchTo(null)
 		else if (m.type === 'state') switchTo(m.sessionId ?? null)
+		else if (m.type === 'compose') composeFirst(m.text)
 		else if (m.type === 'error') carried = null
 	})
 	document.addEventListener('anim:carry', (e) => {

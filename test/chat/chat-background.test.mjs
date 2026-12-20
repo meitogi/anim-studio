@@ -430,18 +430,19 @@ test('handoff : the new session opens for the tabs that showed the old one ; a t
 	await until(() => y.of('result').length === 1, "B's turn")
 	const yFrom = y.mark()
 	await chat.handle(x, { type: 'handoff' })
-	await until(() => x.of('result').length === 3, "the handoff and the new session's first turn")
+	await until(() => x.of('compose').length === 1, 'the handoff written, the new session shown')
 	for (const t of [x, x2]) {
 		assert.equal(t.of('reset').length, 1, 'both tabs on A move')
-		assert.equal(t.of('state').at(-1).sessionId, C)
+		assert.equal(t.of('state').at(-1).sessionId, null, 'a new session, no id until it is sent')
+		assert.deepEqual(t.of('compose'), [{ type: 'compose', text: PARAGRAPH }], 'both tabs get the paragraph for the box')
 		assert.deepEqual(
 			t.of('user').map((u) => u.text),
-			['avant', PARAGRAPH],
+			['avant'],
 		)
 	}
-	assert.deepEqual(runs.find((r) => r.id === C).prompts, [PARAGRAPH])
+	assert.equal(runs.length, 2, 'no run gets the paragraph')
 	assert.equal(
-		y.got.slice(yFrom).some((m) => m.type === 'reset' || m.type === 'user' || m.type === 'delta'),
+		y.got.slice(yFrom).some((m) => ['reset', 'user', 'delta', 'compose'].includes(m.type)),
 		false,
 		'Y untouched',
 	)

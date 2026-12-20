@@ -414,9 +414,9 @@ test('compact and handoff wait for the end of the running answer', async () => {
 	)
 })
 
-test('handoff : the session writes its paragraph, a new session starts with it as first message', async () => {
+test('handoff : the session writes its paragraph, a new empty session gets it in its box, unsent', async () => {
 	const PARAGRAPH = 'On a fait le logo animé dans /work/anims/logo ; il reste le fondu de fin.'
-	const { chat, c, runs } = chatWith((text, run) => {
+	const { chat, c, runs } = chatWith((text) => {
 		if (text === HANDOFF_PROMPT) {
 			return [
 				{
@@ -427,12 +427,7 @@ test('handoff : the session writes its paragraph, a new session starts with it a
 				result,
 			]
 		}
-		run.used = 12_000
-		return [
-			init,
-			{ type: 'assistant', parent_tool_use_id: null, message: { content: [{ type: 'text', text: 'ok' }] } },
-			result,
-		]
+		return [init, result]
 	})
 	await chat.handle(c, { type: 'send', text: 'avant' })
 	await settle()
@@ -440,22 +435,24 @@ test('handoff : the session writes its paragraph, a new session starts with it a
 	await settle()
 	assert.deepEqual(runs[0].prompts, ['avant', HANDOFF_PROMPT])
 	assert.equal(runs[0].closed, true, 'the old session is closed')
-	assert.equal(runs.length, 2)
-	assert.equal(runs[1].options.resume, undefined, 'a new session, not a resume')
-	assert.deepEqual(runs[1].prompts, [PARAGRAPH])
-	assert.equal(c.of('reset').length, 1)
+	assert.equal(runs.length, 1, 'no run gets the paragraph : nothing is asked of Claude in the new session')
+	const afterReset = c.got.slice(c.got.findIndex((m) => m.type === 'reset'))
+	assert.deepEqual(
+		afterReset.slice(0, 4).map((m) => m.type),
+		['reset', 'state', 'activity', 'compose'],
+	)
+	assert.equal(afterReset[1].sessionId, null, 'a new session, no id yet')
+	assert.deepEqual(afterReset[3], { type: 'compose', text: PARAGRAPH }, 'the paragraph, trimmed, for the box')
 	assert.deepEqual(
 		c.of('user').map((u) => u.text),
-		['avant', PARAGRAPH],
-		'the handoff prompt is not shown, the paragraph is',
+		['avant'],
+		'neither the handoff prompt nor the paragraph is a message',
 	)
-	const afterReset = c.got.slice(c.got.findIndex((m) => m.type === 'reset'))
-	assert.deepEqual(afterReset.filter((m) => m.type === 'context').at(-1), {
-		type: 'context',
-		used: 12_000,
-		max: 200_000,
-		percent: 6,
-	})
+	await chat.handle(c, { type: 'send', text: `${PARAGRAPH}\n\nla suite` })
+	await settle()
+	assert.equal(runs.length, 2, 'sent by the person : the new session starts then')
+	assert.equal(runs[1].options.resume, undefined, 'a new session, not a resume')
+	assert.deepEqual(runs[1].prompts, [`${PARAGRAPH}\n\nla suite`])
 })
 
 test('handoff : an empty reply keeps the session and says so', async () => {

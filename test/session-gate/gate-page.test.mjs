@@ -104,7 +104,7 @@ test('long : 59 % open, 60 % gated, its own words', () => {
 	assert.equal($('context-warning').hidden, true, 'below 80 % : no red band')
 })
 
-test('« Reprendre avec le résumé de Claude » : the handoff, the draft follows into the new box unsent, Copier copies it', async () => {
+test('« Reprendre avec le résumé de Claude » : the handoff, the summary then the draft in the new box unsent, Copier copies it', async () => {
 	const { $, receive, sent, copied, type, button, w } = page()
 	show(receive, A)
 	type('Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
@@ -128,26 +128,24 @@ test('« Reprendre avec le résumé de Claude » : the handoff, the draft follow
 	assert.equal(button('Claude écrit').disabled, true)
 	assert.equal(button('Reprendre avec le récap').disabled, true, 'one way out at a time')
 
-	// The server : the old session writes the paragraph, then shows the new one and sends it there.
+	// The server : the old session writes the paragraph, then shows the new one with it for the box.
 	receive({ type: 'state', busy: true, sessionId: A, project: null, pending: [] })
 	receive({ type: 'result', subtype: 'success', isError: false })
-	fresh(receive)
+	fresh(receive, 'Résumé : le titre est animé…')
 	assert.deepEqual(composer($), OPEN)
-	assert.equal(
-		$('prompt').value,
-		'Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent',
-	)
+	const both =
+		'Résumé : le titre est animé…\n\nAjoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent'
+	assert.equal($('prompt').value, both, 'the summary first, a blank line, the draft')
 	await Promise.resolve()
 	assert.equal(w.document.activeElement, $('prompt'), 'the caret in the box')
-	assert.equal($('prompt').selectionStart, $('prompt').value.length)
-	assert.equal(sent.filter((m) => m.type === 'send').length, 0, 'the draft is not sent')
-	receive({ type: 'user', text: 'Résumé : le titre est animé…' })
-	receive({ type: 'state', busy: true, sessionId: B, project: null, pending: [] })
-	assert.equal(w.draftOf(B), 'Ajoute un rebond sur le titre et un léger flou de mouvement sur les lettres qui tombent')
+	assert.equal($('prompt').selectionStart, both.length, 'the caret at the end')
+	assert.equal(sent.filter((m) => m.type === 'send').length, 0, 'nothing is sent : the person edits, then sends')
 	assert.equal(w.draftOf(A), '', 'the draft moved : the old session keeps none')
+	$('composer').requestSubmit()
+	assert.deepEqual(sent.slice(-1), [{ type: 'send', text: both }], 'sent as the person left it')
 })
 
-test('« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the draft follows into the new session unsent', async () => {
+test('« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the recap then the draft in the new box unsent', async () => {
 	const { $, receive, sent, type, button, w } = page()
 	show(receive, A)
 	type('Ajoute un fondu de fin')
@@ -167,14 +165,26 @@ test('« Reprendre avec le récap du studio » : one `recap` message, no handoff
 			['Continuer ici quand même', true],
 		],
 	)
-	// The server opens the new session with the recap as its first message.
-	fresh(receive)
-	assert.equal($('prompt').value, 'Ajoute un fondu de fin')
-	receive({ type: 'user', text: 'Récap écrit par le studio pour reprendre la session « Logo ».' })
-	receive({ type: 'state', busy: true, sessionId: B, project: null, pending: [] })
-	assert.equal(w.draftOf(B), 'Ajoute un fondu de fin')
+	// The server opens the new session with the recap for its box.
+	fresh(receive, 'Récap écrit par le studio pour reprendre la session « Logo ».')
+	const both = 'Récap écrit par le studio pour reprendre la session « Logo ».\n\nAjoute un fondu de fin'
+	assert.equal($('prompt').value, both)
+	await Promise.resolve()
+	assert.equal(w.document.activeElement, $('prompt'))
+	assert.equal($('prompt').selectionStart, both.length)
 	assert.equal(w.draftOf(A), '')
 	assert.equal(sent.filter((m) => m.type === 'send' || m.type === 'handoff').length, 0)
+})
+
+test('the recap with no draft : the recap alone in the box, no blank line', () => {
+	const { $, receive, button, w } = page()
+	show(receive, A)
+	receive({ type: 'context', used: 130_000, max: 200_000, percent: 65 })
+	button('Reprendre avec le récap').click()
+	fresh(receive, 'Récap écrit par le studio.')
+	assert.equal($('prompt').value, 'Récap écrit par le studio.')
+	assert.equal(w.document.activeElement, $('prompt'), 'focused with nothing carried too')
+	assert.equal($('prompt').selectionStart, 'Récap écrit par le studio.'.length)
 })
 
 test('the summary’s cost : « surtout lue depuis le cache » on a long session the server says is warm, one wording otherwise', () => {

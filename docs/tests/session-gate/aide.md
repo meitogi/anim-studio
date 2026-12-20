@@ -15,7 +15,7 @@ A click on a chip lands on an explanation that exists and says what the gate rea
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — the section ids are `['context', 'limits', 'cache', 'gate']` ; the text holds « À 60 % : un encart remplace la zone de saisie », « « Refaire cet exemple » ouvre une nouvelle session avec le premier message de l’exemple » and « bouton Copier ».
+- **Checks** — the section ids are `['context', 'limits', 'cache', 'gate']` ; the text holds « À 60 % : un encart remplace la zone de saisie », « « Refaire cet exemple » ouvre une nouvelle session avec le premier message de l’exemple » , « bouton Copier » and « le texte est écrit dans la zone de saisie de la nouvelle session, sans être envoyé ».
 - **Data** — the `USAGE_HELP` constant.
 - **Limits** — regular expressions on the serialised text, nothing rendered ; « 60 % » is literal text, not read from `GATE_CONTEXT_AT`.
 </details>

@@ -88,8 +88,12 @@ export function show(receive, id, messages = []) {
 	receive({ type: 'state', busy: false, sessionId: id, project: null, pending: [] })
 }
 
-/** A new empty session shown, as the server answers « new » or a handoff. */
-export function fresh(receive) {
+/**
+ * A new empty session shown, as the server answers « new » ; with `compose`,
+ * as it answers a recap or a handoff : that text for the box, unsent.
+ */
+export function fresh(receive, compose) {
 	receive({ type: 'reset' })
 	receive({ type: 'state', busy: false, sessionId: null, project: null, pending: [] })
+	if (compose !== undefined) receive({ type: 'compose', text: compose })
 }

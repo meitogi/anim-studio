@@ -15,7 +15,7 @@ Un clic sur une pastille mène à une explication qui existe et qui dit ce que f
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — les sections sont `['context', 'limits', 'cache', 'gate']` ; le texte contient « À 60 % : un encart remplace la zone de saisie », « « Refaire cet exemple » ouvre une nouvelle session avec le premier message de l’exemple » et « bouton Copier ».
+- **Vérifie** — les sections sont `['context', 'limits', 'cache', 'gate']` ; le texte contient « À 60 % : un encart remplace la zone de saisie », « « Refaire cet exemple » ouvre une nouvelle session avec le premier message de l’exemple » , « bouton Copier » et « le texte est écrit dans la zone de saisie de la nouvelle session, sans être envoyé ».
 - **Données** — la constante `USAGE_HELP`.
 - **Limites** — expressions régulières sur le texte sérialisé, rien n'est affiché ; « 60 % » est du texte, pas lu depuis `GATE_CONTEXT_AT`.
 </details>

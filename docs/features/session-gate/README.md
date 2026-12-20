@@ -25,18 +25,23 @@ For cold and long, two ways resume in a new session, the free one first :
 
 - **« Reprendre avec le récap du studio »** — free, no Claude call : the studio writes the recap
   itself from the stored conversation (the files of /work the session wrote or edited, at most
-  15, the last 3 prompts, the session's title). The new session starts with it.
+  15, the last 3 prompts, the session's title). The new session opens with it in the box.
 - **« Reprendre avec le résumé de Claude »** — in orange, with « ≈ une relecture de la
   conversation » : the old session writes one paragraph (what is done, what is left), the new
-  session starts with it. On a cold cache Claude rereads the whole conversation once to write
+  session opens with it in the box. On a cold cache Claude rereads the whole conversation once to write
   it, the price of continuing ; on a long session whose cache the page knows is still warm, it
   says « surtout lue depuis le cache ».
+
+Either way the text is not sent : it waits in the new session's box, the caret at its end, for
+you to edit and send — nothing is asked of Claude until you do. The box grows with it, up to 10
+lines.
 
 While the notice is up, « Joindre », dropping files and « Envoyer » are off.
 
 **Drafts.** Every session keeps the prompt you started and did not send, in this browser : it
 is back when you reopen the session or reload the page, and gone once sent. The notice shows
-it with a small « Copier », and the new session opens with it in the box, not sent.
+it with a small « Copier », and the new session opens with it in the box, not sent, after the
+recap or the summary (a blank line between).
 
 **The chips** under the box (context, 5 h, week, cache) : hovering shows the numbers, a click
 opens Aide › « Contexte, limites, cache » at that chip's section.
@@ -50,11 +55,11 @@ opens Aide › « Contexte, limites, cache » at that chip's section.
 |---|---|
 | [web/gate-rule.js](../../../web/gate-rule.js) | `gateReason()` — `example`, `cold`, `long` or null ; `GATE_CONTEXT_AT` (60), `CACHE_TTL_DEFAULT` (60 min) |
 | [web/gate.js](../../../web/gate.js) · [gate.css](../../../web/gate.css) | the notice in `#gate`, the composer's `.gated` state, the ways out (`anim:recap`, `anim:handoff`) |
-| [web/drafts.js](../../../web/drafts.js) | drafts per session id, the `anim:carry` hand-over into the next session's box |
+| [web/drafts.js](../../../web/drafts.js) | drafts per session id, the `anim:carry` hand-over into the next session's box, the server's `compose` put before it |
 | [web/usage-help.js](../../../web/usage-help.js) | the Aide's sections `help-context`, `help-limits`, `help-cache`, `help-gate` |
 | [web/activity.js](../../../web/activity.js) | the chips ; a click sends `anim:help` « usage#<section> » |
 | [server/sessions.mjs](../../../server/sessions.mjs) | `railSessions()` marks a delivered example `example: true` |
-| [server/chat.mjs](../../../server/chat.mjs) | `studioRecap()` — the free recap from `getSessionMessages()` ; the `recap` and `handoff` messages open the new session (`openWith()`) |
+| [server/chat.mjs](../../../server/chat.mjs) | `studioRecap()` — the free recap from `getSessionMessages()` ; the `recap` and `handoff` messages open the new empty session and send its viewers `{ type: 'compose', text }` (`openWith()`) |
 
 What the rule reads, all in the page : `state` (the session shown, busy), `context` (percent),
 `cache` (last reply and its lifetime), `history` (the first user prompt, for a replay), and the
@@ -64,6 +69,10 @@ message was seen, e.g. after a server restart). A running turn is never cold.
 reply. The summary is app.js's existing `handoff`. The recap is the `recap` message : the
 server reads the session's messages and its title (`getSessionInfo()` : custom title, else
 summary), builds the text and opens the new session with it — the old session runs no turn.
+Both end in `openWith()` : `reset`, `state`, `activity` of the new empty session, then
+`compose` with the text, to the clients that showed the old one ; no `say()`, so no run starts
+until the person sends. drafts.js writes `compose` at the start of the box, the carried draft
+after a blank line, and puts the caret at the end.
 The warm wording needs a `cache` message with a known lifetime, still within it.
 
 Stored data : [DATA.md](DATA.md). Tests : `node --test test/session-gate/*.test.mjs` —

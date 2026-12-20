@@ -31,15 +31,15 @@ A long session gives a short recap : the newest files, one line per prompt.
 - **Limits** — the cut counts UTF-16 units, not graphemes.
 </details>
 
-### `recap : a new session opens with the recap as its first message ; the old one is asked nothing`
+### `recap : a new empty session gets the recap in its box, unsent ; nothing is asked of Claude`
 
-The free way out really is free : the old session runs no turn, the new one starts with the recap.
+The free way out really is free : the old session runs no turn, and the new one runs none either until the person sends the recap, edited or not.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — after `send 'avant'` then `recap` : the old run's prompts stay `['avant']` (no Claude call), `getSessionMessages` and `getSessionInfo` were read for the session id in `/work`, the old run is closed, a second run without `resume` has `[RECAP]` as its prompts, one `reset`, the `user` messages are `['avant', RECAP]`, no run was sent `HANDOFF_PROMPT`.
+- **Checks** — after `send 'avant'` then `recap` : the old run's prompts stay `['avant']` (no Claude call), `getSessionMessages` and `getSessionInfo` were read for the session id in `/work`, the old run is closed, still one run (none gets the recap), after the `reset` come `state` (id `null`), `activity`, then `{ type: 'compose', text: RECAP }` — the only `compose` — the `user` messages are `['avant']`, no run was sent `HANDOFF_PROMPT`.
 - **Data** — the fixture transcript, `getSessionInfo` answering `{ summary: 'Le sel' }`.
-- **Limits** — the SDK is a stand-in ; the new session's own first answer is a Claude turn, as with the handoff paragraph ; the draft's carry is the page's (`gate-page.test.mjs`).
+- **Limits** — the SDK is a stand-in ; the box filled by `compose`, and the draft after it, is the page's (`gate-page.test.mjs`).
 </details>
 
 ### `recap : the custom title wins ; a new session with no id yet : nothing opens`
@@ -48,7 +48,7 @@ The recap names the session as the rail does, and a session with nothing stored 
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — `recap` on a new session starts no run ; after a first message the recap starts with « … la session « Mon titre ». » when `customTitle` and `summary` are both set.
+- **Checks** — `recap` on a new session starts no run ; after a first message the `compose` text starts with « … la session « Mon titre ». » when `customTitle` and `summary` are both set.
 - **Data** — `getSessionInfo` answering `{ customTitle: 'Mon titre', summary: 'Le sel' }`.
 - **Limits** — the refusals (running answer, no token, 3 sessions running) are the same code as the handoff's, not replayed here.
 </details>

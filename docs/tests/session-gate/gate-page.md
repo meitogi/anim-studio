@@ -42,26 +42,37 @@ A conversation that fills the context is stopped with words that say why, before
 - **Limits** — no cache message, so cold and long are not combined ; the 80 % band is not tried here.
 </details>
 
-### `« Reprendre avec le résumé de Claude » : the handoff, the draft follows into the new box unsent, Copier copies it`
+### `« Reprendre avec le résumé de Claude » : the handoff, the summary then the draft in the new box unsent, Copier copies it`
 
-The paid way out of a long session carries the person's unsent text into the new session, and never sends it by itself.
+The paid way out of a long session puts Claude's summary in the new session's box with the person's unsent text after it, and sends neither by itself.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — at 65 % the draft shows cut as « « Ajoute un rebond sur le titre et un léger flou de mouvement… » » with the full text as `title` ; the recap button reads « Reprendre avec le récap du studio (ton brouillon suit) » ; « Copier » copies the full text and turns to « Copié » ; a click on « Reprendre avec le résumé » sends exactly `[{type:'handoff'}]`, the button « Claude écrit » and the recap button are disabled ; after the summary turn and the new session the box holds the full text, caret at the end, focused, and no `send` went out ; once the new session is B, B's draft is the text and A's is `''`.
+- **Checks** — at 65 % the draft shows cut as « « Ajoute un rebond sur le titre et un léger flou de mouvement… » » with the full text as `title` ; the recap button reads « Reprendre avec le récap du studio (ton brouillon suit) » ; « Copier » copies the full text and turns to « Copié » ; a click on « Reprendre avec le résumé » sends exactly `[{type:'handoff'}]`, the button « Claude écrit » and the recap button are disabled ; after the summary turn, the new session and its `compose` « Résumé : le titre est animé… », the box is open and holds that summary, a blank line, then the full draft ; focused, caret at the end ; no `send` went out ; A's draft is `''` ; a submit then sends exactly that text.
 - **Data** — a typed French draft ; `context` 130 000 / 200 000 ; `navigator.clipboard.writeText` replaced by a recorder.
-- **Limits** — the summary turn is played by hand-sent messages, not by Claude ; the clipboard is a stub.
+- **Limits** — the summary turn is played by hand-sent messages, not by Claude ; the clipboard is a stub ; jsdom has no layout, so the box's growth to 10 lines is not measured.
 </details>
 
-### `« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the draft follows into the new session unsent`
+### `« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the recap then the draft in the new box unsent`
 
-The free way out asks nothing of Claude from the page, and the person's unsent text still follows into the new session.
+The free way out asks nothing of Claude from the page ; the recap lands in the new session's box, the person's unsent text after it.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — at 65 % with a draft, the click sends exactly `[{type:'recap'}]` ; the three buttons of `.gate-actions` are then disabled, texts unchanged ; after the new session the box holds « Ajoute un fondu de fin », once the new session is B its draft is the text and A's `''` ; no `send` and no `handoff` went out.
-- **Data** — a typed draft, `context` 130 000 / 200 000, the recap's first line sent by hand as the new session's `user` message.
-- **Limits** — the server's side (the recap built, the new session opened) is `recap.test.mjs` ; here it is played by hand-sent messages.
+- **Checks** — at 65 % with a draft, the click sends exactly `[{type:'recap'}]` ; the three buttons of `.gate-actions` are then disabled, texts unchanged ; after the new session and its `compose`, the box holds « Récap écrit par le studio pour reprendre la session « Logo ». », a blank line, « Ajoute un fondu de fin », focused, caret at the end ; A's draft is `''` ; no `send` and no `handoff` went out.
+- **Data** — a typed draft, `context` 130 000 / 200 000, the recap's first line as the `compose` text.
+- **Limits** — the server's side (the recap built, the new session opened, `compose` sent) is `recap.test.mjs` ; here it is played by hand-sent messages.
+</details>
+
+### `the recap with no draft : the recap alone in the box, no blank line`
+
+Without a draft, the box holds the recap and nothing else : no stray blank line for the person to delete.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — no text typed, the recap clicked, then a new session and `compose` « Récap écrit par le studio. » : the box holds exactly that text, focused, caret at the end (nothing carried : only `compose` focuses it).
+- **Data** — `context` at 65 %, an inline recap text.
+- **Limits** — the box's height is not measured (jsdom).
 </details>
 
 ### `the summary’s cost : « surtout lue depuis le cache » on a long session the server says is warm, one wording otherwise`
