@@ -9,6 +9,7 @@ npm run test:feature -- projects      le dossier d'une fonctionnalité, test/pro
 node --test test/network/*.test.mjs   un dossier, sans la vue (node prend un motif, pas un dossier)
 npm run test:browser                  les suites navigateur, contre le studio en marche
 npm run gate -- --base main           format, style, et seulement les tests que le changement atteint
+npm run gate:release                  avant un tag : le kit depuis le dernier tag, puis les cas du bac à sable dans l'image (-- --full : tout)
 ```
 
 Le hook de pré-commit lance le kit de règles sur les fichiers indexés, et toute la

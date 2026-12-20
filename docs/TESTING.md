@@ -9,6 +9,7 @@ npm run test:feature -- projects      one feature's folder, test/projects/, thro
 node --test test/network/*.test.mjs   one folder, plain (node takes a glob, not a folder)
 npm run test:browser                  the browser suites, against the running studio
 npm run gate -- --base main           format, style, and only the tests the change reaches
+npm run gate:release                  before a tag : the gate since the last tag, then the sandbox cases in the app image (-- --full : everything)
 ```
 
 The pre-commit hook runs the gate on the staged files, and the whole suite when

@@ -238,7 +238,8 @@
 			"scripts/dev-forward.mjs",
 			"scripts/feature-map.mjs",
 			"scripts/atlas.mjs",
-			"scripts/test-book.mjs"
+			"scripts/test-book.mjs",
+			"scripts/release-gate.mjs"
 		]
 	},
 	"zones": {
