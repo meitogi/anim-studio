@@ -76,15 +76,15 @@ Compacting or handing off in the middle of an answer would cut it ; the studio r
 - **Limits** — proves the refusal only : nothing is queued, and the case where the turn then ends is not run.
 </details>
 
-### `handoff : the session writes its paragraph, a new session starts with it as first message`
+### `handoff : the session writes its paragraph, a new empty session gets it in its box, unsent`
 
-« Nouvelle session » must carry the work over : the old session sums it up, the new one starts from that summary.
+« Nouvelle session » must carry the work over : the old session sums it up, the new one opens with that summary in its box, and Claude is asked nothing more until the person sends it.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — the old query got `['avant', HANDOFF_PROMPT]` and is closed ; a second query starts with no `resume`, its only prompt the trimmed paragraph `On a fait le logo animé dans /work/anims/logo ; il reste le fondu de fin.` ; the tab gets one `reset`, sees `['avant', <paragraph>]` (never the handoff prompt), then a gauge of `{used:12000, percent:6}`.
+- **Checks** — the old query got `['avant', HANDOFF_PROMPT]` and is closed ; still one query (none gets the paragraph) ; after the one `reset` come `state` (id `null`), `activity`, then `{ type: 'compose', text: 'On a fait le logo animé dans /work/anims/logo ; il reste le fondu de fin.' }` (trimmed) ; the `user` lines are `['avant']` (neither the handoff prompt nor the paragraph) ; once the tab sends `<paragraph>\n\nla suite`, a second query starts with no `resume` and that text as its only prompt.
 - **Data** — `HANDOFF_PROMPT` from `server/chat.mjs` ; the stand-in answers it with the paragraph padded with spaces and a newline.
-- **Limits** — the new session's id is not asserted.
+- **Limits** — the new session's id is not asserted ; the box itself is the page's (`test/session-gate/gate-page.test.mjs`).
 </details>
 
 ### `handoff : an empty reply keeps the session and says so`

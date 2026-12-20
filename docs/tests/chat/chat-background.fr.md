@@ -104,7 +104,7 @@ Un nouveau token doit atteindre chaque session sans couper une réponse en cours
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — X et X2 (tous deux sur A) reçoivent chacun un `reset`, un état sur C, et les lignes utilisateur `['avant', 'Le logo est fait ; il reste le fondu.']` ; le seul prompt de C est ce paragraphe ; Y (sur B) ne reçoit ni `reset`, ni `user`, ni `delta` ; la requête de A est fermée.
+- **Vérifie** — X et X2 (tous deux sur A) reçoivent chacun un `reset`, un dernier état sans id (la nouvelle session, pas encore envoyée), l'unique `{ type: 'compose', text: 'Le logo est fait ; il reste le fondu.' }`, et les lignes utilisateur `['avant']` ; pas de troisième requête (personne n'a envoyé le paragraphe) ; Y (sur B) ne reçoit ni `reset`, ni `user`, ni `delta`, ni `compose` ; la requête de A est fermée.
 - **Données** — une doublure à part, écrite dans le test, sans diffusion : chaque prompt donne un texte (`ok <id>`, ou le paragraphe pour `HANDOFF_PROMPT`) et un résultat.
 - **Limites** — cette doublure n'est pas `slowQuery` : la passation pendant une réponse diffusée n'est pas couverte ici.
 </details>

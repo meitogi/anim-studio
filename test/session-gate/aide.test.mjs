@@ -27,6 +27,7 @@ test('sections : context, limits, cache, then the gate ; the thresholds from the
 	assert.match(text, /À 60 % : un encart remplace la zone de saisie/)
 	assert.match(text, /« Refaire cet exemple » ouvre une nouvelle session avec le premier message de l’exemple/)
 	assert.match(text, /bouton Copier/)
+	assert.match(text, /le texte est écrit dans la zone de saisie de la nouvelle session, sans être envoyé/)
 })
 
 test('anim:help « usage#cache » : the tab shown, scrolled to its section', () => {

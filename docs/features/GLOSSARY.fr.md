@@ -48,7 +48,7 @@ ligne chacun, où on le voit, et la fonctionnalité qui le porte (la liste :
 | **jauge de contexte** | La part de la conversation que Claude garde en tête. À 80 %, le bandeau « Conversation trop longue » propose « Nouvelle session ». | La première pastille. | session-gate |
 | **limites** (5 h, semaine) | La part consommée des limites de ton abonnement Claude. | Les deux pastilles suivantes. | session-gate |
 | **cache**, **horloge du cache** | Claude garde la conversation en cache 5 min ou 1 h. Passé ce délai, le message suivant lui fait tout relire : plus lent, et il compte davantage dans tes limites. L'horloge compte les minutes depuis sa dernière réponse. | La dernière pastille, rouge quand le cache a expiré. | session-gate |
-| **relais** (« Nouvelle session ») | Claude écrit un paragraphe de passage de relais (ce qui est fait, ce qu'il reste), et une nouvelle session démarre avec ce paragraphe. | Le bouton « Nouvelle session » du bandeau rouge. | session-gate |
+| **relais** (« Nouvelle session ») | Claude écrit un paragraphe de passage de relais (ce qui est fait, ce qu'il reste), et une nouvelle session s'ouvre avec ce paragraphe dans la zone, pas envoyé. | Le bouton « Nouvelle session » du bandeau rouge. | session-gate |
 | **ligne d'activité** | Les sous-agents et les tâches de fond que Claude a lancés. | Au-dessus de la zone de saisie. | session-gate |
 | **token** | La clé de ton abonnement Claude (`claude setup-token`), collée dans la page. Le serveur la garde en mémoire seulement. | Paramètres › Token ; la pastille « Pas de token ». | token-pin |
 

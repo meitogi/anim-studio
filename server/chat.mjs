@@ -604,7 +604,7 @@ export function createChat({
 		for (const c of clients) for (const msg of msgs) reply(c, msg)
 	}
 
-	/** Opens a new session whose first message is the handoff paragraph, for the clients that showed `s`. */
+	/** Opens a new session with the handoff paragraph in its box, unsent, for the clients that showed `s`. */
 	function finishHandoff(s, text) {
 		s.handoff = null
 		if (!text) {
@@ -615,13 +615,15 @@ export function createChat({
 	}
 
 	/**
-	 * Opens a new session in `s`'s project whose first message is `text`,
-	 * for the clients that showed `s`.
+	 * Opens a new empty session in `s`'s project for the clients that showed
+	 * `s`, and puts `text` in their box (`compose`), unsent : nothing is asked
+	 * of Claude until the person sends it.
 	 */
 	function openWith(s, text) {
 		const next = fresh(s.project)
-		showEmpty(next, moveViewers(s, next))
-		say(next, text)
+		const clients = moveViewers(s, next)
+		showEmpty(next, clients)
+		for (const c of clients) reply(c, { type: 'compose', text })
 		sendStatus()
 	}
 
@@ -803,7 +805,7 @@ export function createChat({
 		},
 		/**
 		 * « Reprendre avec le récap du studio » : a new session opened with
-		 * studioRecap(), no turn in this one.
+		 * studioRecap() in its box, unsent ; no turn in this one nor in it.
 		 */
 		async recap(client) {
 			const s = shown(viewOf(client))

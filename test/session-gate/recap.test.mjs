@@ -1,7 +1,7 @@
 // « Reprendre avec le récap du studio » on the server (server/chat.mjs) : the
 // recap built from the old session's stored messages (studioRecap, a fixture
-// transcript), then a new session opened with it as its first message — and
-// no turn asked of Claude in the old session.
+// transcript), then a new empty session opened with it for the box, unsent —
+// no turn asked of Claude in the old session nor in the new one.
 
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
@@ -91,7 +91,7 @@ test('studioRecap : at most 15 files, the last touched ; a prompt cut at 200 cha
 	)
 })
 
-test('recap : a new session opens with the recap as its first message ; the old one is asked nothing', async () => {
+test('recap : a new empty session gets the recap in its box, unsent ; nothing is asked of Claude', async () => {
 	const { chat, c, runs, asked } = chatWith()
 	await chat.handle(c, { type: 'send', text: 'avant' })
 	await settle()
@@ -103,13 +103,17 @@ test('recap : a new session opens with the recap as its first message ; the old 
 		['info', SID, '/work'],
 	])
 	assert.equal(runs[0].closed, true, 'the old session is closed')
-	assert.equal(runs.length, 2)
-	assert.equal(runs[1].options.resume, undefined, 'a new session, not a resume')
-	assert.deepEqual(runs[1].prompts, [RECAP], 'the recap is the new session’s first message')
-	assert.equal(c.of('reset').length, 1)
+	assert.equal(runs.length, 1, 'no run gets the recap : the new session starts when the person sends')
+	const afterReset = c.got.slice(c.got.findIndex((m) => m.type === 'reset'))
+	assert.deepEqual(
+		afterReset.slice(0, 4).map((m) => m.type),
+		['reset', 'state', 'activity', 'compose'],
+	)
+	assert.equal(afterReset[1].sessionId, null)
+	assert.deepEqual(c.of('compose'), [{ type: 'compose', text: RECAP }])
 	assert.deepEqual(
 		c.of('user').map((u) => u.text),
-		['avant', RECAP],
+		['avant'],
 	)
 	assert.ok(!runs.some((r) => r.prompts.includes(HANDOFF_PROMPT)))
 })
@@ -122,5 +126,5 @@ test('recap : the custom title wins ; a new session with no id yet : nothing ope
 	await settle()
 	await chat.handle(c, { type: 'recap' })
 	await settle()
-	assert.match(runs[1].prompts[0], /^Récap écrit par le studio pour reprendre la session « Mon titre »\.\n/)
+	assert.match(c.of('compose')[0].text, /^Récap écrit par le studio pour reprendre la session « Mon titre »\.\n/)
 })

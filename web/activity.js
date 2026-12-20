@@ -369,7 +369,7 @@ document.addEventListener('keydown', (e) => {
 $('handoff').addEventListener('click', async () => {
 	const ok = await confirmBox(
 		'Passer à une nouvelle session ?',
-		"Claude écrit un paragraphe sur ce qui est fait, les fichiers de /work et ce qu'il reste ; une nouvelle session démarre avec ce paragraphe comme premier message.",
+		"Claude écrit un paragraphe sur ce qui est fait, les fichiers de /work et ce qu'il reste ; une nouvelle session s'ouvre avec ce paragraphe dans la zone de saisie, sans l'envoyer.",
 		'Nouvelle session',
 	)
 	if (!ok || busy) return

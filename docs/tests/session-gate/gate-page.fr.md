@@ -42,26 +42,37 @@ Une conversation qui remplit le contexte est arrêtée avec des mots qui disent 
 - **Limites** — aucun message de cache, froid et long ne sont pas combinés ; le bandeau de 80 % n'est pas essayé ici.
 </details>
 
-### `« Reprendre avec le résumé de Claude » : the handoff, the draft follows into the new box unsent, Copier copies it`
+### `« Reprendre avec le résumé de Claude » : the handoff, the summary then the draft in the new box unsent, Copier copies it`
 
-La sortie payante d'une session longue emporte le texte non envoyé dans la nouvelle session, et ne l'envoie jamais toute seule.
+La sortie payante d'une session longue met le résumé de Claude dans la zone de la nouvelle session, le texte non envoyé de la personne après, et n'envoie ni l'un ni l'autre toute seule.
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — à 65 % le brouillon s'affiche coupé, « « Ajoute un rebond sur le titre et un léger flou de mouvement… » », avec le texte entier en `title` ; le bouton du récap dit « Reprendre avec le récap du studio (ton brouillon suit) » ; « Copier » copie le texte entier et devient « Copié » ; un clic sur « Reprendre avec le résumé » envoie exactement `[{type:'handoff'}]`, le bouton « Claude écrit » et celui du récap sont désactivés ; après le tour du résumé et la nouvelle session, la zone contient le texte entier, curseur à la fin, avec le focus, et aucun `send` n'est parti ; quand la nouvelle session est B, le brouillon de B est le texte et celui de A `''`.
+- **Vérifie** — à 65 % le brouillon s'affiche coupé, « « Ajoute un rebond sur le titre et un léger flou de mouvement… » », avec le texte entier en `title` ; le bouton du récap dit « Reprendre avec le récap du studio (ton brouillon suit) » ; « Copier » copie le texte entier et devient « Copié » ; un clic sur « Reprendre avec le résumé » envoie exactement `[{type:'handoff'}]`, le bouton « Claude écrit » et celui du récap sont désactivés ; après le tour du résumé, la nouvelle session et son `compose` « Résumé : le titre est animé… », la zone est ouverte et contient ce résumé, une ligne vide, puis le brouillon entier ; avec le focus, curseur à la fin ; aucun `send` n'est parti ; le brouillon de A est `''` ; un envoi part ensuite avec exactement ce texte.
 - **Données** — un brouillon tapé en français ; `context` 130 000 / 200 000 ; `navigator.clipboard.writeText` remplacé par un enregistreur.
-- **Limites** — le tour du résumé est joué par des messages envoyés à la main, pas par Claude ; le presse-papiers est une doublure.
+- **Limites** — le tour du résumé est joué par des messages envoyés à la main, pas par Claude ; le presse-papiers est une doublure ; jsdom n'a pas de mise en page : la zone qui grandit jusqu'à 10 lignes n'est pas mesurée.
 </details>
 
-### `« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the draft follows into the new session unsent`
+### `« Reprendre avec le récap du studio » : one `recap` message, no handoff ; the recap then the draft in the new box unsent`
 
-La sortie gratuite ne demande rien à Claude depuis la page, et le texte non envoyé suit quand même dans la nouvelle session.
+La sortie gratuite ne demande rien à Claude depuis la page ; le récap arrive dans la zone de la nouvelle session, le texte non envoyé de la personne après.
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — à 65 % avec un brouillon, le clic envoie exactement `[{type:'recap'}]` ; les trois boutons de `.gate-actions` sont alors désactivés, textes inchangés ; après la nouvelle session la zone contient « Ajoute un fondu de fin », quand la nouvelle session est B son brouillon est le texte et celui de A `''` ; aucun `send` ni `handoff` n'est parti.
-- **Données** — un brouillon tapé, `context` 130 000 / 200 000, la première ligne du récap envoyée à la main comme message `user` de la nouvelle session.
-- **Limites** — le côté serveur (le récap construit, la nouvelle session ouverte) est dans `recap.test.mjs` ; ici il est joué par des messages envoyés à la main.
+- **Vérifie** — à 65 % avec un brouillon, le clic envoie exactement `[{type:'recap'}]` ; les trois boutons de `.gate-actions` sont alors désactivés, textes inchangés ; après la nouvelle session et son `compose`, la zone contient « Récap écrit par le studio pour reprendre la session « Logo ». », une ligne vide, « Ajoute un fondu de fin », avec le focus, curseur à la fin ; le brouillon de A est `''` ; aucun `send` ni `handoff` n'est parti.
+- **Données** — un brouillon tapé, `context` 130 000 / 200 000, la première ligne du récap comme texte du `compose`.
+- **Limites** — le côté serveur (le récap construit, la nouvelle session ouverte, `compose` envoyé) est dans `recap.test.mjs` ; ici il est joué par des messages envoyés à la main.
+</details>
+
+### `the recap with no draft : the recap alone in the box, no blank line`
+
+Sans brouillon, la zone contient le récap et rien d'autre : pas de ligne vide en trop à effacer.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — rien de tapé, clic sur le récap, puis une nouvelle session et `compose` « Récap écrit par le studio. » : la zone contient exactement ce texte, avec le focus, curseur à la fin (rien de porté : seul `compose` lui donne le focus).
+- **Données** — `context` à 65 %, un texte de récap en ligne.
+- **Limites** — la hauteur de la zone n'est pas mesurée (jsdom).
 </details>
 
 ### `the summary’s cost : « surtout lue depuis le cache » on a long session the server says is warm, one wording otherwise`

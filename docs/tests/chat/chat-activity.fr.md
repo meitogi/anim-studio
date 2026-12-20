@@ -76,15 +76,15 @@ Compacter ou passer la main au milieu d'une réponse la couperait ; le studio re
 - **Limites** — ne prouve que le refus : rien n'est mis en attente, et le cas où le tour finit ensuite n'est pas joué.
 </details>
 
-### `handoff : the session writes its paragraph, a new session starts with it as first message`
+### `handoff : the session writes its paragraph, a new empty session gets it in its box, unsent`
 
-« Nouvelle session » doit porter le travail : l'ancienne session le résume, la nouvelle part de ce résumé.
+« Nouvelle session » doit porter le travail : l'ancienne session le résume, la nouvelle s'ouvre avec ce résumé dans sa zone, et rien de plus n'est demandé à Claude tant que la personne ne l'a pas envoyé.
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — l'ancienne requête a reçu `['avant', HANDOFF_PROMPT]` et est fermée ; une seconde requête démarre sans `resume`, avec pour seul prompt le paragraphe nettoyé `On a fait le logo animé dans /work/anims/logo ; il reste le fondu de fin.` ; l'onglet reçoit un `reset`, voit `['avant', <paragraphe>]` (jamais le prompt de passation), puis une jauge `{used:12000, percent:6}`.
+- **Vérifie** — l'ancienne requête a reçu `['avant', HANDOFF_PROMPT]` et est fermée ; toujours une seule requête (aucune ne reçoit le paragraphe) ; après l'unique `reset` viennent `state` (id `null`), `activity`, puis `{ type: 'compose', text: 'On a fait le logo animé dans /work/anims/logo ; il reste le fondu de fin.' }` (nettoyé) ; les lignes `user` sont `['avant']` (ni le prompt de passation, ni le paragraphe) ; quand l'onglet envoie `<paragraphe>\n\nla suite`, une seconde requête démarre sans `resume`, avec ce texte pour seul prompt.
 - **Données** — `HANDOFF_PROMPT` de `server/chat.mjs` ; la doublure y répond par le paragraphe entouré d'espaces et d'un saut de ligne.
-- **Limites** — l'id de la nouvelle session n'est pas vérifié.
+- **Limites** — l'id de la nouvelle session n'est pas vérifié ; la zone elle-même est le fait de la page (`test/session-gate/gate-page.test.mjs`).
 </details>
 
 ### `handoff : an empty reply keeps the session and says so`

@@ -48,7 +48,7 @@ interface is in French, so the screen words are kept as the page writes them.
 | **context gauge** (« jauge de contexte ») | The share of the conversation Claude keeps in mind. At 80 %, the band « Conversation trop longue » offers « Nouvelle session ». | The first chip. | session-gate |
 | **limits** (5 h, week) | The share used of your Claude subscription's limits. | The next two chips. | session-gate |
 | **cache**, **cache clock** | Claude keeps the conversation cached for 5 min or 1 h. Past that, the next message makes it read everything again : slower, and it counts for more against your limits. The clock counts the minutes since its last reply. | The last chip, red once the cache has expired. | session-gate |
-| **handoff** (« Nouvelle session ») | Claude writes one handoff paragraph (what is done, what is left), and a new session starts with it. | The « Nouvelle session » button of the red band. | session-gate |
+| **handoff** (« Nouvelle session ») | Claude writes one handoff paragraph (what is done, what is left), and a new session opens with it in the box, unsent. | The « Nouvelle session » button of the red band. | session-gate |
 | **activity strip** | The sub-agents and background tasks Claude started. | Above the prompt box. | session-gate |
 | **token** | The key of your Claude subscription (`claude setup-token`), pasted in the page. The server holds it in memory only. | Paramètres › Token ; the « Pas de token » badge. | token-pin |
 

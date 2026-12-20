@@ -104,7 +104,7 @@ A new token must reach every session without cutting an answer in progress.
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — X and X2 (both on A) each get one `reset`, a state on C, and the user lines `['avant', 'Le logo est fait ; il reste le fondu.']` ; C's only prompt is that paragraph ; Y (on B) gets no `reset`, `user` or `delta` ; A's query is closed.
+- **Checks** — X and X2 (both on A) each get one `reset`, a last state with no id (the new session, not sent yet), the one `{ type: 'compose', text: 'Le logo est fait ; il reste le fondu.' }`, and the user lines `['avant']` ; no third query (nobody sent the paragraph) ; Y (on B) gets no `reset`, `user`, `delta` or `compose` ; A's query is closed.
 - **Data** — a separate inline stand-in, no streaming : each prompt gives a text (`ok <id>`, or the paragraph for `HANDOFF_PROMPT`) and a result.
 - **Limits** — this stand-in is not `slowQuery` : the handoff during a streamed answer is not covered here.
 </details>
