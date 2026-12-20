@@ -55,3 +55,27 @@ The atlas server must not give away the app's code or the files outside its fold
 - **Limits** — a few paths, not a full list of what is refused.
 
 </details>
+
+### `--build --out <dir> writes <dir>/index.html, the one-file page ; --build alone still writes docs/atlas/dist/atlas.html`
+
+A host without GitHub Pages must be able to serve the atlas from a plain folder, and the existing one-file build must not move.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — the script run with `--build --out <tmp>/site` leaves exactly `index.html` there, equal to the page `page()` builds, holding the label of a feature, with no `src="/` and no `src="atlas.js"` left ; run with `--build` alone, `docs/atlas/dist/atlas.html` holds the same page.
+- **Data** — the real atlas files, a temporary folder ; the real `docs/atlas/dist/atlas.html` is rewritten (it is gitignored).
+- **Limits** — the page is not opened in a browser here ; the first feature of the map stands for all labels.
+
+</details>
+
+### `the Pages workflow builds the same folder it publishes`
+
+The workflow must run the folder export and publish that folder, with the permissions Pages asks for, or the deploy fails only on GitHub.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — `.github/workflows/atlas.yml` contains the run line `node scripts/atlas.mjs --build --out _site` and the upload `path: _site` ; the three Pages actions pinned by a 40-character commit with a version comment ; `pages: write` with `id-token: write` ; a `concurrency` group `pages` ; the trigger on `main` for `docs/**` and `scripts/atlas.mjs`, plus `workflow_dispatch`.
+- **Data** — the workflow file, read as text.
+- **Limits** — the YAML is matched by strings, not run ; GitHub is the only judge of the deploy.
+
+</details>

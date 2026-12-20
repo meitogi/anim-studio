@@ -3,13 +3,16 @@
 //   node scripts/atlas.mjs [port]   serves it, read-only, on http://localhost:<port>/ (26304)
 //   node scripts/atlas.mjs --build  writes docs/atlas/dist/atlas.html : one file, every script,
 //                                   page, schema and icon inside, that opens from file://
+//   node scripts/atlas.mjs --build --out <dir>
+//                                   writes <dir>/index.html, the same one file : any static host
+//                                   serves that folder (the Pages workflow uses it)
 // The page's URLs are the repository's own paths, so the server serves the app's folder, limited
 // to docs/, the studio's Markdown parser and GSAP.
 
 import { createServer } from 'node:http'
 import { createRequire } from 'node:module'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, extname, join, normalize } from 'node:path'
+import { dirname, extname, join, normalize, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -144,14 +147,28 @@ ${unmodule(read('docs/atlas/atlas.js'))}
 	return html
 }
 
+/**
+ * Writes the one-file atlas, to `<dir>/index.html` when `dir` is given, else to docs/atlas/dist/atlas.html.
+ * @param {string} [dir] the folder to export to, created when missing
+ * @returns {string} the file written
+ */
+export function build(dir) {
+	const out = dir ? join(resolve(dir), 'index.html') : join(ROOT, 'docs/atlas/dist/atlas.html')
+	mkdirSync(dirname(out), { recursive: true })
+	writeFileSync(out, page(ROOT, assets(ROOT)))
+	return out
+}
+
 if (import.meta.main) {
 	const arg = process.argv[2]
 	if (arg === '--build') {
-		const out = join(ROOT, 'docs/atlas/dist/atlas.html')
-		mkdirSync(dirname(out), { recursive: true })
-		const html = page(ROOT, assets(ROOT))
-		writeFileSync(out, html)
-		console.log(`${out} (${Math.round(html.length / 1024)} KB) : open it in a browser, file:// works`)
+		const i = process.argv.indexOf('--out')
+		if (i > 0 && !process.argv[i + 1])
+			throw new Error('--out needs a folder : node scripts/atlas.mjs --build --out <dir>')
+		const out = build(i > 0 ? process.argv[i + 1] : undefined)
+		console.log(
+			`${out} (${Math.round(statSync(out).size / 1024)} KB) : ${i > 0 ? 'serve its folder from any static host' : 'open it in a browser, file:// works'}`,
+		)
 	} else {
 		const port = Number(arg || process.env.PORT || PORT)
 		server(ROOT).listen(port, '127.0.0.1', () => console.log(`the atlas : http://localhost:${port}/ (Ctrl-C to stop)`))
