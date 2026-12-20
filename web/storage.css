@@ -1,10 +1,12 @@
 /* Paramètres › Stockage (storage.js) : one thin line per pack — name, size,
    last use, a link-style button no taller than the line ; details on hover. */
 /* The columns belong to the list and every line takes them through subgrid :
-   one line's wider button (« Libérer 27,1 Mo ») no longer shifts its size and date. */
+   one line's wider button (« Libérer 27,1 Mo ») no longer shifts its size and date.
+   No track sized by its content : the packs and « Livré avec le studio » (no date,
+   no button) are two lists, and their sizes end in the same column. */
 .storage-list {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 5.5rem 8.5rem auto;
+	grid-template-columns: minmax(0, 1fr) 5.5rem 8.5rem 8rem;
 	list-style: none;
 	margin: 0.6rem 0 0.4rem;
 	padding: 0;

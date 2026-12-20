@@ -475,7 +475,7 @@ test('tab row cut : the cut edge says so (tabs.css fades it), none when everythi
 		assert.match(css, new RegExp(`\\.tabs\\[data-cut="${cut}"\\] \\{ mask-image`), `a fade for « ${cut} »`)
 })
 
-test('tab row cut : the fade covers what still shows of the tab cut at each edge (« lls × » of « Skills » showed past a fixed fade)', () => {
+test('tab row cut : what still shows of the tab cut at each edge is hidden whole, the fade after it (« lls × » past a fixed fade, then a lone « × » inside a fade as wide as it)', () => {
 	const { w, layout } = studio()
 	for (const v of ['files', 'videos', 'skills']) layout.openPanel(v)
 	const row = w.document.querySelector('.panel-head .tabs')
@@ -496,10 +496,16 @@ test('tab row cut : the fade covers what still shows of the tab cut at each edge
 	assert.equal(row.style.getPropertyValue('--cut-end'), '30px')
 	assert.equal(w.document.getElementById('tabs-count').textContent, '+2')
 	const css = readFileSync(new URL('tabs.css', web), 'utf8')
-	assert.match(
-		css,
-		/\[data-cut="start"\] \{ mask-image: linear-gradient\(to right, transparent calc\(var\(--cut-start\) - var\(--fade\)\), #000 var\(--cut-start\)\)/,
-	)
+	// Transparent up to the cut tab's end, opaque from --fade at the earliest (the tab shown
+	// stays clear of it, scroll-padding) : a cut part as wide as the fade no longer shows.
+	const masks = {
+		start: 'linear-gradient(to right, transparent var(--cut-start), #000 max(var(--cut-start), var(--fade)))',
+		end: 'linear-gradient(to left, transparent var(--cut-end), #000 max(var(--cut-end), var(--fade)))',
+		'start end':
+			'linear-gradient(to right, transparent var(--cut-start), #000 max(var(--cut-start), var(--fade)), #000 calc(100% - max(var(--cut-end), var(--fade))), transparent calc(100% - var(--cut-end)))',
+	}
+	for (const [cut, mask] of Object.entries(masks))
+		assert.ok(css.includes(`.tabs[data-cut="${cut}"] { mask-image: ${mask}; }`), `the « ${cut} » mask : ${mask}`)
 })
 
 test('« + » : the search field focused ; animations recent first then pages, the open ones marked ; ↑ ↓ Enter opens ; Escape closes ; then a new tab of each view', async () => {
