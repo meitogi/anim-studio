@@ -27,17 +27,18 @@ The whole happy path : paste once, choose a code, and the next start asks only f
   waits of 60–150 ms.
 </details>
 
-### `the digit just typed shows for a moment, then turns into a dot ; the others stay dots`
+### `« Choisis un code » shows the digit just typed for a moment, then a dot ; the other code fields never show it`
 
 Typing a code without seeing it is error-prone ; showing it whole is readable over a shoulder. As on a phone, only the last digit shows, briefly.
 
 <details><summary>Checks, data, limits</summary>
 
 - **Checks** — `4` shows `4` ; `48` shows a dot then `8` ; after 900 ms both are dots ; erasing a
-  digit shows nothing ; a pasted `482913` shows five dots and `3`.
+  digit shows nothing ; a pasted `482913` shows five dots and `3` ; a digit typed in « Retape-le »
+  and on the unlock screen (after a restart) shows a dot at once.
 - **Data** — the pasted fake token, the « Choisis un code » field.
 - **Limits** — the 800 ms delay is waited for with a real 900 ms pause, not a fake clock ; the
-  unlock and « Retape-le » fields share the same code, not tested again.
+  « Code actuel » field of Paramètres › Token is not typed into.
 </details>
 
 ### `codes that differ, or too short, are refused and nothing is stored`

@@ -30,17 +30,18 @@ que le code.
   IndexedDB ; des attentes fixes de 60 à 150 ms.
 </details>
 
-### `the digit just typed shows for a moment, then turns into a dot ; the others stay dots`
+### `« Choisis un code » shows the digit just typed for a moment, then a dot ; the other code fields never show it`
 
 Taper un code sans le voir fait des erreurs ; le montrer en entier se lit par-dessus l'épaule. Comme sur un téléphone, seul le dernier chiffre s'affiche, un court instant.
 
 <details><summary>Vérifie, données, limites</summary>
 
 - **Vérifie** — `4` affiche `4` ; `48` affiche un point puis `8` ; après 900 ms, deux points ;
-  effacer un chiffre n'affiche rien ; un `482913` collé affiche cinq points et `3`.
+  effacer un chiffre n'affiche rien ; un `482913` collé affiche cinq points et `3` ; un chiffre
+  tapé dans « Retape-le » et à l'écran de déverrouillage (après redémarrage) affiche tout de suite un point.
 - **Données** — le faux token collé, le champ « Choisis un code ».
 - **Limites** — le délai de 800 ms est attendu par une vraie pause de 900 ms, pas une fausse
-  horloge ; les champs de déverrouillage et « Retape-le » partagent le même code, pas retestés.
+  horloge ; le champ « Code actuel » de Paramètres › Token n'est pas essayé.
 </details>
 
 ### `codes that differ, or too short, are refused and nothing is stored`

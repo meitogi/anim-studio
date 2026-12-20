@@ -145,7 +145,7 @@ test('paste then choose a code : the window stays on « Garder », the store hol
 	assert.equal(next.unlockOpen(), false)
 })
 
-test('the digit just typed shows for a moment, then turns into a dot ; the others stay dots', async () => {
+test('« Choisis un code » shows the digit just typed for a moment, then a dot ; the other code fields never show it', async () => {
 	const p = await page()
 	await paste(p, TOKEN)
 	const [code] = p.fields()
@@ -161,6 +161,18 @@ test('the digit just typed shows for a moment, then turns into a dot ; the other
 	assert.equal(boxes(), '•|||||', 'a digit erased shows nothing')
 	p.type(code, '482913')
 	assert.equal(boxes(), '•|•|•|•|•|3', 'a pasted code shows its last digit only')
+	// Only where the code is chosen : « Retape-le » and the unlock screen stay dots.
+	const again = p.fields()[1]
+	p.type(again, '4')
+	assert.equal([...again.parentNode.querySelectorAll('.code-box')][0].textContent, '•')
+	p.type(code, '482913')
+	p.type(again, '482913')
+	p.role('keep').click()
+	await settle(150)
+	const next = await page({ store: p.store })
+	const unlock = next.$('unlock-code').querySelector('input')
+	next.type(unlock, '4')
+	assert.equal(next.$('unlock-code').querySelector('.code-box').textContent, '•')
 })
 
 test('codes that differ, or too short, are refused and nothing is stored', async () => {
