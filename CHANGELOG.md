@@ -2,6 +2,28 @@
 
 Release notes are written in French, the language of the studio's users.
 
+## 0.2.0 — 2026-12-20
+
+- Mise à jour depuis la 0.1.4 : la même ligne d'installation que d'habitude ; `work` et `claude` restent tels quels. Celle-ci télécharge encore toute l'image, le moteur étant nouveau.
+- Le studio est maintenant en deux parties : anim-studio core, le moteur (Node, Claude Code, ffmpeg, les bibliothèques, la passerelle), qui change rarement, et anim-studio, l'app (la page et son serveur, moins de 1 Mo). (à valider)
+- Une nouvelle version de l'app s'installe depuis la page : la pastille ouvre un panneau avec les nouveautés et la taille (environ 0,9 Mo, « le moteur ne change pas »), puis « Mettre à jour ». Le bouton attend qu'aucune session ne tourne, le studio redémarre en quelques secondes et redemande ton accès ; si la nouvelle version ne démarre pas, l'ancienne reprend. Tant que la clé qui signe les versions n'est pas publiée, le bouton reste éteint : la pastille signale la nouvelle version comme en 0.1, et la mise à jour passe par la ligne d'installation. (à valider)
+- L'en-tête montre une seule ligne, « anim-studio 0.2.0 » ; la version du moteur s'affiche au survol, et les deux se copient en haut d'Aide › « Lancer / mettre à jour ». (à valider)
+- Nouvel onglet Skills : la liste des recettes que suit Claude (`work/.claude/skills/`), chacune avec son état (« d'origine », « modifié par toi », « ajouté », « nouvelle version disponible »), à ouvrir dans l'éditeur, « Version d'origine », et « + Nouveau skill ». Un skill enregistré sert dès le message suivant. (à valider)
+- Un skill que tu as modifié n'est plus jamais écrasé par une mise à jour : la nouvelle version est posée à côté, et l'onglet Skills propose Comparer, Prendre la nouvelle (la tienne est gardée de côté) ou Ignorer. (à valider)
+- Verrou de session : quand continuer coûterait plus cher ou répondrait moins bien (pas de réponse depuis plus longtemps que le cache, contexte plein à 60 % ou plus, ou une session d'exemple), un court encart remplace la zone de saisie. « Nouvelle session avec un résumé » repart proprement, « Refaire cet exemple » ouvre une session avec le prompt de l'exemple, « Continuer ici quand même » rend la zone. (à valider)
+- Chaque session garde le prompt commencé et pas envoyé : il revient quand tu la rouvres ou recharges la page, et il te suit dans la nouvelle session, sans être envoyé. (à valider)
+- Les pastilles sous la zone de saisie (contexte, 5 h, semaine, cache) donnent leurs nombres au survol ; un clic ouvre Aide › « Contexte, limites, cache » à la bonne section. (à valider)
+- « Déverrouiller le studio » : après avoir collé ton accès à Claude, tu peux le garder dans ce navigateur, chiffré derrière un code à 6 chiffres ou une phrase de passe. Au démarrage suivant, le studio demande le code au lieu de l'accès ; cinq codes faux l'effacent. Paramètres › Token le change ou l'oublie. Sans rien choisir, rien ne change : l'accès reste en mémoire, comme avant. (à valider)
+- Packs : quand une animation a besoin d'une bibliothèque absente de l'image (la physique Rapier, un lecteur `.lottie` ou `.riv`), Claude installe son pack tout seul ; il reste pour toutes les animations. La boîte à outils de l'image est gardée entière. (à valider)
+- Paramètres › Stockage montre chaque pack, sa taille et son dernier usage, et le retire en un clic ; un pack de plus de 20 Mo qui n'a pas servi depuis 30 jours passe en tête avec « Libérer N Mo ». (à valider)
+- L'Aperçu tourne dans son propre processus isolé, sans ton accès à Claude à portée : ce que Claude dépose dans `work/` (un préprocesseur CSS, une config) ne peut plus le lire. Sans ce bac à sable, pas d'Aperçu plutôt qu'un Aperçu non isolé.
+- Fichiers ne modifie plus les fichiers qui décident de ce que Claude lance : ses réglages, agents, serveurs MCP, commandes, hooks et plugins dans `work/.claude/`, le dossier `work/.git/`, et dans le dossier de Claude tout sauf ton `CLAUDE.md` et sa mémoire. Si tu modifiais `work/.claude/settings.json` depuis Fichiers, c'est maintenant refusé : modifie-le dans le dossier `work` de ton PC. Les skills restent modifiables.
+- Un pack abîmé (description trop grosse, ou remplacée par autre chose qu'un fichier) est laissé de côté au lieu de bloquer le studio.
+- Envoyer un fichier dont le nom existe déjà dans le dossier demande dans la fenêtre du studio (Annuler / Remplacer) au lieu de celle du navigateur.
+- Supprimer un fichier déjà supprimé ailleurs dit « Déjà supprimé. » au lieu d'une erreur en anglais.
+- Le README dit ce que le studio fait vraiment : treize animations dans la Vitrine, ce qu'une page de Claude peut écrire, les sites qu'on ne peut jamais autoriser, l'envoi et le zip seulement dans `work`.
+- Côté développement : une page par fonctionnalité réunie dans un atlas (publié sur GitHub Pages), un cahier qui explique chaque test, des tests qu'on regarde tourner, et une porte de vérification avant chaque commit et chaque version.
+
 ## 0.1.4 — 2026-12-10
 
 - L'image du studio pèse environ 290 Mo de moins (1,73 Go → 1,44 Go une fois installée, environ 90 Mo de moins à télécharger) : ffmpeg vient d'une version 9.1 compacte (BtbN/FFmpeg-Builds) au lieu du paquet Debian, qui entraînait LLVM et Mesa, et les binaires du terminal pour macOS et Windows ne sont plus copiés. Les recettes vidéo de Claude (incrustation, flou, logo masqué, fond vert, montage, export H.264) marchent comme avant.
