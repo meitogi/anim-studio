@@ -115,9 +115,20 @@ Chaque ligne de la file doit dire comment sa vidéo est faite, et le flou choisi
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — lignes « MP4 · 60 i/s · à télécharger » et « WebM · 30 i/s · flou ×4 » ; le flou de la tâche vaut 4 ; le texte de `web/queue.js` contient `encode({… blur: job.blur`.
+- **Vérifie** — lignes « MP4 · 60 i/s · à télécharger » et « WebM · 30 i/s · flou ×4 » ; le flou de la tâche vaut 4.
 - **Données** — deux tâches.
-- **Limites** — la dernière vérification lit le source par une expression régulière : aucun encodeur ne reçoit la valeur.
+- **Limites** — `encodeJob()` est remplacé ici ; l'entrée suivante exécute le vrai.
+</details>
+
+### `queue : the page's own encodeJob() hands the job's blur, fill and frame rate to encode()`
+
+Le flou choisi dans la barre doit atteindre l'encodeur : une tâche qui l'oublierait exporterait des images nettes sous une ligne « flou ×4 ».
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — le vrai `encodeJob()` de la page fabrique son cadre caché (`iframe.export-frame`, `…/animations/nitrites/`) ; quand le cadre dit `anim:ready`, `encode()` est appelé une fois avec le format `webm`, l'info `{ duration: 2, fps: 30, width: 1920, height: 1080 }` (les 30 i/s de la tâche sur les 60 du cadre), le fond `#00b140`, le flou 4 et une fonction `frame`.
+- **Données** — une tâche à 30 i/s, flou 4, fond `#00b140` ; `encode()` est un enregistreur ; le `anim:ready` du cadre est un message envoyé depuis l'origine de l'aperçu.
+- **Limites** — le cadre est un iframe jsdom vide et `encode()` un enregistreur : rien n'est encodé, `frameAt` n'est pas appelé.
 </details>
 
 ### `queue : the header popover opens and closes (button, Esc, a click outside)`

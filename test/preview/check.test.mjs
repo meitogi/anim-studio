@@ -23,7 +23,7 @@ test('check : an error in the drawing at some time is reported with that time', 
 	)
 	const r = await check('casse', html)
 	assert.equal(r.code, 1)
-	assert.match(r.out, /trait cassé/)
+	assert.equal(r.out, 'ÉCHEC : à 0.7 s : trait cassé', 'the first time at which the drawing throws, 0.7 s')
 })
 
 test('check : a missing register() is said', async () => {

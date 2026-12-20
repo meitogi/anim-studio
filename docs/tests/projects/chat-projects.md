@@ -27,8 +27,8 @@ Reopening a session days later still gives Claude the project's rules, and a ses
 <details><summary>Checks, data, limits</summary>
 
 - **Checks** — resuming SID runs with `resume` SID, the nitrites folder, project `nitrites` ; resuming an unfiled session gets no folder, no variable, project `null` ; a new session outside projects the same ; a new session with project `'../etc'` gets `null`.
-- **Data** — SID filed in `nitrites` by the previous test ; another id in no `project.json`.
-- **Limits** — depends on the previous test having filed SID ; `'../etc'` is the only bad name tried.
+- **Data** — SID filed in `nitrites` by the test itself (`projects.add`) ; another id in no `project.json`.
+- **Limits** — runs alone as well as in the file (filing SID is its own first step) ; `'../etc'` is the only bad name tried.
 </details>
 
 ### `chat : moving the open session to another project restarts claude with that project's CLAUDE.md`

@@ -103,3 +103,19 @@ test('/api/info : dir, the folder the install script wrote to .env (ANIM_STUDIO_
 	assert.deepEqual(await info.json(), { version: PACKAGE_VERSION, core: CORE_VERSION, fallback: null, dir })
 	server.close()
 })
+
+test('/api/info : with no dir handed in, dir comes from the ANIM_STUDIO_DIR environment variable', async () => {
+	const dir = 'C:\\Users\\Kévin\\Documents\\anim-studio'
+	const before = process.env.ANIM_STUDIO_DIR
+	process.env.ANIM_STUDIO_DIR = dir
+	try {
+		const server = createServer({ tokens: {}, chat: {}, sessions: async () => [] })
+		const port = await listen(server)
+		const info = await fetch(`http://localhost:${port}/api/info`, { headers: { 'sec-fetch-site': 'same-origin' } })
+		assert.equal((await info.json()).dir, dir)
+		server.close()
+	} finally {
+		if (before === undefined) delete process.env.ANIM_STUDIO_DIR
+		else process.env.ANIM_STUDIO_DIR = before
+	}
+})

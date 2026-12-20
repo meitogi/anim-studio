@@ -91,9 +91,9 @@ Taper « g » dans la zone de saisie doit écrire un g, pas ouvrir la galerie.
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — `g` et `/` dans `#prompt`, `g` sur `#gallery-sort`, `n` dans `#token-input` passent tous ; rien n'est cliqué.
+- **Vérifie** — `g` et `/` dans `#prompt`, `g` sur `#gallery-sort`, `n` dans `#token-input` passent tous ; rien n'est cliqué ; puis, sur un registre avec une action Espace et une action Entrée, Espace et Entrée sur un `<button>`, un `<a>`, un `<summary>` et un `<select>` n'agissent pas (le clic du navigateur) alors que sur un `<div>` les deux agissent.
 - **Données** — le vrai `index.html`, des événements envoyés aux champs.
-- **Limites** — le nom promet Espace sur un bouton, mais ce test n'envoie pas d'Espace : ce cas est dans le test de dispatch « les touches du panneau veulent le panneau » plus bas.
+- **Limites** — le cas Espace tourne sur un petit registre autonome, pas sur les boutons de la page ; le `#preview-replay` de la page est dans le test de dispatch « les touches du panneau veulent le panneau » plus bas.
 </details>
 
 ### `` dispatch : an action marked `typing` works in a field ``

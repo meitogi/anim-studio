@@ -162,8 +162,7 @@ La vraie dérivation doit rester assez rapide pour déverrouiller le studio sans
 
 <details><summary>Vérifie, données, limites</summary>
 
-- **Vérifie** — un `seal` avec un coffre par défaut prend moins de 5 000 ms.
+- **Vérifie** — un `seal` avec un coffre par défaut prend moins de 5 000 ms ; l'enregistrement rangé porte `iterations` égal à `ITERATIONS` et d'au moins 600 000.
 - **Données** — le stockage en mémoire, le nombre d'itérations par défaut.
-- **Limites** — un plafond qui dépend de la machine ; un coffre par défaut qui ferait moins
-  d'itérations passerait aussi : le nombre réellement utilisé n'est pas relu.
+- **Limites** — un plafond qui dépend de la machine ; le nombre est relu dans l'enregistrement rangé, pas dans la dérivation elle-même.
 </details>

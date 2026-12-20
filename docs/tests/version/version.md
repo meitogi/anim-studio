@@ -60,5 +60,16 @@ The Aide's commands name the studio's folder ; an altered path (accents, backsla
 
 - **Checks** — `/api/info` answers `dir` exactly `C:\Users\Kévin\Documents\anim-studio`.
 - **Data** — the path given straight to `createServer`.
-- **Limits** — the reading of `.env` is not covered : the folder is handed to the server by the test.
+- **Limits** — the reading of `.env` is not covered here : the folder is handed to the server by the test (the next entry covers the environment variable).
+</details>
+
+### `/api/info : with no dir handed in, dir comes from the ANIM_STUDIO_DIR environment variable`
+
+The install script's folder reaches the studio through the environment of its container ; if the server stopped reading it, the Aide commands would name no folder.
+
+<details><summary>Checks, data, limits</summary>
+
+- **Checks** — with `ANIM_STUDIO_DIR` set and no `dir` given to `createServer`, `/api/info` answers that path in `dir`.
+- **Data** — `process.env.ANIM_STUDIO_DIR` set for the test and restored after it.
+- **Limits** — the variable is set by the test ; that compose passes it to the container is not checked here.
 </details>

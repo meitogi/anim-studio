@@ -89,9 +89,12 @@ export default async (ctx) => {
 		const menu = await js(
 			"return [...document.querySelectorAll('#menu > *')].map(e => e.textContent.replace(/\\s+/g, ' ').trim())",
 		)
-		for (const want of ['Galerie', 'Fichiers', 'Sites autorisés', 'Lancer / mettre à jour', 'Vidéos', 'Terminal']) {
+		for (const want of ['Galerie', 'Fichiers', 'Sites autorisés', 'Vidéos', 'Terminal']) {
 			if (!menu.some((m) => m.startsWith(want))) throw new Error(`menu lacks « ${want} » : ${menu.join(' | ')}`)
 		}
+		// « Lancer / mettre à jour » lives in the Aide dialog now : the header has its button.
+		if (!(await js("return !!document.querySelector('[data-open-help]')")))
+			throw new Error('the header lacks the Aide button')
 		const version = await js("return document.getElementById('version').textContent")
 		const link = await js("return document.getElementById('link-state').dataset.up")
 		const wide = await overflow()

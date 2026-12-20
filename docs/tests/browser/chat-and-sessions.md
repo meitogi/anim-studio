@@ -96,7 +96,7 @@ Checks the first screen a person meets : the token badge telling the truth, the 
 <details><summary>Checks, data, limits</summary>
 
 - **Drives** — a fresh `/` : the badge and the menu read, width checked at 1440 and 400, the rail folded, the drawer at 400 ; the « Sites autorisés » link followed to port 26302, its back link, each site row measured. The token window closed with « Plus tard », never filled.
-- **Checks** — the badge's state equals `/api/token`'s and its text starts with the expected label ; the menu holds Galerie, Fichiers, Sites autorisés, « Lancer / mettre à jour », Vidéos, Terminal ; no sideways overflow at 1440 or at 400 ; the link goes to `http://localhost:26302/` (`target` `_blank`), the back link goes to `http://localhost:26300/` and reads « Retour au studio » ; each row's buttons on the name line within 1 px.
+- **Checks** — the badge's state equals `/api/token`'s and its text starts with the expected label ; the menu holds Galerie, Fichiers, Sites autorisés, Vidéos, Terminal, and the header has its Aide button ; no sideways overflow at 1440 or at 400 ; the link goes to `http://localhost:26302/` (`target` `_blank`), the back link goes to `http://localhost:26300/` and reads « Retour au studio » ; each row's buttons on the name line within 1 px.
 - **Data** — the stack, the token absent or valid (read only) ; no chat turn, no « Autoriser » click.
-- **Limits** — stale : « Lancer / mettre à jour » left the menu for the Aide (`header.mjs` asserts it is gone), so this suite fails on that line until it is updated ; the ports are written in the suite ; the cut session titles are counted, not asserted.
+- **Limits** — not run since the menu line was fixed (the agent browser cannot open the studio origin) ; « Lancer / mettre à jour » lives in the Aide, which this suite only checks by its button ; the ports are written in the suite ; the cut session titles are counted, not asserted.
 </details>

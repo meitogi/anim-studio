@@ -60,5 +60,16 @@ Les commandes de l'Aide nomment le dossier du studio ; un chemin altéré (accen
 
 - **Vérifie** — `/api/info` répond `dir` exactement `C:\Users\Kévin\Documents\anim-studio`.
 - **Données** — le chemin donné directement à `createServer`.
-- **Limites** — la lecture de `.env` n'est pas couverte : le dossier est remis au serveur par le test.
+- **Limites** — la lecture de `.env` n'est pas couverte ici : le dossier est remis au serveur par le test (l'entrée suivante couvre la variable d'environnement).
+</details>
+
+### `/api/info : with no dir handed in, dir comes from the ANIM_STUDIO_DIR environment variable`
+
+Le dossier du script d'installation arrive au studio par l'environnement de son conteneur ; si le serveur cessait de le lire, les commandes de l'Aide ne nommeraient aucun dossier.
+
+<details><summary>Vérifie, données, limites</summary>
+
+- **Vérifie** — avec `ANIM_STUDIO_DIR` posée et aucun `dir` donné à `createServer`, `/api/info` répond ce chemin dans `dir`.
+- **Données** — `process.env.ANIM_STUDIO_DIR` posée pour le test et remise après.
+- **Limites** — la variable est posée par le test ; que compose la passe au conteneur n'est pas vérifié ici.
 </details>

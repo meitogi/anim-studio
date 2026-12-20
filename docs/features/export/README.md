@@ -76,12 +76,13 @@ browser asks first). The one thing kept is the video file. Shapes : [DATA.md](DA
 ### Tests
 
 - The test book, each test explained (why, what it checks, its limits) : [tests/export/](../../tests/export/README.md)
-- `test/queue.test.mjs` — the export bar and the queue in jsdom against the real `index.html` :
+- `test/export/queue.test.mjs` — the export bar and the queue in jsdom against the real `index.html` :
   order, cancel, result lines, download, counter, notifications.
-- `test/blur.test.mjs` — sub-frame times and the linear-light average.
-- `test/export-preview.test.mjs` — Aperçu's « Comme la vidéo », stepped like an export.
-- Not tested : WebCodecs and mediabunny themselves (jsdom has neither) — `encodeJob()` (the hidden
-  frame and the encoder) is replaced by a promise the test settles.
+- `test/export/blur.test.mjs` — sub-frame times and the linear-light average.
+- `test/export/export-preview.test.mjs` — Aperçu's « Comme la vidéo », stepped like an export.
+- Not tested : WebCodecs and mediabunny themselves (jsdom has neither) — `encode()` is replaced by a
+  recorder, and in most tests `encodeJob()` (the hidden frame and the encoder) by a promise the test
+  settles ; one test runs the real `encodeJob()` and reads what it hands to `encode()`.
 
 ### Invariants
 

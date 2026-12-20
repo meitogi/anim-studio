@@ -27,9 +27,9 @@ A drawing that breaks halfway would show a frozen Aperçu ; the check must catch
 
 <details><summary>Checks, data, limits</summary>
 
-- **Checks** — exit code 1 ; the output holds « trait cassé ».
+- **Checks** — exit code 1 ; the whole output is `ÉCHEC : à 0.7 s : trait cassé`, the first time at which the drawing throws.
 - **Data** — the recipe with `if (s.text > 0.5) throw new Error('trait cassé')` before its `clearRect`.
-- **Limits** — the name says « with that time », but no time is matched : only the error's text.
+- **Limits** — the time is the recipe's own (0.7 s) : a recipe with another duration moves it.
 </details>
 
 ### `check : a missing register() is said`

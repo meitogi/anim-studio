@@ -14,7 +14,7 @@ Measures what the motion blur and « Comme la vidéo » really do to a real expo
 - **Drives** — `nitrites-s01-titre` (8 s) in Aperçu : WebM, 30 i/s, blur ×4 in the bar ; « Comme la vidéo » on, blur ×8, off ; five WebM exports (30 i/s none, ×4, ×8 ; 60 i/s none) and a 240 i/s reference ; ffmpeg on the files.
 - **Checks** — the line `Flou de mouvement ×4 : l'export prend environ 4 fois plus de temps.` ; 10 frames or more in 2 s, all on the 1/30 grid ; with ×8 the stage is `data-blurred`, 16 sub-frames or more ; off, opacity back to `1` ; every job `done` ; frame counts 240, 240, 240, 480, 1920 ; 60 i/s steps between 15.9 and 17.1 ms.
 - **Data** — the running studio ; overwrites `work/exports/nitrites-s01-titre.webm` ; proofs and `measure.json` under `.tmp/proofs/export-look/` ; ffmpeg on the host ; up to 15 min per job.
-- **Limits** — the blur's gain (band width, SSIM against the reference) is measured and written, never asserted : a blur that changes nothing passes.
+- **Limits** — the band widths are measured and written, never asserted ; the SSIM of each blurred frame against the reference is asserted only as « ×8 closer than no blur » at each of the three moments (not run since : the agent browser cannot open the studio origin).
 </details>
 
 ## `test/browser/queue.mjs`
@@ -49,8 +49,8 @@ Exports every « Vitrine » animation through the page's own queue, as a person 
 
 - **Drives** — `/galerie` : each animation of the list opened in Aperçu, WebM, queued ; the queue polled until all are done.
 - **Checks** — at least as many rows as animations ; every row `done` within 60 min ; each `work/exports/<name>.webm` exists and ffprobe finds a video stream.
-- **Data** — the eight animations of its list in `work/animations` ; overwrites their WebM ; ffprobe on the host.
-- **Limits** — size, duration and resolution are printed, never compared to the animation, and the frame count is not read ; a WebM left by an earlier run would pass (no freshness check) ; its list has eight names while `showcase.mjs` has 13 : the five `ouverture-*` are never exported here.
+- **Data** — the 13 animations of its list in `work/animations` ; overwrites their WebM ; ffprobe on the host.
+- **Limits** — size, duration and resolution are printed, never compared to the animation, and the frame count is not read ; a WebM left by an earlier run would pass (no freshness check) ; its list now holds the same 13 names as `showcase.mjs` (not run since the five `ouverture-*` were added : the agent browser cannot open the studio origin).
 </details>
 
 ## `test/browser/pages-page.mjs`
@@ -96,7 +96,7 @@ A walk through every screen that records friction — cut labels, wrapped bars, 
 <details><summary>Checks, data, limits</summary>
 
 - **Drives** — `/` with no token : Galerie, Aperçu beside and en grand, Aide › Bibliothèques, the rail, Fichiers › Claude, a page en grand, the project editor, `@nitr`, Réglages, a WebM ×4 of `exemple`, a 40-step Tab walk, `G` in several fields, Space on the stage, the narrow pages.
-- **Checks** — nothing is compared : counts, cut texts, the Tab order and key results are returned as notes. It fails only when the export does not end in 120 s, a wait times out or a selector it clicks is missing.
+- **Checks** — nothing is compared : counts, cut texts, the Tab order and key results are returned as notes. It fails when the export does not end in 120 s or ends in any state but `done`, a wait times out or a selector it clicks is missing.
 - **Data** — the running studio ; writes `work/exports/exemple.webm`.
-- **Limits** — every friction it finds still passes, it must be read ; a missing editor selector returns nothing and passes ; the export's end is checked, not that it succeeded (a failed or cancelled job passes) nor its file.
+- **Limits** — every friction it finds still passes, it must be read ; a missing editor selector returns nothing and passes ; the export's `done` state is checked (not run since : the agent browser cannot open the studio origin), not its file.
 </details>

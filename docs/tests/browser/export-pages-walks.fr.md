@@ -14,7 +14,7 @@ Mesure ce que le flou de mouvement et « Comme la vidéo » font vraiment à un 
 - **Pilote** — `nitrites-s01-titre` (8 s) dans Aperçu : WebM, 30 i/s, flou ×4 dans la barre ; « Comme la vidéo » activé, flou ×8, désactivé ; cinq exports WebM (30 i/s sans flou, ×4, ×8 ; 60 i/s sans flou) et une référence à 240 i/s ; ffmpeg sur les fichiers.
 - **Vérifie** — la ligne `Flou de mouvement ×4 : l'export prend environ 4 fois plus de temps.` ; au moins 10 images en 2 s, toutes sur la grille 1/30 ; avec ×8 la scène est `data-blurred`, au moins 16 sous-images ; désactivé, l'opacité revient à `1` ; chaque tâche `done` ; nombres d'images 240, 240, 240, 480, 1920 ; pas de 60 i/s entre 15,9 et 17,1 ms.
 - **Données** — le studio qui tourne ; écrase `work/exports/nitrites-s01-titre.webm` ; preuves et `measure.json` sous `.tmp/proofs/export-look/` ; ffmpeg sur l'hôte ; jusqu'à 15 min par tâche.
-- **Limites** — le gain du flou (largeur des bandes, SSIM face à la référence) est mesuré et écrit, jamais vérifié : un flou qui ne change rien passe.
+- **Limites** — la largeur des bandes est mesurée et écrite, jamais vérifiée ; le SSIM de chaque image floue face à la référence n'est vérifié que comme « ×8 plus proche que sans flou » aux trois instants (pas rejoué depuis : le navigateur de l'agent n'ouvre pas l'origine du studio).
 </details>
 
 ## `test/browser/queue.mjs`
@@ -49,8 +49,8 @@ Exporte chaque animation « Vitrine » par la file de la page elle-même, comme 
 
 - **Pilote** — `/galerie` : chaque animation de la liste ouverte dans Aperçu, WebM, mise en file ; la file interrogée jusqu'à ce que tout soit fini.
 - **Vérifie** — au moins autant de lignes que d'animations ; chaque ligne `done` en 60 min au plus ; chaque `work/exports/<name>.webm` existe et ffprobe y trouve un flux vidéo.
-- **Données** — les huit animations de sa liste dans `work/animations` ; écrase leurs WebM ; ffprobe sur l'hôte.
-- **Limites** — taille, durée et résolution sont affichées, jamais comparées à l'animation, et le nombre d'images n'est pas lu ; un WebM laissé par une exécution précédente passerait (pas de contrôle de fraîcheur) ; sa liste a huit noms quand celle de `showcase.mjs` en a 13 : les cinq `ouverture-*` ne sont jamais exportées ici.
+- **Données** — les 13 animations de sa liste dans `work/animations` ; écrase leurs WebM ; ffprobe sur l'hôte.
+- **Limites** — taille, durée et résolution sont affichées, jamais comparées à l'animation, et le nombre d'images n'est pas lu ; un WebM laissé par une exécution précédente passerait (pas de contrôle de fraîcheur) ; sa liste porte maintenant les mêmes 13 noms que `showcase.mjs` (pas rejouée depuis l'ajout des cinq `ouverture-*` : le navigateur de l'agent n'ouvre pas l'origine du studio).
 </details>
 
 ## `test/browser/pages-page.mjs`
@@ -96,7 +96,7 @@ Un parcours de tous les écrans qui note les frictions — libellés coupés, ba
 <details><summary>Vérifie, données, limites</summary>
 
 - **Pilote** — `/` sans token : Galerie, Aperçu à côté et en grand, Aide › Bibliothèques, le rail, Fichiers › Claude, une page en grand, l'éditeur du projet, `@nitr`, Réglages, un WebM ×4 d'`exemple`, un parcours de 40 Tab, `G` dans plusieurs champs, Espace sur la scène, les pages étroites.
-- **Vérifie** — rien n'est comparé : comptes, textes coupés, ordre de Tab et résultats des touches sont rendus en notes. Il n'échoue que si l'export ne finit pas en 120 s, si une attente expire ou si un sélecteur à cliquer manque.
+- **Vérifie** — rien n'est comparé : comptes, textes coupés, ordre de Tab et résultats des touches sont rendus en notes. Il échoue si l'export ne finit pas en 120 s ou finit dans un autre état que `done`, si une attente expire ou si un sélecteur à cliquer manque.
 - **Données** — le studio qui tourne ; écrit `work/exports/exemple.webm`.
-- **Limites** — chaque friction trouvée passe quand même, il faut lire le texte ; un sélecteur d'éditeur absent ne rend rien et passe ; la fin de l'export est vérifiée, pas sa réussite (une tâche en échec ou annulée passe) ni son fichier.
+- **Limites** — chaque friction trouvée passe quand même, il faut lire le texte ; un sélecteur d'éditeur absent ne rend rien et passe ; l'état `done` de l'export est vérifié (pas rejoué depuis : le navigateur de l'agent n'ouvre pas l'origine du studio), pas son fichier.
 </details>
